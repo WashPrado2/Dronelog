@@ -1,115 +1,108 @@
-import { useMemo, useState } from "react";
-import { Search, Target } from "lucide-react";
+import { useEffect, useMemo } from "react";
 import { useStore } from "../lib/store.jsx";
+import { getBanca } from "../data/bancas.js";
 import { getDisciplina } from "../data/disciplinas.js";
-import { topicosPriorizados, progressoDisciplina, ETAPAS } from "../lib/plano.js";
-import { Aba, Barra, Link, Segmentado, Selo, Topo, Vazio, ir, pct, corAcerto } from "../componentes/ui.jsx";
+import { progressoTopico } from "../lib/plano.js";
+import { taxaAcerto } from "../lib/simulado.js";
+import { Bullet, Link, Vazio, Voltar, ir, pct } from "../componentes/ui.jsx";
 
-function normalizar(s) {
-  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-}
-
-function LinhaTopico({ x, mostrarAba, posicao }) {
-  const feitas = Math.round(x.progresso * ETAPAS.length);
-  return (
-    <li>
-      <Link para={`/topico/${x.d}/${x.t}`} className={`linha ${x.progresso === 1 ? "linha-concluida" : ""}`}>
-        {posicao !== undefined && <span className="linha-pos">{String(posicao).padStart(2, "0")}</span>}
-        {mostrarAba && <Aba d={x.d} />}
-        <span className="linha-txt">
-          <strong>{x.topico.nome}</strong>
-          <small>{mostrarAba ? `${x.disciplina.nome} · ` : ""}{x.motivo}</small>
-        </span>
-        {x.acerto !== null && <span className="etiqueta" style={{ color: corAcerto(x.acerto) }} title="Acerto nos simulados">{pct(x.acerto)}</span>}
-        <span className="passos-mini" aria-label={`${feitas} de ${ETAPAS.length} etapas`}>
-          {ETAPAS.map((e, i) => <i key={e.id} className={i < feitas ? "on" : ""} />)}
-        </span>
-      </Link>
-    </li>
-  );
-}
-
+/**
+ * Edital marcado: o conteúdo programático no formato do edital impresso,
+ * com os assuntos grifados conforme o estudo avança.
+ */
 export default function Estudar({ query }) {
   const { ativo, progresso, stats } = useStore();
-  const [disc, setDisc] = useState(query?.get("d") || "todas");
-  const [status, setStatus] = useState("pendentes");
-  const [ordem, setOrdem] = useState("prioridade");
-  const [busca, setBusca] = useState("");
+  const focar = query?.get("d");
 
-  const todos = useMemo(() => (ativo ? topicosPriorizados(ativo, progresso, stats) : []), [ativo, progresso, stats]);
+  useEffect(() => {
+    if (!focar) return;
+    const el = document.getElementById(`materia-${focar}`);
+    if (el) el.scrollIntoView({ block: "start" });
+  }, [focar]);
+
+  const resumo = useMemo(() => {
+    if (!ativo) return null;
+    let total = 0, feitos = 0, iniciados = 0, fracos = 0;
+    for (const cd of ativo.disciplinas) {
+      for (const t of getDisciplina(cd.id)?.topicos || []) {
+        total += 1;
+        const p = progressoTopico(progresso, cd.id, t.id);
+        if (p === 1) feitos += 1;
+        else if (p > 0) iniciados += 1;
+        const s = stats.porTopico[`${cd.id}.${t.id}`];
+        if (s && s.total >= 2 && taxaAcerto(s) < 0.6) fracos += 1;
+      }
+    }
+    return { total, feitos, iniciados, fracos };
+  }, [ativo, progresso, stats]);
 
   if (!ativo) {
     return (
-      <Vazio Icone={Target} titulo="Escolha um concurso primeiro" texto="O plano de estudos é montado a partir das matérias do concurso.">
+      <Vazio titulo="Escolha um destino primeiro" texto="O edital marcado é montado a partir das matérias do seu concurso.">
         <button className="btn btn-pri" onClick={() => ir("/concursos")}>Escolher concurso</button>
       </Vazio>
     );
   }
 
-  const b = normalizar(busca.trim());
-  const filtrados = todos.filter(
-    (x) =>
-      (disc === "todas" || x.d === disc) &&
-      (status === "todos" || (status === "pendentes" ? x.progresso < 1 : x.progresso === 1)) &&
-      (!b || normalizar(`${x.topico.nome} ${x.disciplina.nome}`).includes(b))
-  );
-  const grupos = ativo.disciplinas
-    .map((cd) => ({ cd, disc: getDisciplina(cd.id), itens: filtrados.filter((x) => x.d === cd.id) }))
-    .filter((g) => g.disc && g.itens.length);
-  const concluidos = todos.filter((x) => x.progresso === 1).length;
+  const banca = getBanca(ativo.banca);
+  const materias = [...ativo.disciplinas].sort((a, b) => b.q - a.q);
 
   return (
     <div>
-      <Topo sobre={ativo.orgao} titulo="Plano de estudos" sub={`${concluidos} de ${todos.length} assuntos concluídos`} />
-      <div className="painel-meta espaco"><Selo id={ativo.banca} /></div>
+      <Voltar para="/" rotulo="Rota" />
+      <article className="edital">
+        <header className="edital-cab">
+          <p className="edital-org">{ativo.orgao}</p>
+          <p className="edital-tipo">Edital · Anexo — Conteúdo programático</p>
+          <h1 className="edital-titulo">{ativo.cargo}</h1>
+          <p className="edital-sub">
+            Banca organizadora: {banca.nome}{ativo.ultimoEdital ? ` · referência: edital de ${ativo.ultimoEdital}` : ""}
+          </p>
+        </header>
 
-      <div className="filtros">
-        <label className="busca">
-          <Search size={18} aria-hidden="true" />
-          <input type="search" placeholder="Buscar assunto" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar assunto" />
-        </label>
-        <div className="filtros-rolagem" aria-label="Filtrar por matéria">
-          <button className={`filtro ${disc === "todas" ? "ativo" : ""}`} onClick={() => setDisc("todas")} aria-pressed={disc === "todas"}>Todas</button>
-          {ativo.disciplinas.map((d) => (
-            <button key={d.id} className={`filtro filtro-aba ${disc === d.id ? "ativo" : ""}`} onClick={() => setDisc(d.id)} aria-pressed={disc === d.id}>
-              <Aba d={d.id} /> {getDisciplina(d.id)?.nome}
-            </button>
-          ))}
+        <div className="edital-placar">
+          <span><b>{resumo.feitos}</b> grifados</span>
+          <span><b>{resumo.iniciados}</b> iniciados</span>
+          <span><b>{resumo.fracos}</b> a reforçar</span>
+          <span><b>{resumo.total}</b> no total</span>
         </div>
-        <div className="filtros-par">
-          <Segmentado rotulo="Situação" valor={status} onChange={setStatus}
-            opcoes={[{ id: "pendentes", nome: "A estudar" }, { id: "concluidos", nome: "Concluídos" }, { id: "todos", nome: "Todos" }]} />
-          <Segmentado rotulo="Ordem" valor={ordem} onChange={setOrdem}
-            opcoes={[{ id: "prioridade", nome: "Prioridade" }, { id: "edital", nome: "Por matéria" }]} />
-        </div>
-      </div>
+        <p className="edital-legenda">
+          <mark className="g-feito">estudado</mark> <span className="g-iniciado">iniciado</span> <span className="g-fraco">reforçar</span> — toque em um assunto para abrir a estação.
+        </p>
 
-      {!filtrados.length && <p className="texto-2 centro espaco-topo-g">Nenhum assunto com esses filtros.</p>}
-
-      {ordem === "prioridade" ? (
-        <ol className="lista-linhas">
-          {filtrados.map((x, i) => <LinhaTopico key={`${x.d}.${x.t}`} x={x} mostrarAba posicao={i + 1} />)}
-        </ol>
-      ) : (
-        grupos.map((g) => {
-          const p = progressoDisciplina(progresso, g.cd.id);
+        {materias.map((cd, i) => {
+          const disc = getDisciplina(cd.id);
+          if (!disc) return null;
           return (
-            <section key={g.cd.id} className="divisoria" style={{ "--h": g.disc.matiz }}>
-              <div className="divisoria-cab">
-                <Aba d={g.cd.id} grande />
-                <div className="divisoria-txt">
-                  <h3>{g.disc.nome}</h3>
-                  <small>≈{g.cd.q} questões na prova · {pct(p)} estudado</small>
-                </div>
-              </div>
-              <Barra valor={p} rotulo={`Progresso em ${g.disc.nome}`} />
-              <ul className="lista-linhas">
-                {g.itens.map((x) => <LinhaTopico key={`${x.d}.${x.t}`} x={x} />)}
-              </ul>
+            <section key={cd.id} id={`materia-${cd.id}`} className="edital-materia">
+              <h2 className="edital-materia-tit">
+                <Bullet d={cd.id} />
+                <span>{i + 1}. {disc.nome.toUpperCase()}</span>
+                <small>≈{cd.q} questões</small>
+              </h2>
+              <p className="edital-texto">
+                {disc.topicos.map((t, j) => {
+                  const p = progressoTopico(progresso, cd.id, t.id);
+                  const s = stats.porTopico[`${cd.id}.${t.id}`];
+                  const a = s && s.total >= 2 ? taxaAcerto(s) : null;
+                  const classe = p === 1 ? "g-feito" : p > 0 ? "g-iniciado" : "";
+                  return (
+                    <span key={t.id}>
+                      <Link para={`/topico/${cd.id}/${t.id}`} className={`edital-item ${classe} ${a !== null && a < 0.6 ? "g-fraco" : ""}`} title={a !== null ? `Seu acerto: ${pct(a)}` : undefined}>
+                        <b>{i + 1}.{j + 1}</b> {t.nome}.
+                      </Link>{" "}
+                    </span>
+                  );
+                })}
+              </p>
             </section>
           );
-        })
-      )}
+        })}
+
+        <footer className="edital-rodape">
+          Relação baseada no último edital. Os itens do edital novo podem mudar: confira o documento oficial da {banca.nome}.
+        </footer>
+      </article>
     </div>
   );
 }

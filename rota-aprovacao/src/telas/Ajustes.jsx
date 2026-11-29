@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
-import { Download, Info, KeyRound, Lock, MonitorPlay, Moon, Sparkles, Trash2, Upload } from "lucide-react";
+import { Download, Trash2, Upload } from "lucide-react";
 import { useStore, CHAVES } from "../lib/store.jsx";
-import { Externo, Secao, Segmentado, Topo } from "../componentes/ui.jsx";
+import { Externo, Segmentado, Voltar } from "../componentes/ui.jsx";
 
 function Status({ ok, verificando }) {
-  if (verificando) return <span className="etiqueta">verificando…</span>;
-  return ok ? <span className="etiqueta etiqueta-ok">Ativo</span> : <span className="etiqueta">Desativado</span>;
+  if (verificando) return <span className="estado">verificando…</span>;
+  return <span className={`estado ${ok ? "ok" : ""}`}>{ok ? "Ativo" : "Desligado"}</span>;
 }
 
 export default function Ajustes() {
@@ -51,7 +51,7 @@ export default function Ajustes() {
   };
 
   const apagarTudo = async () => {
-    if (!(await confirmar({ titulo: "Apagar todos os dados?", texto: "Concursos, progresso, simulados e questões geradas serão apagados deste aparelho. Exporte um backup antes, se quiser guardar.", botao: "Apagar tudo", perigo: true }))) return;
+    if (!(await confirmar({ titulo: "Apagar todos os dados?", texto: "Destinos, progresso, provas e questões geradas serão apagados deste aparelho. Exporte um backup antes, se quiser guardar.", botao: "Apagar tudo", perigo: true }))) return;
     for (const k of CHAVES) localStorage.removeItem(k);
     location.hash = "#/";
     location.reload();
@@ -59,94 +59,72 @@ export default function Ajustes() {
 
   return (
     <div>
-      <Topo sobre="Preferências" titulo="Ajustes" />
+      <Voltar para="/" rotulo="Rota" />
+      <header className="cab">
+        <p className="rotulo">Ajustes</p>
+        <h1 className="titulo-1">Painel de controle</h1>
+      </header>
 
-      <Secao sobre="Aparência" titulo="Tema">
-        <div className="grupo-ajustes">
-          <div className="ajuste">
-            <Moon size={18} aria-hidden="true" />
-            <span className="ajuste-txt"><strong>Claro ou escuro</strong><small>“Automático” segue o seu aparelho.</small></span>
-          </div>
+      <div className="painel-ajustes">
+        <section className="ajuste-sec">
+          <h2 className="ajuste-tit">Aparência</h2>
           <Segmentado rotulo="Tema" valor={ajustes.tema || "auto"} onChange={(v) => setAjustes((a) => ({ ...a, tema: v }))}
             opcoes={[{ id: "auto", nome: "Automático" }, { id: "claro", nome: "Claro" }, { id: "escuro", nome: "Escuro" }]} />
-        </div>
-      </Secao>
+        </section>
 
-      <Secao sobre="Online" titulo="Recursos opcionais">
-        <div className="grupo-ajustes">
-          <div className="ajuste">
-            <Sparkles size={18} aria-hidden="true" />
-            <span className="ajuste-txt"><strong>Questões inéditas com IA</strong><small>Variável ANTHROPIC_API_KEY na Vercel</small></span>
-            <Status ok={servidor.ia} verificando={servidor.verificando} />
-          </div>
-          <div className="ajuste">
-            <MonitorPlay size={18} aria-hidden="true" />
-            <span className="ajuste-txt"><strong>Lista de vídeos no app</strong><small>YOUTUBE_API_KEY na Vercel ou chave pessoal abaixo</small></span>
-            <Status ok={servidor.youtube || !!ajustes.ytKey} verificando={servidor.verificando} />
-          </div>
-          <p className="texto-3 pequeno">Sem esses recursos, o app funciona com o banco de questões próprio e os atalhos de busca. O passo a passo está no README do projeto.</p>
-        </div>
-      </Secao>
+        <section className="ajuste-sec">
+          <h2 className="ajuste-tit">Recursos online</h2>
+          <dl className="ajuste-lista">
+            <div><dt>Questões inéditas com IA</dt><dd><Status ok={servidor.ia} verificando={servidor.verificando} /></dd></div>
+            <div><dt>Lista de vídeos no app</dt><dd><Status ok={servidor.youtube || !!ajustes.ytKey} verificando={servidor.verificando} /></dd></div>
+          </dl>
+          <p className="texto-3 pequeno">Configure na Vercel com as variáveis ANTHROPIC_API_KEY e YOUTUBE_API_KEY (passo a passo no README). Sem elas, o app usa o banco próprio de questões e atalhos de busca.</p>
+        </section>
 
-      {!servidor.youtube && (
-        <Secao sobre="YouTube" titulo="Chave pessoal">
-          <div className="grupo-ajustes form">
-            <div className="ajuste">
-              <KeyRound size={18} aria-hidden="true" />
-              <span className="ajuste-txt">
-                <strong>YouTube Data API v3</strong>
-                <small>Fica salva só neste aparelho. <Externo href="https://developers.google.com/youtube/v3/getting-started" className="link">Como obter</Externo></small>
-              </span>
-            </div>
+        {!servidor.youtube && (
+          <section className="ajuste-sec">
+            <h2 className="ajuste-tit">Chave pessoal do YouTube</h2>
+            <p className="texto-3 pequeno">Fica salva só neste aparelho. <Externo href="https://developers.google.com/youtube/v3/getting-started" className="link">Como obter a chave</Externo></p>
             <input id="yt-key" className="campo" type="password" autoComplete="off" value={ytKey} onChange={(e) => setYtKey(e.target.value)} placeholder="AIza…" aria-label="Chave da API do YouTube" />
             <div className="acoes">
               <button className="btn btn-pri" onClick={() => { setAjustes((a) => ({ ...a, ytKey: ytKey.trim() })); avisar("Chave salva"); }}>Salvar chave</button>
-              {ajustes.ytKey && <button className="btn btn-claro" onClick={() => { setYtKey(""); setAjustes((a) => ({ ...a, ytKey: "" })); }}>Remover</button>}
+              {ajustes.ytKey && <button className="btn btn-sec" onClick={() => { setYtKey(""); setAjustes((a) => ({ ...a, ytKey: "" })); }}>Remover</button>}
             </div>
-          </div>
-        </Secao>
-      )}
+          </section>
+        )}
 
-      {servidor.senha && (
-        <Secao sobre="Acesso" titulo="Senha do app">
-          <div className="grupo-ajustes form">
-            <div className="ajuste">
-              <Lock size={18} aria-hidden="true" />
-              <span className="ajuste-txt"><strong>Senha para gerar questões com IA</strong><small>Peça a quem publicou o app.</small></span>
-            </div>
+        {servidor.senha && (
+          <section className="ajuste-sec">
+            <h2 className="ajuste-tit">Senha do app</h2>
+            <p className="texto-3 pequeno">Necessária para gerar questões com IA. Peça a quem publicou o app.</p>
             <input id="app-senha" className="campo" type="password" autoComplete="off" value={senha} onChange={(e) => setSenha(e.target.value)} aria-label="Senha do app" />
             <button className="btn btn-pri" onClick={() => { setAjustes((a) => ({ ...a, senha })); avisar("Senha salva"); }}>Salvar senha</button>
-          </div>
-        </Secao>
-      )}
+          </section>
+        )}
 
-      <Secao sobre="Armazenamento" titulo="Seus dados">
-        <div className="grupo-ajustes">
-          <p className="texto-2 pequeno">Tudo fica salvo neste aparelho e funciona offline. {historico.length} simulado(s) no histórico · {questoesIA.length} questão(ões) de IA guardadas.</p>
+        <section className="ajuste-sec">
+          <h2 className="ajuste-tit">Seus dados</h2>
+          <p className="texto-3 pequeno">Tudo fica salvo neste aparelho e funciona sem internet. {historico.length} prova(s) no histórico · {questoesIA.length} questão(ões) de IA guardadas.</p>
           <div className="acoes">
-            <button className="btn btn-claro" onClick={exportar}><Download size={16} aria-hidden="true" /> Exportar backup</button>
-            <button className="btn btn-claro" onClick={() => arquivo.current?.click()}><Upload size={16} aria-hidden="true" /> Importar backup</button>
+            <button className="btn btn-sec" onClick={exportar}><Download size={16} aria-hidden="true" /> Exportar backup</button>
+            <button className="btn btn-sec" onClick={() => arquivo.current?.click()}><Upload size={16} aria-hidden="true" /> Importar backup</button>
             <input ref={arquivo} type="file" accept="application/json,.json" hidden onChange={importar} />
           </div>
           {questoesIA.length > 0 && (
-            <button className="btn btn-claro btn-bloco" onClick={async () => { if (await confirmar({ titulo: "Apagar as questões geradas por IA?", botao: "Apagar", perigo: true })) setQuestoesIA([]); }}>
+            <button className="btn btn-sec btn-largo" onClick={async () => { if (await confirmar({ titulo: "Apagar as questões geradas por IA?", botao: "Apagar", perigo: true })) setQuestoesIA([]); }}>
               Apagar questões geradas por IA
             </button>
           )}
-          <button className="btn btn-perigo-claro btn-bloco" onClick={apagarTudo}><Trash2 size={16} aria-hidden="true" /> Apagar todos os dados</button>
-        </div>
-      </Secao>
+          <button className="btn btn-perigo-sec btn-largo" onClick={apagarTudo}><Trash2 size={16} aria-hidden="true" /> Apagar todos os dados</button>
+        </section>
 
-      <Secao sobre="Sobre" titulo="Rota da Aprovação">
-        <div className="grupo-ajustes">
-          <div className="ajuste">
-            <Info size={18} aria-hidden="true" />
-            <p className="texto-2 pequeno">
-              App de apoio aos estudos. As questões do banco foram escritas para o app, no estilo das bancas; as geradas por IA podem conter erros. Confira sempre a lei e o edital oficial. Banca e matérias seguem o último edital conhecido de cada concurso.
-            </p>
-          </div>
-        </div>
-      </Secao>
+        <section className="ajuste-sec">
+          <h2 className="ajuste-tit">Sobre</h2>
+          <p className="texto-3 pequeno">
+            Rota da Aprovação é um app de apoio aos estudos. As questões do banco foram escritas para o app, no estilo das bancas; as geradas por IA podem conter erros. Confira sempre a lei e o edital oficial. Banca e matérias seguem o último edital conhecido de cada concurso.
+          </p>
+        </section>
+      </div>
     </div>
   );
 }

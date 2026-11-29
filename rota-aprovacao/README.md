@@ -2,21 +2,24 @@
 
 App (PWA: funciona no navegador, offline e pode ser instalado no celular) para estudar para concursos públicos:
 
-1. **Escolha os concursos** que você vai prestar (INSS, Banco do Brasil, Caixa, PF, PRF, Correios, Receita, TJ-SP, Tribunais…) ou crie um personalizado com as matérias do seu edital.
-2. **Plano de estudos filtrado**: o app ordena os assuntos pelo peso da matéria na prova, pelo que falta estudar e pelos seus erros nos simulados. Dá para filtrar por matéria, situação (a estudar/concluídos) e buscar por assunto.
-3. **Em cada assunto**:
+O app é organizado como um **sistema de metrô**: cada concurso é um destino, cada matéria é uma linha colorida, cada assunto é uma estação, e todas as linhas terminam no terminal "PROVA".
+
+1. **Escolha os concursos** (bilhetes) que você vai prestar (INSS, Banco do Brasil, Caixa, PF, PRF, Correios, Receita, TJ-SP, Tribunais…) ou crie um sob medida com as matérias do seu edital.
+2. **Mapa da rota**: o início mostra o painel de partida (contagem até a prova), a próxima estação recomendada e o mapa do edital em linhas. A ordem considera o peso da matéria na prova, o que falta estudar e seus erros nos simulados.
+3. **Edital marcado**: o conteúdo programático no formato do edital impresso, com os assuntos estudados grifados de marca-texto.
+4. **Em cada estação (assunto)**, três plataformas:
    - 🎥 **Vídeos para assistir**, com link: atalhos para o YouTube já filtrados pelo assunto, pela banca e pelo canal preferido (Estratégia, Gran, AlfaCon, Qconcursos, Direção). Com a chave do YouTube ativada, o app lista os vídeos com miniatura e um player dentro do app.
    - 📄 **Para ler**: link da **lei seca oficial** (planalto.gov.br) com os artigos mais cobrados, além de buscas de resumos em PDF, mapas mentais e questões da banca.
-   - 🧠 **Revisão rápida** com os pontos que a banca cobra.
-   - ✅ Botão para treinar só aquele assunto.
-4. **Simulado no formato da banca**:
+   - ✅ Treino só daquele assunto, no formato da banca.
+   - 🧠 **Cartões de revisão** que viram (Certo ou Errado?) com os pontos que a banca cobra.
+5. **Prova no formato da banca** (com folha de rosto, caderno e cartão-resposta):
    - **Cebraspe**: itens **Certo/Errado**, com **uma errada anulando uma certa** (nota líquida).
    - **FGV, FCC, Cesgranrio, Vunesp, AOCP**: múltipla escolha com 5 alternativas (A–E).
    - **IBFC**: 4 alternativas (A–D).
    - Distribuição de questões proporcional ao peso das matérias no edital, cronômetro com o ritmo da banca, modo **Prova** (gabarito no fim) ou **Treino** (corrige na hora), foco em **pontos fracos**.
    - **Gabarito comentado** e lista de assuntos para estudar a partir dos seus erros.
-5. **Desempenho**: evolução, acerto por matéria, pontos fracos e histórico.
-6. **(Opcional) Questões inéditas com IA**: gera questões novas no estilo da banca escolhida, para qualquer assunto, usando o Claude (Anthropic).
+6. **Evolução**: quadro de resultados, gráfico de acerto, acerto por matéria e estações com menos de 60%.
+7. **(Opcional) Questões inéditas com IA**: gera questões novas no estilo da banca escolhida, para qualquer assunto, usando o Claude (Anthropic).
 
 O app já vem com um **banco próprio de ~210 questões comentadas** (19 matérias), escritas para o app no estilo das bancas, com a base legal no comentário.
 

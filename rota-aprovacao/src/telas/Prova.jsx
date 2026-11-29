@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, LayoutGrid, Timer, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, X } from "lucide-react";
 import { useStore } from "../lib/store.jsx";
 import { getBanca } from "../data/bancas.js";
 import { corrigir } from "../lib/simulado.js";
@@ -17,7 +17,7 @@ function n2(i) {
   return String(i).padStart(2, "0");
 }
 
-/** Cartão-resposta: grade com as bolinhas de cada questão, como na prova real. */
+/** Cartão-resposta: grade com as bolinhas de cada questão, impressa como na prova real. */
 function CartaoResposta({ prova, irPara, fechar }) {
   const opcoes = prova.formato === "ce" ? ["C", "E"] : LETRAS.slice(0, prova.nAlt);
   return (
@@ -30,16 +30,10 @@ function CartaoResposta({ prova, irPara, fechar }) {
       <div className="cartao-grade">
         {prova.itens.map((it, i) => {
           const r = prova.respostas[it.uid];
-          const marcada = prova.marcadas?.[it.uid];
           let estado = "";
           if (prova.modo === "treino" && r !== undefined) estado = (it.tipo === "ce" ? r === it.gabarito : r === it.correta) ? "ok" : "err";
           return (
-            <button
-              key={it.uid}
-              className={`cartao-linha ${i === prova.atual ? "atual" : ""} ${estado}`}
-              onClick={() => { irPara(i); fechar(); }}
-              aria-label={`Ir para ${i + 1}${r === undefined ? ", em branco" : ""}`}
-            >
+            <button key={it.uid} className={`cartao-linha ${i === prova.atual ? "atual" : ""} ${estado}`} onClick={() => { irPara(i); fechar(); }} aria-label={`Ir para ${i + 1}${r === undefined ? ", em branco" : ""}`}>
               <span className="cartao-n">{n2(i + 1)}</span>
               <span className="cartao-bolas">
                 {opcoes.map((o, k) => {
@@ -47,7 +41,7 @@ function CartaoResposta({ prova, irPara, fechar }) {
                   return <i key={o} className={`bol ${cheia ? "cheia" : ""}`}>{o}</i>;
                 })}
               </span>
-              {marcada && <Bookmark size={12} className="cartao-marca" aria-hidden="true" />}
+              {prova.marcadas?.[it.uid] && <Bookmark size={12} className="cartao-marca" aria-hidden="true" />}
             </button>
           );
         })}
@@ -131,7 +125,7 @@ export default function Prova() {
 
   if (!prova || !item) {
     return (
-      <Vazio titulo="Nenhum simulado em andamento">
+      <Vazio titulo="Nenhum caderno aberto">
         <button className="btn btn-pri" onClick={() => ir("/simulado")}>Montar prova</button>
       </Vazio>
     );
@@ -145,34 +139,32 @@ export default function Prova() {
 
   return (
     <div className="prova">
-      <div className="prova-barra">
-        <button className="btn-redondo" onClick={() => ir("/")} aria-label="Sair (a prova fica salva)" title="Sair (a prova fica salva)">
+      <header className="prova-cab">
+        <button className="btn-x" onClick={() => ir("/")} aria-label="Sair (o caderno fica salvo)" title="Sair (o caderno fica salvo)">
           <X size={18} />
         </button>
-        <div className="prova-titulo">
+        <div className="prova-id">
           <strong>{banca.nome}</strong>
-          <small>{prova.modo === "treino" ? "Treino" : "Simulado"} · {respondidas} de {n}</small>
+          <span>{prova.concursoNome}</span>
         </div>
-        {restante !== null && (
-          <span className={`relogio ${restante < 300 ? "alerta" : ""}`} aria-label="Tempo restante">
-            <Timer size={14} aria-hidden="true" /> {relogio(restante)}
-          </span>
-        )}
-        <button className="btn btn-mini" onClick={() => finalizar(false)}>Entregar</button>
+        {restante !== null && <span className={`relogio ${restante < 300 ? "alerta" : ""}`} aria-label="Tempo restante">{relogio(restante)}</span>}
+        <button className="btn-p" onClick={() => finalizar(false)}>Entregar</button>
+      </header>
+      <div className="prova-regua" aria-hidden="true">
+        {prova.itens.map((it, i) => (
+          <i key={it.uid} className={`${prova.respostas[it.uid] !== undefined ? "r" : ""} ${i === prova.atual ? "a" : ""}`} />
+        ))}
       </div>
-      <div className="prova-progresso" aria-hidden="true"><i style={{ width: `${(respondidas / n) * 100}%` }} /></div>
 
       <article className="caderno">
         <div className="caderno-cab">
           <span className="caderno-num">
-            <span className="caderno-num-rot">{prova.formato === "ce" ? "Item" : "Questão"}</span>
             <strong>{n2(prova.atual + 1)}</strong>
-            <span className="caderno-num-de">de {n2(n)}</span>
+            <span>{prova.formato === "ce" ? "item" : "questão"} de {n2(n)} · {respondidas} respondidas</span>
           </span>
-          <button className={`btn-marcar ${marcada ? "on" : ""}`} aria-pressed={marcada}
-            onClick={() => setProva((p) => ({ ...p, marcadas: { ...p.marcadas, [item.uid]: !marcada } }))}>
+          <button className={`btn-marcar ${marcada ? "on" : ""}`} aria-pressed={marcada} onClick={() => setProva((p) => ({ ...p, marcadas: { ...p.marcadas, [item.uid]: !marcada } }))}>
             {marcada ? <BookmarkCheck size={15} aria-hidden="true" /> : <Bookmark size={15} aria-hidden="true" />}
-            {marcada ? "Marcada" : "Revisar depois"}
+            {marcada ? "Marcada" : "Revisar"}
           </button>
         </div>
         <Rotulo item={item} />
@@ -213,13 +205,11 @@ export default function Prova() {
         {travado && <Correcao item={item} resposta={resp} />}
       </article>
 
-      <div className="prova-nav">
-        <button className="btn btn-claro" onClick={() => irPara(prova.atual - 1)} disabled={prova.atual === 0} aria-label="Anterior">
+      <nav className="prova-nav" aria-label="Navegação da prova">
+        <button className="btn btn-sec" onClick={() => irPara(prova.atual - 1)} disabled={prova.atual === 0} aria-label="Anterior">
           <ArrowLeft size={18} aria-hidden="true" />
         </button>
-        <button className="btn btn-claro btn-cartao" onClick={() => setCartao(true)}>
-          <LayoutGrid size={18} aria-hidden="true" /> Cartão-resposta
-        </button>
+        <button className="btn btn-sec" onClick={() => setCartao(true)}>Cartão-resposta</button>
         {ultima ? (
           <button className="btn btn-pri" onClick={() => finalizar(false)}>Entregar</button>
         ) : (
@@ -227,12 +217,12 @@ export default function Prova() {
             <ArrowRight size={18} aria-hidden="true" />
           </button>
         )}
-      </div>
+      </nav>
       <p className="texto-3 pequeno centro dica-teclado">Teclado: ← → navegar · {prova.formato === "ce" ? "C = Certo, E = Errado" : `A–${LETRAS[prova.nAlt - 1] || "E"} para marcar`}</p>
 
       <Modal aberto={cartao} onFechar={() => setCartao(false)} titulo={`Cartão-resposta · ${respondidas}/${n}`}>
         <CartaoResposta prova={prova} irPara={irPara} fechar={() => setCartao(false)} />
-        <button className="btn btn-pri btn-bloco espaco-topo" onClick={() => { setCartao(false); finalizar(false); }}>Entregar a prova</button>
+        <button className="btn btn-pri btn-largo espaco-topo" onClick={() => { setCartao(false); finalizar(false); }}>Entregar a prova</button>
       </Modal>
     </div>
   );

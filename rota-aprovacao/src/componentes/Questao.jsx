@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, Sparkles } from "lucide-react";
 import { getDisciplina, getTopico } from "../data/disciplinas.js";
-import { Aba } from "./ui.jsx";
+import { Bullet } from "./ui.jsx";
 
 export const LETRAS = ["A", "B", "C", "D", "E"];
 
@@ -11,7 +11,7 @@ export function TextoBase({ texto }) {
   return (
     <div className={`texto-base ${aberto ? "aberto" : ""}`}>
       <button className="texto-base-cab" onClick={() => setAberto((a) => !a)} aria-expanded={aberto}>
-        <span>Texto-base</span>
+        <span>Texto</span>
         <ChevronDown size={16} aria-hidden="true" />
       </button>
       {aberto && <p>{texto}</p>}
@@ -24,13 +24,13 @@ export function Rotulo({ item }) {
   const top = getTopico(item.d, item.t);
   return (
     <div className="q-rotulo">
-      <Aba d={item.d} />
+      <Bullet d={item.d} />
       <span className="q-rotulo-txt">
         <strong>{disc?.nome}</strong>
         {top && <span> · {top.nome}</span>}
       </span>
       {item.origem === "ia" && (
-        <span className="etiqueta etiqueta-ia" title="Questão inédita gerada por IA">
+        <span className="selo-ia" title="Questão inédita gerada por IA">
           <Sparkles size={12} aria-hidden="true" /> IA
         </span>
       )}
@@ -64,17 +64,11 @@ export function Correcao({ item, resposta }) {
   return (
     <div className={`correcao correcao-${estado}`}>
       <div className="correcao-cab">
-        <span className="carimbo-mini">{!respondido ? "Em branco" : acertou ? "Acertou" : "Errou"}</span>
-        <span className="correcao-gab">
-          Gabarito: <strong>{gabarito}</strong>
-        </span>
+        <span className="carimbo-p">{!respondido ? "Em branco" : acertou ? "Acertou" : "Errou"}</span>
+        <span>Gabarito: <strong>{gabarito}</strong></span>
       </div>
       {respondido && !acertou && <p className="correcao-linha">Sua resposta: {sua}</p>}
-      {item.correcao && (
-        <p className="correcao-linha">
-          <span className="grifo">Versão correta:</span> {item.correcao}
-        </p>
-      )}
+      {item.correcao && <p className="correcao-linha"><mark>Versão correta:</mark> {item.correcao}</p>}
       {item.explicacao && <p className="comentario">{item.explicacao}</p>}
     </div>
   );

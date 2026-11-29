@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
-import { Check, FileText, Highlighter, ListChecks, MonitorPlay, Play, Scale, Search, Sparkles } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Check, FileText, ListChecks, MonitorPlay, Play, RotateCcw, Scale, Search, Sparkles } from "lucide-react";
 import { useStore } from "../lib/store.jsx";
-import { getDisciplina, getTopico } from "../data/disciplinas.js";
+import { getDisciplina, getTopico, nomeCurto } from "../data/disciplinas.js";
 import { getBanca } from "../data/bancas.js";
-import { ETAPAS, chaveTopico } from "../lib/plano.js";
+import { ETAPAS, chaveTopico, progressoTopico } from "../lib/plano.js";
 import { CANAIS, consultaVideoPrincipal, linksLeitura, linksVideos, youtubeEmbed, youtubeVideo } from "../lib/links.js";
 import { buscarVideos, gerarQuestoes } from "../lib/api.js";
 import { montarAfirmacao, montarSimulado, taxaAcerto } from "../lib/simulado.js";
-import { Aba, Externo, LinhaExterna, Modal, Secao, Selo, Topo, Vazio, ir, pct, corAcerto } from "../componentes/ui.jsx";
+import { Bullet, Externo, Modal, Operadora, Saida, Vazio, Voltar, ir, pct, corAcerto } from "../componentes/ui.jsx";
 
-const ICONES_ETAPA = { aula: MonitorPlay, leitura: Scale, questoes: ListChecks };
+const ICONES = { aula: MonitorPlay, leitura: Scale, questoes: ListChecks };
+const NOMES_PLATAFORMA = { aula: "Aula", leitura: "Lei seca", questoes: "Questões" };
 
 function ListaVideos({ consulta }) {
   const { servidor, ajustes, marcarEtapa } = useStore();
@@ -31,30 +32,30 @@ function ListaVideos({ consulta }) {
 
   if (!habilitado) {
     return (
-      <p className="nota">
-        Para ver aqui a lista de vídeos com miniatura e player, ative a busca do YouTube em <a href="#/ajustes" className="link">Ajustes</a>. Os atalhos abaixo já abrem o YouTube filtrado pelo assunto e pela banca.
+      <p className="aviso">
+        Para ver a lista de vídeos com miniatura e player aqui dentro, ative a busca do YouTube em <a href="#/ajustes" className="link">Ajustes</a>. Os atalhos abaixo já abrem o YouTube filtrado pelo assunto e pela banca.
       </p>
     );
   }
-  if (estado.carregando) return <div className="videos"><div className="video esqueleto" /><div className="video esqueleto" /></div>;
-  if (estado.erro) return <p className="nota nota-erro">Não foi possível buscar vídeos: {estado.erro}</p>;
+  if (estado.carregando) return <div className="filmes"><div className="filme esqueleto" /><div className="filme esqueleto" /></div>;
+  if (estado.erro) return <p className="aviso aviso-erro">Não foi possível buscar vídeos: {estado.erro}</p>;
   if (!estado.videos.length) return <p className="texto-2">Nenhum vídeo encontrado.</p>;
 
   return (
     <>
-      <div className="videos">
+      <div className="filmes">
         {estado.videos.map((v) => (
-          <article key={v.id} className="video">
-            <button className="video-capa" onClick={() => setAssistindo(v)} aria-label={`Assistir ${v.titulo}`}>
+          <article key={v.id} className="filme">
+            <button className="filme-capa" onClick={() => setAssistindo(v)} aria-label={`Assistir ${v.titulo}`}>
               {v.thumb && <img src={v.thumb} alt="" loading="lazy" />}
-              <span className="video-play" aria-hidden="true"><Play size={18} fill="currentColor" /></span>
+              <span className="filme-play" aria-hidden="true"><Play size={16} fill="currentColor" /></span>
             </button>
-            <div className="video-info">
+            <div className="filme-info">
               <strong title={v.titulo}>{v.titulo}</strong>
               <small>{v.canal}</small>
-              <div className="video-acoes">
-                <button className="btn btn-mini" onClick={() => setAssistindo(v)}>Assistir aqui</button>
-                <Externo href={youtubeVideo(v.id)} className="btn btn-mini btn-mini-claro">No YouTube</Externo>
+              <div className="filme-acoes">
+                <button className="btn-p" onClick={() => setAssistindo(v)}>Assistir aqui</button>
+                <Externo href={youtubeVideo(v.id)} className="btn-p btn-p-sec">No YouTube</Externo>
               </div>
             </div>
           </article>
@@ -64,18 +65,13 @@ function ListaVideos({ consulta }) {
         {assistindo && (
           <>
             <div className="player">
-              <iframe
-                src={youtubeEmbed(assistindo.id)}
-                title={assistindo.titulo}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
+              <iframe src={youtubeEmbed(assistindo.id)} title={assistindo.titulo} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
             </div>
             <div className="acoes">
               <button className="btn btn-pri" onClick={() => { marcarEtapa(consulta.d, consulta.t, "aula", true); setAssistindo(null); }}>
                 <Check size={18} aria-hidden="true" /> Marcar aula como assistida
               </button>
-              <Externo href={youtubeVideo(assistindo.id)} className="btn btn-claro">Abrir no YouTube</Externo>
+              <Externo href={youtubeVideo(assistindo.id)} className="btn btn-sec">Abrir no YouTube</Externo>
             </div>
           </>
         )}
@@ -84,15 +80,35 @@ function ListaVideos({ consulta }) {
   );
 }
 
+/** Cartão de revisão que vira: frente com a afirmação, verso com o gabarito. */
+function Carta({ r }) {
+  const [virada, setVirada] = useState(false);
+  return (
+    <button className={`carta ${virada ? "virada" : ""}`} onClick={() => setVirada((v) => !v)} aria-pressed={virada} aria-label={virada ? "Ver afirmação" : "Ver gabarito"}>
+      <span className="carta-face carta-frente">
+        <span className="carta-rot">Certo ou errado?</span>
+        <span className="carta-texto">{r.texto}</span>
+        <span className="carta-dica"><RotateCcw size={14} aria-hidden="true" /> Toque para virar</span>
+      </span>
+      <span className="carta-face carta-verso">
+        <span className={`carta-gab ${r.certo ? "c" : "e"}`}>{r.certo ? "Certo" : "Errado"}</span>
+        <span className="carta-coment">{r.e}</span>
+      </span>
+    </button>
+  );
+}
+
 export default function Topico({ d, t }) {
   const { ativo, progresso, marcarEtapa, ajustes, setAjustes, banco, stats, servidor, setProva, salvarQuestoesIA, avisar } = useStore();
   const disciplina = getDisciplina(d);
   const topico = getTopico(d, t);
   const [gerando, setGerando] = useState(false);
-  const [verTodas, setVerTodas] = useState(false);
+  const [plataforma, setPlataforma] = useState(0);
+  const faixa = useRef(null);
+  const toque = useRef(null);
 
   const questoesTopico = useMemo(() => banco.filter((q) => q.d === d && q.t === t), [banco, d, t]);
-  const revisao = useMemo(
+  const cartas = useMemo(
     () =>
       questoesTopico.map((q) =>
         typeof q.ce === "string"
@@ -102,14 +118,23 @@ export default function Topico({ d, t }) {
     [questoesTopico]
   );
 
+  useEffect(() => {
+    setPlataforma(0);
+    const atual = faixa.current?.querySelector(".fx-atual");
+    if (atual && faixa.current) faixa.current.scrollLeft = atual.offsetLeft - faixa.current.clientWidth / 2 + 20;
+  }, [d, t]);
+
   if (!disciplina || !topico) {
     return (
-      <Vazio titulo="Assunto não encontrado">
-        <button className="btn btn-pri" onClick={() => ir("/estudar")}>Voltar ao plano</button>
+      <Vazio titulo="Estação não encontrada">
+        <button className="btn btn-pri" onClick={() => ir("/")}>Voltar ao mapa</button>
       </Vazio>
     );
   }
 
+  const idx = disciplina.topicos.findIndex((x) => x.id === t);
+  const anterior = disciplina.topicos[idx - 1];
+  const seguinte = disciplina.topicos[idx + 1];
   const bancaId = ativo?.banca || "cebraspe";
   const banca = getBanca(bancaId);
   const pesoQ = ativo?.disciplinas.find((x) => x.id === d)?.q;
@@ -121,19 +146,27 @@ export default function Topico({ d, t }) {
   const leitura = linksLeitura({ disciplina, topico, banca });
   const consulta = { q: consultaVideoPrincipal({ disciplina, topico, canal }), d, t };
 
+  const irPlataforma = (i) => setPlataforma(Math.max(0, Math.min(ETAPAS.length - 1, i)));
+  const inicioToque = (e) => {
+    const p0 = e.touches[0];
+    toque.current = { x: p0.clientX, y: p0.clientY };
+  };
+  const fimToque = (e) => {
+    if (!toque.current) return;
+    const p1 = e.changedTouches[0];
+    const dx = p1.clientX - toque.current.x;
+    const dy = p1.clientY - toque.current.y;
+    toque.current = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) irPlataforma(plataforma + (dx < 0 ? 1 : -1));
+  };
+
   const concursoTreino = ativo && ativo.disciplinas.some((x) => x.id === d)
     ? ativo
     : { id: ativo?.id || "treino", nome: ativo?.nome || "Treino livre", disciplinas: [{ id: d, q: 1 }] };
 
   const iniciarTreino = (lista) => {
-    const nova = montarSimulado({
-      concurso: concursoTreino, bancaId, total: 20, disciplinas: [d],
-      topicos: new Set([chaveTopico(d, t)]), banco: lista, modo: "treino", cronometro: false,
-    });
-    if (!nova.itens.length) {
-      avisar("Ainda não há questões deste assunto no banco.", "erro");
-      return;
-    }
+    const nova = montarSimulado({ concurso: concursoTreino, bancaId, total: 20, disciplinas: [d], topicos: new Set([chaveTopico(d, t)]), banco: lista, modo: "treino", cronometro: false });
+    if (!nova.itens.length) return avisar("Ainda não há questões desta estação no banco.", "erro");
     setProva(nova);
     ir("/prova");
   };
@@ -152,112 +185,133 @@ export default function Topico({ d, t }) {
     }
   };
 
+  const Feito = ({ etapa }) => {
+    const feito = !!p[etapa.id];
+    return (
+      <button className={`feito ${feito ? "on" : ""}`} aria-pressed={feito} onClick={() => marcarEtapa(d, t, etapa.id, !feito)}>
+        <span className="feito-caixa" aria-hidden="true">{feito && <Check size={14} strokeWidth={3} />}</span>
+        {feito ? etapa.feito : `Marcar: ${etapa.feito.toLowerCase()}`}
+      </button>
+    );
+  };
+
   return (
-    <div className="topico" style={{ "--h": disciplina.matiz }}>
-      <Topo
-        sobre={<span className="sobre-aba"><Aba d={d} /> {disciplina.nome}</span>}
-        titulo={topico.nome}
-        voltar={true}
-      />
-      <div className="painel-meta espaco">
-        <Selo id={bancaId} />
-        {pesoQ && <span className="meta">≈{pesoQ} questões de {disciplina.nome} na prova</span>}
-        {acerto !== null && <span className="meta" style={{ color: corAcerto(acerto) }}>Seu acerto: {pct(acerto)} em {s.total}</span>}
+    <div className="estacao" style={{ "--cor": disciplina.cor }}>
+      <Voltar para="/" rotulo="Mapa" />
+
+      <header className="placa">
+        <div className="placa-topo">
+          <Bullet d={d} grande />
+          <span className="placa-linha">Linha {disciplina.nome}</span>
+          <span className="placa-n">{String(idx + 1).padStart(2, "0")}/{String(disciplina.topicos.length).padStart(2, "0")}</span>
+        </div>
+        <h1 className="placa-nome">{topico.nome}</h1>
+        <div className="placa-faixa" aria-hidden="true" />
+      </header>
+
+      <div className="faixa-linha" ref={faixa} aria-label={`Estações da linha ${disciplina.nome}`}>
+        <div className="fx-trilho" style={{ width: `${disciplina.topicos.length * 92}px` }}>
+          <span className="fx-linha" aria-hidden="true" />
+          {disciplina.topicos.map((x, j) => {
+            const px = progressoTopico(progresso, d, x.id);
+            return (
+              <button key={x.id} className={`fx-est ${x.id === t ? "fx-atual" : ""} ${px === 1 ? "fx-feita" : px > 0 ? "fx-meio" : ""}`} onClick={() => ir(`/topico/${d}/${x.id}`)} aria-current={x.id === t ? "true" : undefined}>
+                <i aria-hidden="true" />
+                <span>{nomeCurto(x, 18)}</span>
+                <small className="sr">{j + 1}</small>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="estacao-vizinhas">
+        {anterior ? <button className="btn-p btn-p-sec" onClick={() => ir(`/topico/${d}/${anterior.id}`)}><ArrowLeft size={14} aria-hidden="true" /> Anterior</button> : <span />}
+        <span className="estacao-meta">
+          <Operadora id={bancaId} curto />
+          {pesoQ && <span>≈{pesoQ} q</span>}
+          {acerto !== null && <span style={{ color: corAcerto(acerto) }}>acerto {pct(acerto)}</span>}
+        </span>
+        {seguinte ? <button className="btn-p btn-p-sec" onClick={() => ir(`/topico/${d}/${seguinte.id}`)}>Próxima <ArrowRight size={14} aria-hidden="true" /></button> : <span />}
       </div>
 
-      <ol className="etapas" aria-label="Etapas de estudo do assunto">
+      <nav className="plataformas-nav" aria-label="Plataformas de estudo">
         {ETAPAS.map((e, i) => {
-          const Ic = ICONES_ETAPA[e.id];
-          const feito = !!p[e.id];
+          const Ic = ICONES[e.id];
           return (
-            <li key={e.id}>
-              <button className={`etapa ${feito ? "on" : ""}`} aria-pressed={feito} onClick={() => marcarEtapa(d, t, e.id, !feito)}>
-                <span className="etapa-n">{feito ? <Check size={14} strokeWidth={3} /> : i + 1}</span>
-                <span className="etapa-txt">{feito ? e.feito : e.rotulo}</span>
-                <Ic size={16} aria-hidden="true" className="etapa-ic" />
-              </button>
-            </li>
+            <button key={e.id} className={`plataforma-tab ${plataforma === i ? "ativa" : ""} ${p[e.id] ? "feita" : ""}`} onClick={() => irPlataforma(i)} aria-pressed={plataforma === i}>
+              <span className="plataforma-num">{p[e.id] ? <Check size={13} strokeWidth={3} /> : i + 1}</span>
+              <span className="plataforma-txt"><small>Plataforma</small><strong>{NOMES_PLATAFORMA[e.id]}</strong></span>
+              <Ic size={16} aria-hidden="true" className="plataforma-ic" />
+            </button>
           );
         })}
-      </ol>
+      </nav>
 
-      <Secao sobre="Etapa 1" titulo="Vídeos para assistir">
-        <div className="filtros-rolagem" aria-label="Canal preferido">
-          {CANAIS.map((c) => (
-            <button key={c.id || "todos"} className={`filtro ${canal === c.id ? "ativo" : ""}`} onClick={() => setAjustes((a) => ({ ...a, canal: c.id }))} aria-pressed={canal === c.id}>
-              {c.nome}
-            </button>
+      <div className="plataformas" onTouchStart={inicioToque} onTouchEnd={fimToque}>
+        {plataforma === 0 && <section className="plataforma" key="p1" aria-label="Plataforma 1: aula">
+          <div className="trilho-filtros" aria-label="Canal preferido">
+            {CANAIS.map((c) => (
+              <button key={c.id || "todos"} className={`filtro ${canal === c.id ? "ativo" : ""}`} onClick={() => setAjustes((a) => ({ ...a, canal: c.id }))} aria-pressed={canal === c.id}>{c.nome}</button>
+            ))}
+          </div>
+          <ListaVideos consulta={consulta} />
+          <div className="saidas">
+            {videos.map((l) => <Saida key={l.titulo} href={l.url} titulo={l.titulo} desc={l.desc} Icone={MonitorPlay} />)}
+          </div>
+          <Feito etapa={ETAPAS[0]} />
+        </section>}
+
+        {plataforma === 1 && <section className="plataforma" key="p2" aria-label="Plataforma 2: lei seca">
+          {leitura.oficiais.map((l) => (
+            <Externo key={l.url} href={l.url} className="livro">
+              <span className="livro-lombada" aria-hidden="true" />
+              <span className="livro-txt">
+                <span className="rotulo">Lei seca · texto oficial</span>
+                <strong>{l.titulo}</strong>
+                {leitura.artigos && <small>Leia com atenção: <mark>{leitura.artigos}</mark></small>}
+              </span>
+              <Scale size={20} aria-hidden="true" />
+            </Externo>
           ))}
-        </div>
-        <ListaVideos consulta={consulta} />
-        <div className="lista-linhas espaco-topo">
-          {videos.map((l) => <LinhaExterna key={l.titulo} href={l.url} titulo={l.titulo} desc={l.desc} Icone={MonitorPlay} />)}
-        </div>
-      </Secao>
-
-      <Secao sobre="Etapa 2" titulo="Para ler">
-        {leitura.oficiais.length > 0 && (
-          <div className="leis">
-            {leitura.oficiais.map((l) => (
-              <Externo key={l.url} href={l.url} className="lei">
-                <span className="lei-lombada" aria-hidden="true" />
-                <span className="lei-txt">
-                  <span className="sobrelinha">Lei seca · texto oficial</span>
-                  <strong>{l.titulo}</strong>
-                  {leitura.artigos && <small>Foco: <span className="marca-texto">{leitura.artigos}</span></small>}
-                </span>
-                <Scale size={20} aria-hidden="true" className="lei-ic" />
-              </Externo>
-            ))}
+          {!leitura.oficiais.length && <p className="texto-2">Esta estação não depende de lei específica. Use os resumos e mapas mentais abaixo.</p>}
+          <div className="saidas">
+            {leitura.extras.map((l, i) => <Saida key={l.titulo} href={l.url} titulo={l.titulo} desc={l.desc} Icone={i === 0 ? FileText : Search} />)}
           </div>
-        )}
-        <div className="lista-linhas espaco-topo">
-          {leitura.extras.map((l, i) => <LinhaExterna key={l.titulo} href={l.url} titulo={l.titulo} desc={l.desc} Icone={i === 0 ? FileText : Search} />)}
-        </div>
-      </Secao>
+          <Feito etapa={ETAPAS[1]} />
+        </section>}
 
-      {revisao.length > 0 && (
-        <Secao sobre="Revisão" titulo="O que a banca cobra">
-          <ul className="revisao">
-            {(verTodas ? revisao : revisao.slice(0, 4)).map((r) => (
-              <li key={r.id} className={r.certo ? "rev-certo" : "rev-errado"}>
-                <span className="rev-marca" aria-label={r.certo ? "Afirmação correta" : "Afirmação errada (pegadinha)"}>{r.certo ? "C" : "E"}</span>
-                <div>
-                  <p className="rev-texto">{r.texto}</p>
-                  <p className="rev-coment">{r.e}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-          {revisao.length > 4 && (
-            <button className="btn btn-claro btn-bloco" onClick={() => setVerTodas((v) => !v)}>
-              {verTodas ? "Mostrar menos" : `Ver os ${revisao.length} pontos`}
-            </button>
-          )}
-        </Secao>
+        {plataforma === 2 && <section className="plataforma" key="p3" aria-label="Plataforma 3: questões">
+          <div className="treino">
+            <p className="treino-num"><strong>{questoesTopico.length}</strong> {questoesTopico.length === 1 ? "questão" : "questões"} no banco</p>
+            <p className="texto-2">No formato da <b>{banca.nome}</b> ({banca.formato === "ce" ? "Certo/Errado" : `${banca.alternativas} alternativas`}), corrigidas na hora.</p>
+            <div className="acoes">
+              {questoesTopico.length > 0 && <button className="btn btn-pri" onClick={() => iniciarTreino(banco)}>Treinar esta estação</button>}
+              {servidor.ia && (
+                <button className="btn btn-sec" disabled={gerando} onClick={gerarComIA}>
+                  <Sparkles size={16} aria-hidden="true" /> {gerando ? "Gerando… (até 1 min)" : "Gerar 5 inéditas com IA"}
+                </button>
+              )}
+            </div>
+            {!servidor.ia && !servidor.verificando && <p className="texto-3 pequeno">Questões ilimitadas no estilo da {banca.nome}: ative a IA na Vercel (veja o README).</p>}
+          </div>
+          <Feito etapa={ETAPAS[2]} />
+        </section>}
+      </div>
+      <div className="plataforma-passo">
+        {plataforma > 0 ? <button className="btn-p btn-p-sec" onClick={() => irPlataforma(plataforma - 1)}><ArrowLeft size={14} aria-hidden="true" /> {NOMES_PLATAFORMA[ETAPAS[plataforma - 1].id]}</button> : <span />}
+        {plataforma < ETAPAS.length - 1 && <button className="btn-p" onClick={() => irPlataforma(plataforma + 1)}>Plataforma {plataforma + 2}: {NOMES_PLATAFORMA[ETAPAS[plataforma + 1].id]} <ArrowRight size={14} aria-hidden="true" /></button>}
+      </div>
+
+      {cartas.length > 0 && (
+        <section className="bloco">
+          <p className="rotulo">Revisão</p>
+          <h2 className="titulo-2">Cartões da estação</h2>
+          <p className="texto-2 pequeno">O que a banca cobra sobre o assunto. Responda de cabeça e vire o cartão.</p>
+          <div className="cartas">
+            {cartas.map((r) => <Carta key={r.id} r={r} />)}
+          </div>
+        </section>
       )}
-
-      <Secao sobre="Etapa 3" titulo="Treinar este assunto">
-        <div className="painel painel-treino">
-          <Highlighter size={22} aria-hidden="true" className="painel-treino-ic" />
-          <p>
-            {questoesTopico.length
-              ? <>{questoesTopico.length} questões no formato da <strong>{banca.nome}</strong> ({banca.formato === "ce" ? "Certo/Errado" : `${banca.alternativas} alternativas`}), corrigidas na hora.</>
-              : "Ainda não há questões deste assunto no banco do app."}
-          </p>
-          <div className="acoes">
-            {questoesTopico.length > 0 && <button className="btn btn-pri" onClick={() => iniciarTreino(banco)}>Treinar agora</button>}
-            {servidor.ia && (
-              <button className="btn btn-claro" disabled={gerando} onClick={gerarComIA}>
-                <Sparkles size={16} aria-hidden="true" /> {gerando ? "Gerando… (até 1 min)" : "Gerar 5 inéditas com IA"}
-              </button>
-            )}
-          </div>
-          {!servidor.ia && !servidor.verificando && (
-            <p className="texto-3 pequeno">Questões ilimitadas no estilo da {banca.nome}: ative a IA na Vercel (veja o README).</p>
-          )}
-        </div>
-      </Secao>
     </div>
   );
 }

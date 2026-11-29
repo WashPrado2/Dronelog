@@ -1,6 +1,6 @@
 // Disciplinas, tópicos (assuntos do edital) e leituras oficiais.
 // Cada tópico pode apontar para leis (ids de LEIS) e trazer artigos mais cobrados.
-// sigla/matiz: a "aba" colorida da matéria (como as abas de um Vade Mecum).
+// sigla/cor: cada matéria é uma "linha" do mapa da rota, com cor e sigla próprias.
 
 const P = "https://www.planalto.gov.br/ccivil_03/";
 
@@ -43,7 +43,7 @@ export const DISCIPLINAS = [
     id: "portugues",
     nome: "Língua Portuguesa",
     sigla: "PORT",
-    matiz: 28,
+    cor: "#D7263D",
     topicos: [
       { id: "interpretacao", nome: "Interpretação e compreensão de textos" },
       { id: "tipologia", nome: "Tipologia e gêneros textuais" },
@@ -62,7 +62,7 @@ export const DISCIPLINAS = [
     id: "rlm",
     nome: "Raciocínio Lógico-Matemático",
     sigla: "RLM",
-    matiz: 292,
+    cor: "#7B3FA0",
     topicos: [
       { id: "proposicoes", nome: "Proposições e conectivos lógicos" },
       { id: "equivalencias", nome: "Equivalências e negações (De Morgan)" },
@@ -78,7 +78,7 @@ export const DISCIPLINAS = [
     id: "informatica",
     nome: "Noções de Informática",
     sigla: "INFO",
-    matiz: 238,
+    cor: "#1F6FD1",
     topicos: [
       { id: "windows", nome: "Sistema operacional Windows" },
       { id: "office", nome: "Editores de texto e planilhas (Word e Excel)" },
@@ -92,7 +92,7 @@ export const DISCIPLINAS = [
     id: "constitucional",
     nome: "Direito Constitucional",
     sigla: "CONST",
-    matiz: 152,
+    cor: "#1E8E4E",
     topicos: [
       { id: "principios_fund", nome: "Princípios fundamentais (arts. 1º a 4º)", leis: ["cf88"], artigos: "Arts. 1º a 4º da CF/88" },
       { id: "direitos_fund", nome: "Direitos e deveres individuais e coletivos (art. 5º)", leis: ["cf88"], artigos: "Art. 5º da CF/88" },
@@ -108,7 +108,7 @@ export const DISCIPLINAS = [
     id: "administrativo",
     nome: "Direito Administrativo",
     sigla: "ADM",
-    matiz: 196,
+    cor: "#CF6A00",
     topicos: [
       { id: "principios", nome: "Princípios da Administração Pública", leis: ["cf88"], artigos: "Art. 37, caput, da CF/88" },
       { id: "organizacao_adm", nome: "Organização administrativa (direta e indireta)", leis: ["cf88"] },
@@ -125,7 +125,7 @@ export const DISCIPLINAS = [
     id: "etica",
     nome: "Ética no Serviço Público",
     sigla: "ÉTICA",
-    matiz: 84,
+    cor: "#E8B400",
     topicos: [
       { id: "codigo_etica", nome: "Código de Ética do Servidor (Decreto nº 1.171/1994)", leis: ["d1171"] },
       { id: "etica_moral", nome: "Ética, moral e função pública" },
@@ -137,7 +137,7 @@ export const DISCIPLINAS = [
     id: "previdenciario",
     nome: "Direito Previdenciário",
     sigla: "PREV",
-    matiz: 58,
+    cor: "#00897B",
     topicos: [
       { id: "seguridade", nome: "Seguridade social na Constituição", leis: ["cf88"], artigos: "Arts. 194 a 204 da CF/88" },
       { id: "segurados", nome: "Segurados obrigatórios e facultativos", leis: ["l8213", "d3048"] },
@@ -151,7 +151,7 @@ export const DISCIPLINAS = [
     id: "bancarios",
     nome: "Conhecimentos Bancários",
     sigla: "BANC",
-    matiz: 172,
+    cor: "#2F3E9E",
     topicos: [
       { id: "sfn", nome: "Sistema Financeiro Nacional (CMN, Bacen, CVM)", leis: ["l4595"] },
       { id: "produtos", nome: "Produtos e serviços bancários" },
@@ -166,7 +166,7 @@ export const DISCIPLINAS = [
     id: "matfin",
     nome: "Matemática Financeira",
     sigla: "MFIN",
-    matiz: 108,
+    cor: "#6E9F1E",
     topicos: [
       { id: "juros_simples", nome: "Juros simples" },
       { id: "juros_compostos", nome: "Juros compostos" },
@@ -179,7 +179,7 @@ export const DISCIPLINAS = [
     id: "penal",
     nome: "Direito Penal",
     sigla: "PENAL",
-    matiz: 14,
+    cor: "#7A4A2E",
     topicos: [
       { id: "aplicacao", nome: "Aplicação da lei penal (tempo e espaço)", leis: ["cp"], artigos: "Arts. 1º a 12 do CP" },
       { id: "crime", nome: "Teoria do crime", leis: ["cp"] },
@@ -194,7 +194,7 @@ export const DISCIPLINAS = [
     id: "processo_penal",
     nome: "Direito Processual Penal",
     sigla: "PPEN",
-    matiz: 338,
+    cor: "#C2185B",
     topicos: [
       { id: "inquerito", nome: "Inquérito policial", leis: ["cpp"], artigos: "Arts. 4º a 23 do CPP" },
       { id: "acao_penal", nome: "Ação penal", leis: ["cpp"], artigos: "Arts. 24 a 62 do CPP" },
@@ -206,7 +206,7 @@ export const DISCIPLINAS = [
     id: "transito",
     nome: "Legislação de Trânsito",
     sigla: "CTB",
-    matiz: 44,
+    cor: "#E8601C",
     topicos: [
       { id: "sistema", nome: "Sistema Nacional de Trânsito", leis: ["ctb"], artigos: "Arts. 5º a 25 do CTB" },
       { id: "normas", nome: "Normas gerais de circulação e conduta", leis: ["ctb"], artigos: "Arts. 26 a 67 do CTB" },
@@ -220,7 +220,7 @@ export const DISCIPLINAS = [
     id: "legislacao_especial",
     nome: "Legislação Penal Especial",
     sigla: "LPE",
-    matiz: 318,
+    cor: "#5B3CC4",
     topicos: [
       { id: "drogas", nome: "Lei de Drogas", leis: ["l11343"] },
       { id: "hediondos", nome: "Crimes hediondos", leis: ["l8072"] },
@@ -234,7 +234,7 @@ export const DISCIPLINAS = [
     id: "administracao",
     nome: "Administração Geral e Pública",
     sigla: "AGP",
-    matiz: 258,
+    cor: "#0089A8",
     topicos: [
       { id: "funcoes", nome: "Funções administrativas (PODC)" },
       { id: "modelos", nome: "Modelos de administração pública" },
@@ -247,7 +247,7 @@ export const DISCIPLINAS = [
     id: "arquivologia",
     nome: "Arquivologia",
     sigla: "ARQ",
-    matiz: 36,
+    cor: "#8C6A4F",
     topicos: [
       { id: "conceitos", nome: "Conceitos e princípios arquivísticos" },
       { id: "ciclo", nome: "Teoria das três idades", leis: ["l8159"] },
@@ -260,7 +260,7 @@ export const DISCIPLINAS = [
     id: "vendas",
     nome: "Vendas, Negociação e Atendimento",
     sigla: "VEND",
-    matiz: 0,
+    cor: "#E0457B",
     topicos: [
       { id: "marketing", nome: "Noções de marketing" },
       { id: "negociacao", nome: "Técnicas de negociação" },
@@ -272,7 +272,7 @@ export const DISCIPLINAS = [
     id: "tributario",
     nome: "Direito Tributário",
     sigla: "TRIB",
-    matiz: 130,
+    cor: "#2E7D32",
     topicos: [
       { id: "tributos", nome: "Conceito e espécies de tributos", leis: ["ctn", "cf88"] },
       { id: "competencia", nome: "Competência tributária", leis: ["cf88"], artigos: "Arts. 145 a 156 da CF/88" },
@@ -284,7 +284,7 @@ export const DISCIPLINAS = [
     id: "contabilidade",
     nome: "Contabilidade Geral",
     sigla: "CONT",
-    matiz: 214,
+    cor: "#4F6475",
     topicos: [
       { id: "conceitos_cont", nome: "Patrimônio e equação patrimonial" },
       { id: "contas", nome: "Contas, débito e crédito" },
@@ -295,7 +295,7 @@ export const DISCIPLINAS = [
     id: "direitos_humanos",
     nome: "Direitos Humanos",
     sigla: "DH",
-    matiz: 274,
+    cor: "#00838F",
     topicos: [
       { id: "teoria_dh", nome: "Teoria geral dos direitos humanos", leis: ["cf88"] },
       { id: "dudh", nome: "Declaração Universal dos Direitos Humanos" },
@@ -308,6 +308,28 @@ export const MAPA_DISCIPLINAS = Object.fromEntries(DISCIPLINAS.map((d) => [d.id,
 
 export function getDisciplina(id) {
   return MAPA_DISCIPLINAS[id];
+}
+
+/** Cor do texto sobre a cor da linha (preto em cores claras, branco nas demais). */
+export function textoSobre(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return L > 0.36 ? "#141414" : "#ffffff";
+}
+
+/** Nome curto de um assunto, para o mapa (sem parênteses, cortado em palavra). */
+export function nomeCurto(topico, max = 22) {
+  const limpo = topico.nome.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
+  if (limpo.length <= max) return limpo;
+  const corte = limpo.slice(0, max + 1);
+  const i = corte.lastIndexOf(" ");
+  let r = corte.slice(0, i > 8 ? i : max).trim();
+  for (let k = 0; k < 2; k++) r = r.replace(/\s+(e|de|da|do|das|dos|na|no|nas|nos|em|ao|aos|a|o|à|com|para)$/i, "").replace(/[,;:]$/, "");
+  return `${r}…`;
 }
 
 export function getTopico(discId, topId) {

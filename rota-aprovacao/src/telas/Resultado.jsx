@@ -1,15 +1,14 @@
 import { useMemo, useState } from "react";
-import { ChevronRight } from "lucide-react";
 import { useStore } from "../lib/store.jsx";
 import { getBanca } from "../data/bancas.js";
 import { getDisciplina, getTopico } from "../data/disciplinas.js";
-import { Aba, Barra, Link, Secao, Segmentado, Topo, Vazio, ir, pct, corAcerto, formatarData, formatarDuracao } from "../componentes/ui.jsx";
+import { Bullet, Link, Segmentado, Vazio, Voltar, ir, pct, corAcerto, formatarData, formatarDuracao } from "../componentes/ui.jsx";
 import { Correcao, Enunciado, LETRAS, Rotulo } from "../componentes/Questao.jsx";
 
 function veredito(p) {
-  if (p >= 80) return { carimbo: "Excelente", classe: "carimbo-ok", texto: "Ritmo de aprovação. Revise os pontos que errou para não perder essa nota." };
-  if (p >= 60) return { carimbo: "No caminho", classe: "carimbo-alerta", texto: "Bom resultado. Reforce os assuntos abaixo para subir a nota." };
-  return { carimbo: "Reforçar", classe: "carimbo-erro", texto: "Normal no começo. Estude os assuntos indicados e refaça a prova." };
+  if (p >= 80) return { carimbo: "Excelente", classe: "c-ok", texto: "Ritmo de aprovação. Revise o que errou para não perder essa nota." };
+  if (p >= 60) return { carimbo: "No caminho", classe: "c-alerta", texto: "Bom resultado. Faça as baldeações abaixo para subir a nota." };
+  return { carimbo: "Reforçar", classe: "c-erro", texto: "Normal no começo. Estude as estações indicadas e refaça a prova." };
 }
 
 export default function Resultado({ id }) {
@@ -23,7 +22,7 @@ export default function Resultado({ id }) {
       .filter(([, v]) => v.e + v.b > 0)
       .map(([k, v]) => {
         const [d, t] = k.split(".");
-        return { d, t, v, disc: getDisciplina(d), top: getTopico(d, t) };
+        return { d, t, v, top: getTopico(d, t) };
       })
       .filter((x) => x.top)
       .sort((a, b) => b.v.e + b.v.b - (a.v.e + a.v.b));
@@ -32,7 +31,7 @@ export default function Resultado({ id }) {
   if (!r) {
     return (
       <Vazio titulo="Resultado não encontrado">
-        <button className="btn btn-pri" onClick={() => ir("/desempenho")}>Ver histórico</button>
+        <button className="btn btn-pri" onClick={() => ir("/desempenho")}>Ver evolução</button>
       </Vazio>
     );
   }
@@ -43,77 +42,67 @@ export default function Resultado({ id }) {
 
   return (
     <div>
-      <Topo sobre={`Boletim · ${formatarData(r.data)}`} titulo="Resultado" sub={r.concursoNome} voltar="/simulado" />
-
-      <section className="boletim-grande">
-        <div className="boletim-placar">
-          <span className="placar" style={{ color: corAcerto(r.percentual / 100) }}>
-            {r.penalidade ? r.nota : r.certas}<small>/{r.total}</small>
-          </span>
-          <span className="texto-2 pequeno">{r.penalidade ? "Nota líquida (certas − erradas)" : `${r.percentual}% de acerto`}</span>
+      <Voltar para="/simulado" rotulo="Provas" />
+      <article className="boletim">
+        <header className="boletim-cab">
+          <span>{banca.nome}</span>
+          <span>Resultado da prova · {formatarData(r.data)}</span>
+        </header>
+        <p className="boletim-concurso">{r.concursoNome}</p>
+        <div className="boletim-centro">
+          <div className="boletim-nota" style={{ color: corAcerto(r.percentual / 100) }}>
+            {r.penalidade ? r.nota : r.certas}
+            <small>/{r.total}</small>
+          </div>
+          <span className={`carimbo ${v.classe}`}>{v.carimbo}</span>
         </div>
-        <span className={`carimbo ${v.classe}`} aria-label={`Avaliação: ${v.carimbo}`}>{v.carimbo}</span>
+        <p className="boletim-sub">{r.penalidade ? "Nota líquida: certas menos erradas" : `${r.percentual}% de acerto`} · {r.modo === "treino" ? "treino" : "prova"} · {formatarDuracao(r.duracaoSeg)}</p>
         <p className="boletim-texto">{v.texto}</p>
-        <dl className="contagem">
+        <dl className="boletim-contagem">
           <div><dt>Certas</dt><dd className="cor-certo">{r.certas}</dd></div>
           <div><dt>Erradas</dt><dd className="cor-erro">{r.erradas}</dd></div>
           <div><dt>Em branco</dt><dd>{r.brancos}</dd></div>
-          <div><dt>Tempo</dt><dd>{formatarDuracao(r.duracaoSeg)}</dd></div>
         </dl>
-        <p className="texto-3 pequeno">{banca.nome} · {r.formato === "ce" ? "Certo/Errado" : "múltipla escolha"} · {r.modo === "treino" ? "treino" : "prova"}</p>
-      </section>
 
-      <Secao sobre="Desempenho" titulo="Por matéria">
-        <ul className="indice">
+        <div className="boletim-linhas">
           {Object.entries(r.porDisciplina).map(([d, s]) => {
             const disc = getDisciplina(d);
             const a = s.total ? s.c / s.total : 0;
             return (
-              <li key={d} className="indice-linha estatica">
-                <Aba d={d} />
-                <span className="indice-nome">
-                  <strong>{disc?.nome || d}</strong>
-                  <Barra valor={a} cor={corAcerto(a)} rotulo={`Acerto em ${disc?.nome}`} />
-                </span>
-                <span className="indice-num">
-                  <strong style={{ color: corAcerto(a) }}>{pct(a)}</strong>
-                  <small>{s.c} de {s.total}</small>
-                </span>
-              </li>
+              <div key={d} className="boletim-linha">
+                <Bullet d={d} />
+                <span className="boletim-linha-nome">{disc?.nome || d}</span>
+                <span className="boletim-linha-barra" aria-hidden="true"><i style={{ width: `${a * 100}%`, background: disc?.cor }} /></span>
+                <span className="boletim-linha-num" style={{ color: corAcerto(a) }}>{s.c}/{s.total}</span>
+              </div>
             );
           })}
-        </ul>
-      </Secao>
+        </div>
+      </article>
 
       {topicosErro.length > 0 && (
-        <Secao sobre="Próximo passo" titulo="Estude agora">
-          <p className="texto-2 pequeno">Assuntos em que você errou ou deixou em branco, com aula e lei prontas:</p>
-          <ul className="lista-linhas">
-            {topicosErro.slice(0, 8).map((x) => (
-              <li key={`${x.d}.${x.t}`}>
-                <Link para={`/topico/${x.d}/${x.t}`} className="linha">
-                  <Aba d={x.d} />
-                  <span className="linha-txt">
-                    <strong>{x.top.nome}</strong>
-                    <small>{x.disc.nome} · {x.v.e} erro(s), {x.v.b} em branco</small>
-                  </span>
-                  <ChevronRight size={18} aria-hidden="true" className="linha-seta" />
-                </Link>
-              </li>
+        <section className="bloco">
+          <p className="rotulo">Baldeações sugeridas</p>
+          <h2 className="titulo-2">Estações para revisar</h2>
+          <div className="paradas">
+            {topicosErro.slice(0, 10).map((x) => (
+              <Link key={`${x.d}.${x.t}`} para={`/topico/${x.d}/${x.t}`} className="parada">
+                <Bullet d={x.d} /> <span>{x.top.nome}</span> <small>{x.v.e + x.v.b}</small>
+              </Link>
             ))}
-          </ul>
-        </Secao>
+          </div>
+        </section>
       )}
 
-      <Secao sobre="Correção" titulo="Gabarito comentado">
+      <section className="bloco">
+        <p className="rotulo">Correção</p>
+        <h2 className="titulo-2">Gabarito comentado</h2>
         <Segmentado rotulo="Filtrar gabarito" valor={filtro} onChange={setFiltro}
           opcoes={[{ id: "erradas", nome: `Erradas · ${r.erradas}` }, { id: "brancos", nome: `Em branco · ${r.brancos}` }, { id: "todas", nome: `Todas · ${r.total}` }]} />
         <div className="gabarito">
           {itens.map((i) => (
             <article key={i.uid} className="caderno caderno-compacto">
-              <div className="caderno-cab">
-                <span className="caderno-num"><span className="caderno-num-rot">{i.tipo === "ce" ? "Item" : "Questão"}</span><strong>{String(r.itens.indexOf(i) + 1).padStart(2, "0")}</strong></span>
-              </div>
+              <div className="caderno-cab"><span className="caderno-num"><strong>{String(r.itens.indexOf(i) + 1).padStart(2, "0")}</strong><span>{i.tipo === "ce" ? "item" : "questão"}</span></span></div>
               <Rotulo item={i} />
               <Enunciado item={i} />
               {i.tipo === "me" && (
@@ -130,11 +119,11 @@ export default function Resultado({ id }) {
           ))}
           {!itens.length && <p className="texto-2 centro">Nada por aqui.</p>}
         </div>
-      </Secao>
+      </section>
 
       <div className="acoes espaco-topo-g">
         <button className="btn btn-pri" onClick={() => ir("/simulado")}>Nova prova</button>
-        <button className="btn btn-claro" onClick={() => ir("/")}>Início</button>
+        <button className="btn btn-sec" onClick={() => ir("/")}>Voltar ao mapa</button>
       </div>
     </div>
   );

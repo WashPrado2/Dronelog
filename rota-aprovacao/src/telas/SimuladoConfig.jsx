@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Clock, PenLine, Sparkles, Timer } from "lucide-react";
+import { Timer } from "lucide-react";
 import { useStore } from "../lib/store.jsx";
 import { getBanca } from "../data/bancas.js";
 import { getDisciplina } from "../data/disciplinas.js";
@@ -7,10 +7,11 @@ import { distribuir, montarSimulado, serveParaFormato, taxaAcerto } from "../lib
 import { progressoTopico } from "../lib/plano.js";
 import { gerarQuestoes } from "../lib/api.js";
 import { MAX_QUESTOES_POR_PEDIDO } from "../lib/promptIA.js";
-import { Aba, Secao, Segmentado, Selo, Topo, Vazio, ir } from "../componentes/ui.jsx";
+import { Bullet, Segmentado, Vazio, Voltar, ir } from "../componentes/ui.jsx";
 
 const MAX_IA = 30;
 
+/** Folha de rosto do caderno de prova: o simulado se configura como a capa de uma prova real. */
 export default function SimuladoConfig() {
   const { meusConcursos, ativo, setAtivoId, banco, stats, progresso, servidor, ajustes, salvarQuestoesIA, setProva, prova, avisar, confirmar } = useStore();
   const [discSel, setDiscSel] = useState([]);
@@ -49,7 +50,7 @@ export default function SimuladoConfig() {
 
   if (!ativo) {
     return (
-      <Vazio Icone={PenLine} titulo="Escolha um concurso primeiro" texto="O simulado segue a banca e as matérias do concurso.">
+      <Vazio titulo="Escolha um destino primeiro" texto="A prova segue a banca e as matérias do seu concurso.">
         <button className="btn btn-pri" onClick={() => ir("/concursos")}>Escolher concurso</button>
       </Vazio>
     );
@@ -60,13 +61,14 @@ export default function SimuladoConfig() {
   const efetivo = usarIA ? total : Math.min(total, disponivel);
   const minutos = Math.max(5, Math.ceil(efetivo * banca.minutosPorQuestao));
   const unidade = banca.formato === "ce" ? "itens" : "questões";
+  const letraFinal = "ABCDE"[banca.alternativas - 1];
 
   const alternarDisc = (id) => setDiscSel((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
 
   const iniciar = async () => {
     if (!discSel.length) return avisar("Selecione ao menos uma matéria.", "erro");
     if (topicosFoco && !topicosFoco.size) {
-      return avisar(foco === "fracos" ? "Ainda não há pontos fracos registrados. Faça um simulado geral primeiro." : "Marque etapas de estudo nos assuntos primeiro.", "erro");
+      return avisar(foco === "fracos" ? "Ainda não há pontos fracos registrados. Faça uma prova geral primeiro." : "Marque etapas de estudo nas estações primeiro.", "erro");
     }
     let lista = banco;
     if (usarIA) {
@@ -91,110 +93,124 @@ export default function SimuladoConfig() {
     }
     const nova = montarSimulado({ concurso: ativo, bancaId: banca.id, total, disciplinas: discSel, topicos: topicosFoco, banco: lista, modo, cronometro });
     if (!nova.itens.length) return avisar("Nenhuma questão disponível com esses filtros.", "erro");
-    if (nova.itens.length < total) avisar(`Prova montada com ${nova.itens.length} ${unidade}, o máximo disponível para esses filtros.`);
+    if (nova.itens.length < total) avisar(`Caderno montado com ${nova.itens.length} ${unidade}, o máximo disponível para esses filtros.`);
     setProva(nova);
     ir("/prova");
   };
 
   return (
     <div>
-      <Topo sobre="Simulado" titulo="Montar prova" sub={`No formato da ${banca.nome}, com as matérias do seu edital.`} />
+      <Voltar para="/" rotulo="Rota" />
 
       {prova && (
-        <div className="faixa-aviso estatica">
+        <div className="aviso-faixa estatica">
           <Timer size={18} aria-hidden="true" />
-          <span>Há um simulado em andamento · {Object.keys(prova.respostas).length} de {prova.itens.length} respondidas</span>
-          <div className="acoes compactas">
-            <button className="btn btn-mini" onClick={() => ir("/prova")}>Continuar</button>
-            <button className="btn btn-mini btn-mini-claro" onClick={async () => { if (await confirmar({ titulo: "Descartar o simulado em andamento?", texto: "As respostas dadas até agora serão perdidas.", botao: "Descartar", perigo: true })) setProva(null); }}>Descartar</button>
-          </div>
+          <span>Há um caderno aberto · {Object.keys(prova.respostas).length} de {prova.itens.length} respondidas</span>
+          <span className="acoes-mini">
+            <button className="btn-p" onClick={() => ir("/prova")}>Continuar</button>
+            <button className="btn-p btn-p-sec" onClick={async () => { if (await confirmar({ titulo: "Descartar o caderno aberto?", texto: "As respostas dadas até agora serão perdidas.", botao: "Descartar", perigo: true })) setProva(null); }}>Descartar</button>
+          </span>
         </div>
       )}
 
-      <div className="painel painel-banca">
-        {meusConcursos.length > 1 && (
-          <label className="campo-rotulo">
-            Concurso
-            <select id="sim-concurso" className="campo" value={ativo.id} onChange={(e) => setAtivoId(e.target.value)}>
-              {meusConcursos.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-            </select>
-          </label>
-        )}
-        <div className="painel-banca-linha">
-          <Selo id={banca.id} />
-          <a href={`#/concurso/${ativo.id}`} className="link pequeno">Trocar banca</a>
+      <article className="folha-rosto">
+        <header className="fr-cab">
+          <span className="fr-banca">{banca.nome}</span>
+          <span className="fr-tipo">Caderno de prova</span>
+        </header>
+        <div className="fr-titulo">
+          {meusConcursos.length > 1 ? (
+            <label className="fr-concurso">
+              <span className="sr">Concurso</span>
+              <select id="sim-concurso" value={ativo.id} onChange={(e) => setAtivoId(e.target.value)}>
+                {meusConcursos.map((c) => <option key={c.id} value={c.id}>{c.orgao}</option>)}
+              </select>
+            </label>
+          ) : (
+            <h1 className="fr-orgao">{ativo.orgao}</h1>
+          )}
+          <p className="fr-cargo">{ativo.cargo}</p>
+          <p className="fr-formato">
+            {banca.formato === "ce" ? "Itens de julgamento · Certo ou Errado" : `Múltipla escolha · alternativas A a ${letraFinal}`}
+            {" · "}<a href={`#/concurso/${ativo.id}`} className="link">trocar banca</a>
+          </p>
         </div>
-        <p className="texto-2 pequeno">
-          {banca.formato === "ce"
-            ? `Itens de Certo ou Errado.${banca.penalidade ? " Cada item errado anula um certo; em branco não desconta." : ""}`
-            : `Múltipla escolha com ${banca.alternativas} alternativas (A a ${"ABCDE"[banca.alternativas - 1]}).`}
-        </p>
-      </div>
 
-      <Secao sobre="Tamanho" titulo="Quantas questões?">
-        <div className="numeros-escolha" role="radiogroup" aria-label="Quantidade de questões">
-          {opcoes.map((n) => (
-            <button key={n} role="radio" aria-checked={total === n} className={total === n ? "ativo" : ""} onClick={() => setTotal(n)}>
-              <strong>{n}</strong>
-              <small>{n === totalProva ? "prova completa" : unidade}</small>
-            </button>
-          ))}
-        </div>
-        <p className="texto-3 pequeno">
-          Disponível no banco com esses filtros: {disponivel} {unidade}.
-          {!usarIA && total > disponivel && " A prova usará todas as disponíveis."}
-        </p>
-      </Secao>
-
-      <Secao sobre="Conteúdo" titulo="Matérias" extra={
-        <button className="link botao-limpo" onClick={() => setDiscSel(discSel.length === ativo.disciplinas.length ? [] : ativo.disciplinas.map((d) => d.id))}>
-          {discSel.length === ativo.disciplinas.length ? "Limpar" : "Marcar todas"}
-        </button>
-      }>
-        <div className="materias-escolha">
-          {ativo.disciplinas.map((d) => {
-            const disc = getDisciplina(d.id);
-            const on = discSel.includes(d.id);
-            return (
-              <button key={d.id} className={`materia ${on ? "on" : ""}`} aria-pressed={on} onClick={() => alternarDisc(d.id)}>
-                <Aba d={d.id} />
-                <span className="materia-nome">{disc.nome}</span>
-                <span className="materia-check" aria-hidden="true">{on && <Check size={14} strokeWidth={3} />}</span>
+        <div className="fr-campo">
+          <span className="fr-rot">Quantidade de {unidade}</span>
+          <div className="caixas" role="radiogroup" aria-label={`Quantidade de ${unidade}`}>
+            {opcoes.map((n) => (
+              <button key={n} role="radio" aria-checked={total === n} className={`caixa ${total === n ? "marcada" : ""}`} onClick={() => setTotal(n)}>
+                <strong>{n}</strong>
+                <small>{n === totalProva ? "completa" : unidade}</small>
               </button>
-            );
-          })}
+            ))}
+          </div>
+          <small className="fr-ajuda">No banco, com esses filtros: {disponivel} {unidade}.{!usarIA && total > disponivel ? " O caderno usará todas." : ""}</small>
         </div>
-      </Secao>
 
-      <Secao sobre="Foco" titulo="O que priorizar">
-        <Segmentado rotulo="Foco do simulado" valor={foco} onChange={setFoco}
-          opcoes={[{ id: "tudo", nome: "Todo o edital" }, { id: "fracos", nome: "Pontos fracos" }, { id: "estudados", nome: "Já estudei" }]} />
-      </Secao>
+        <div className="fr-campo">
+          <span className="fr-rot">
+            Matérias
+            <button className="link botao-limpo" onClick={() => setDiscSel(discSel.length === ativo.disciplinas.length ? [] : ativo.disciplinas.map((d) => d.id))}>
+              {discSel.length === ativo.disciplinas.length ? "limpar" : "todas"}
+            </button>
+          </span>
+          <div className="linhas-toggle">
+            {ativo.disciplinas.map((d) => {
+              const disc = getDisciplina(d.id);
+              const on = discSel.includes(d.id);
+              return (
+                <button key={d.id} className={`linha-toggle ${on ? "on" : ""}`} aria-pressed={on} onClick={() => alternarDisc(d.id)} style={{ "--cor": disc.cor }}>
+                  <Bullet d={d.id} />
+                  <span>{disc.nome}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
-      <Secao sobre="Regras" titulo="Como fazer">
-        <Segmentado rotulo="Modo" valor={modo} onChange={setModo}
-          opcoes={[{ id: "prova", nome: "Prova · gabarito no fim" }, { id: "treino", nome: "Treino · corrige na hora" }]} />
-        <div className="opcoes-lista">
-          <label className="opcao">
-            <Clock size={18} aria-hidden="true" />
-            <span><strong>Cronometrar</strong><small>{minutos} min, ritmo médio da {banca.nome}</small></span>
+        <div className="fr-grade">
+          <div className="fr-campo">
+            <span className="fr-rot">Foco</span>
+            <Segmentado rotulo="Foco" valor={foco} onChange={setFoco} opcoes={[{ id: "tudo", nome: "Edital" }, { id: "fracos", nome: "Fracos" }, { id: "estudados", nome: "Estudados" }]} />
+          </div>
+          <div className="fr-campo">
+            <span className="fr-rot">Correção</span>
+            <Segmentado rotulo="Correção" valor={modo} onChange={setModo} opcoes={[{ id: "prova", nome: "No fim" }, { id: "treino", nome: "Na hora" }]} />
+          </div>
+        </div>
+
+        <div className="fr-opcoes">
+          <label className="fr-opcao">
             <input type="checkbox" className="chave" checked={cronometro} onChange={(e) => setCronometro(e.target.checked)} />
+            <span><strong>Duração: {minutos} min</strong><small>Ritmo médio da {banca.nome}</small></span>
           </label>
           {servidor.ia && (
-            <label className="opcao">
-              <Sparkles size={18} aria-hidden="true" />
-              <span><strong>Incluir questões inéditas de IA</strong><small>Até {MAX_IA}, no estilo da {banca.nome}. Leva cerca de 1 minuto.</small></span>
+            <label className="fr-opcao">
               <input type="checkbox" className="chave" checked={usarIA} onChange={(e) => setUsarIA(e.target.checked)} />
+              <span><strong>Incluir questões inéditas de IA</strong><small>Até {MAX_IA}, no estilo da {banca.nome} · cerca de 1 min</small></span>
             </label>
           )}
         </div>
-      </Secao>
 
-      <button className="btn btn-pri btn-bloco btn-grande" disabled={!!gerando} onClick={iniciar}>
-        {gerando
-          ? `Gerando questões com IA · ${gerando.feitos} de ${gerando.total} matérias`
-          : <>Iniciar prova <span className="btn-detalhe">{efetivo} {unidade}{cronometro ? ` · ${minutos} min` : ""}</span></>}
-      </button>
+        <div className="fr-instrucoes">
+          <h2>Instruções</h2>
+          <ol>
+            <li>Este caderno terá {efetivo} {unidade} das matérias marcadas, na proporção do edital.</li>
+            {banca.formato === "ce" ? (
+              <li>Julgue cada item como CERTO ou ERRADO.{banca.penalidade ? " Cada item errado anula um item certo; itens em branco não descontam." : ""}</li>
+            ) : (
+              <li>Cada questão tem {banca.alternativas} alternativas e apenas uma correta.</li>
+            )}
+            <li>Marque as respostas no cartão-resposta. Você pode sair e voltar: o caderno fica salvo.</li>
+          </ol>
+        </div>
+
+        <button className="btn-abrir" disabled={!!gerando} onClick={iniciar}>
+          {gerando ? `Gerando questões com IA · ${gerando.feitos} de ${gerando.total}` : "Abrir o caderno"}
+        </button>
+      </article>
     </div>
   );
 }
