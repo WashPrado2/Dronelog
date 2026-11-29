@@ -65,3 +65,65 @@ export async function gerarQuestoes({ banca, disciplina, topicos, quantidade, co
   const j = await lerJSON(r);
   return j.questoes || [];
 }
+
+/** Envia um registro (lista de espera, NPS, uso, evento, reporte) para a planilha via servidor. */
+export async function enviarRegistro({ tipo, dados }) {
+  const r = await fetch("api/registrar", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ tipo, dados }),
+  });
+  return lerJSON(r);
+}
+
+export async function corrigirRedacao({ banca, tema, motivador, texto, concurso }, senha) {
+  const r = await fetch("api/corrigir-redacao", {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(senha ? { "x-app-senha": senha } : {}) },
+    body: JSON.stringify({ banca, tema, motivador, texto, concurso }),
+  });
+  const j = await lerJSON(r);
+  return j.correcao;
+}
+
+function chaveParaBytes(base64) {
+  const preenchido = (base64 + "=".repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
+  const bruto = atob(preenchido);
+  return Uint8Array.from([...bruto].map((c) => c.charCodeAt(0)));
+}
+
+/** Ativa as notificações push neste aparelho (precisa do app instalado no iPhone). */
+export async function ativarPush(vapidPublica, dias) {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+    throw new Error("Este navegador não aceita notificações. No iPhone, instale o app na tela de início primeiro.");
+  }
+  const permissao = await Notification.requestPermission();
+  if (permissao !== "granted") throw new Error("Permissão de notificação negada.");
+  const reg = await navigator.serviceWorker.ready;
+  const assinatura = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveParaBytes(vapidPublica) }));
+  const r = await fetch("api/push", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ assinatura: assinatura.toJSON(), dias }) });
+  await lerJSON(r);
+  return true;
+}
+
+export async function desativarPush() {
+  if (!("serviceWorker" in navigator)) return;
+  const reg = await navigator.serviceWorker.ready;
+  const assinatura = await reg.pushManager.getSubscription();
+  if (!assinatura) return;
+  await fetch("api/push", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ assinatura: assinatura.toJSON() }) }).catch(() => {});
+  await assinatura.unsubscribe();
+}
+
+/** Oferece um arquivo para baixar (backup, exportações, lembrete .ics). */
+export function baixarArquivo(nome, conteudo, tipo = "application/json") {
+  const blob = new Blob([conteudo], { type: tipo });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nome;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}

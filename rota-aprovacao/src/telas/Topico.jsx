@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, FileText, ListChecks, MonitorPlay, Play, RotateCcw, Scale, Search, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, Check, FileText, ListChecks, MonitorPlay, Play, RotateCcw, Scale, Search, Sparkles, X } from "lucide-react";
 import { useStore } from "../lib/store.jsx";
 import { getDisciplina, getTopico, nomeCurto } from "../data/disciplinas.js";
 import { getBanca } from "../data/bancas.js";
@@ -7,19 +7,81 @@ import { ETAPAS, chaveTopico, progressoTopico } from "../lib/plano.js";
 import { CANAIS, consultaVideoPrincipal, linksLeitura, linksVideos, youtubeEmbed, youtubeVideo } from "../lib/links.js";
 import { buscarVideos, gerarQuestoes } from "../lib/api.js";
 import { montarAfirmacao, montarSimulado, taxaAcerto } from "../lib/simulado.js";
+import { videosCurados, miniatura } from "../data/videos.js";
+import { AVISO_AFILIACAO } from "../marca.js";
 import { Bullet, Externo, Modal, Operadora, Saida, Vazio, Voltar, ir, pct, corAcerto } from "../componentes/ui.jsx";
 
 const ICONES = { aula: MonitorPlay, leitura: Scale, questoes: ListChecks };
 const NOMES_PLATAFORMA = { aula: "Aula", leitura: "Lei seca", questoes: "Questões" };
 
-function ListaVideos({ consulta }) {
-  const { servidor, ajustes, marcarEtapa } = useStore();
+/** Player dentro do app, com atalho para marcar a aula como assistida. */
+function Player({ video, onFechar, d, t }) {
+  const { marcarEtapa } = useStore();
+  return (
+    <Modal aberto={!!video} onFechar={onFechar} titulo={video?.titulo || ""}>
+      {video && (
+        <>
+          <div className="player">
+            <iframe src={youtubeEmbed(video.id)} title={video.titulo} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
+          </div>
+          <div className="acoes">
+            <button className="btn btn-pri" onClick={() => { marcarEtapa(d, t, "aula", true); onFechar(); }}>
+              <Check size={18} aria-hidden="true" /> Marcar aula como assistida
+            </button>
+            <Externo href={youtubeVideo(video.id)} className="btn btn-sec">Abrir no YouTube</Externo>
+          </div>
+        </>
+      )}
+    </Modal>
+  );
+}
+
+function Filme({ v, abrir, curado = false }) {
+  return (
+    <article className={`filme ${curado ? "filme-curado" : ""}`}>
+      <button className="filme-capa" onClick={() => abrir(v)} aria-label={`Assistir ${v.titulo}`}>
+        <img src={v.thumb || miniatura(v.id)} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+        <span className="filme-play" aria-hidden="true"><Play size={16} fill="currentColor" /></span>
+      </button>
+      <div className="filme-info">
+        {curado && <span className="selo-curado"><BadgeCheck size={12} aria-hidden="true" /> Selecionado</span>}
+        <strong title={v.titulo}>{v.titulo}</strong>
+        <small>{v.canal}</small>
+        <div className="filme-acoes">
+          <button className="btn-p" onClick={() => abrir(v)}>Assistir aqui</button>
+          <Externo href={youtubeVideo(v.id)} className="btn-p btn-p-sec">No YouTube</Externo>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+/** Aulas escolhidas a dedo para o assunto (não gastam a cota da API do YouTube). */
+function VideosCurados({ d, t, abrir }) {
+  const { videosExtras } = useStore();
+  const lista = videosCurados(d, t, videosExtras);
+  if (!lista.length) return null;
+  return (
+    <div className="curados">
+      <p className="rotulo">Aulas selecionadas para esta estação</p>
+      <div className="filmes">
+        {lista.map((v) => <Filme key={v.id} v={v} abrir={abrir} curado />)}
+      </div>
+    </div>
+  );
+}
+
+/** Busca na API do YouTube. Se a estação já tem aulas selecionadas, só busca quando o aluno pede. */
+function ListaVideos({ consulta, abrir, sobDemanda = false }) {
+  const { servidor, ajustes } = useStore();
   const [estado, setEstado] = useState({ carregando: false, videos: [], erro: null });
-  const [assistindo, setAssistindo] = useState(null);
+  const [pedido, setPedido] = useState(!sobDemanda);
   const habilitado = servidor.youtube || !!ajustes.ytKey;
 
+  useEffect(() => setPedido(!sobDemanda), [consulta.q, sobDemanda]);
+
   useEffect(() => {
-    if (!habilitado) return;
+    if (!habilitado || !pedido) return;
     let vivo = true;
     setEstado({ carregando: true, videos: [], erro: null });
     buscarVideos(consulta.q, ajustes.ytKey)
@@ -28,82 +90,73 @@ function ListaVideos({ consulta }) {
     return () => {
       vivo = false;
     };
-  }, [consulta.q, habilitado, ajustes.ytKey]);
+  }, [consulta.q, habilitado, ajustes.ytKey, pedido]);
 
   if (!habilitado) {
+    if (sobDemanda) return null;
     return (
       <p className="aviso">
         Para ver a lista de vídeos com miniatura e player aqui dentro, ative a busca do YouTube em <a href="#/ajustes" className="link">Ajustes</a>. Os atalhos abaixo já abrem o YouTube filtrado pelo assunto e pela banca.
       </p>
     );
   }
+  if (!pedido) return <button className="btn-p btn-p-sec" onClick={() => setPedido(true)}><Search size={14} aria-hidden="true" /> Buscar mais aulas no YouTube</button>;
   if (estado.carregando) return <div className="filmes"><div className="filme esqueleto" /><div className="filme esqueleto" /></div>;
   if (estado.erro) return <p className="aviso aviso-erro">Não foi possível buscar vídeos: {estado.erro}</p>;
   if (!estado.videos.length) return <p className="texto-2">Nenhum vídeo encontrado.</p>;
 
   return (
-    <>
-      <div className="filmes">
-        {estado.videos.map((v) => (
-          <article key={v.id} className="filme">
-            <button className="filme-capa" onClick={() => setAssistindo(v)} aria-label={`Assistir ${v.titulo}`}>
-              {v.thumb && <img src={v.thumb} alt="" loading="lazy" />}
-              <span className="filme-play" aria-hidden="true"><Play size={16} fill="currentColor" /></span>
-            </button>
-            <div className="filme-info">
-              <strong title={v.titulo}>{v.titulo}</strong>
-              <small>{v.canal}</small>
-              <div className="filme-acoes">
-                <button className="btn-p" onClick={() => setAssistindo(v)}>Assistir aqui</button>
-                <Externo href={youtubeVideo(v.id)} className="btn-p btn-p-sec">No YouTube</Externo>
-              </div>
-            </div>
-          </article>
-        ))}
-      </div>
-      <Modal aberto={!!assistindo} onFechar={() => setAssistindo(null)} titulo={assistindo?.titulo || ""}>
-        {assistindo && (
-          <>
-            <div className="player">
-              <iframe src={youtubeEmbed(assistindo.id)} title={assistindo.titulo} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
-            </div>
-            <div className="acoes">
-              <button className="btn btn-pri" onClick={() => { marcarEtapa(consulta.d, consulta.t, "aula", true); setAssistindo(null); }}>
-                <Check size={18} aria-hidden="true" /> Marcar aula como assistida
-              </button>
-              <Externo href={youtubeVideo(assistindo.id)} className="btn btn-sec">Abrir no YouTube</Externo>
-            </div>
-          </>
-        )}
-      </Modal>
-    </>
+    <div className="filmes">
+      {estado.videos.map((v) => <Filme key={v.id} v={v} abrir={abrir} />)}
+    </div>
   );
 }
 
-/** Cartão de revisão que vira: frente com a afirmação, verso com o gabarito. */
-function Carta({ r }) {
+/** Cartão de revisão que vira: frente com a afirmação, verso com o gabarito.
+ * Depois de virar, o aluno diz se acertou de cabeça; errou volta amanhã (revisão espaçada). */
+function Carta({ r, d, t }) {
+  const { responderCarta } = useStore();
   const [virada, setVirada] = useState(false);
+  const [resposta, setResposta] = useState(null);
+  const responder = (ok) => {
+    responderCarta({ id: r.id, d, t }, ok);
+    setResposta(ok);
+  };
   return (
-    <button className={`carta ${virada ? "virada" : ""}`} onClick={() => setVirada((v) => !v)} aria-pressed={virada} aria-label={virada ? "Ver afirmação" : "Ver gabarito"}>
-      <span className="carta-face carta-frente">
-        <span className="carta-rot">Certo ou errado?</span>
-        <span className="carta-texto">{r.texto}</span>
-        <span className="carta-dica"><RotateCcw size={14} aria-hidden="true" /> Toque para virar</span>
-      </span>
-      <span className="carta-face carta-verso">
-        <span className={`carta-gab ${r.certo ? "c" : "e"}`}>{r.certo ? "Certo" : "Errado"}</span>
-        <span className="carta-coment">{r.e}</span>
-      </span>
-    </button>
+    <div className="carta-box">
+      <button className={`carta ${virada ? "virada" : ""}`} onClick={() => setVirada((v) => !v)} aria-pressed={virada} aria-label={virada ? "Ver afirmação" : "Ver gabarito"}>
+        <span className="carta-face carta-frente">
+          <span className="carta-rot">Certo ou errado?</span>
+          <span className="carta-texto">{r.texto}</span>
+          <span className="carta-dica"><RotateCcw size={14} aria-hidden="true" /> Toque para virar</span>
+        </span>
+        <span className="carta-face carta-verso">
+          <span className={`carta-gab ${r.certo ? "c" : "e"}`}>{r.certo ? "Certo" : "Errado"}</span>
+          <span className="carta-coment">{r.e}</span>
+        </span>
+      </button>
+      {virada && (
+        resposta === null ? (
+          <div className="carta-resp" role="group" aria-label="Você acertou de cabeça?">
+            <button className="carta-btn ok" onClick={() => responder(true)}><Check size={14} aria-hidden="true" /> Acertei</button>
+            <button className="carta-btn err" onClick={() => responder(false)}><X size={14} aria-hidden="true" /> Errei</button>
+          </div>
+        ) : (
+          <p className="carta-feito">{resposta ? "Boa! Segue na escada de revisão." : "Anotado: volta para revisão amanhã."}</p>
+        )
+      )}
+    </div>
   );
 }
 
-export default function Topico({ d, t }) {
-  const { ativo, progresso, marcarEtapa, ajustes, setAjustes, banco, stats, servidor, setProva, salvarQuestoesIA, avisar } = useStore();
+export default function Topico({ d, t, query }) {
+  const { ativo, progresso, marcarEtapa, ajustes, setAjustes, banco, stats, servidor, setProva, salvarQuestoesIA, avisar, videosExtras } = useStore();
   const disciplina = getDisciplina(d);
   const topico = getTopico(d, t);
   const [gerando, setGerando] = useState(false);
-  const [plataforma, setPlataforma] = useState(0);
+  const pInicial = Math.max(0, Math.min(2, Number(query?.get("p")) || 0));
+  const [plataforma, setPlataforma] = useState(pInicial);
+  const [assistindo, setAssistindo] = useState(null);
   const faixa = useRef(null);
   const toque = useRef(null);
 
@@ -119,10 +172,10 @@ export default function Topico({ d, t }) {
   );
 
   useEffect(() => {
-    setPlataforma(0);
+    setPlataforma(pInicial);
     const atual = faixa.current?.querySelector(".fx-atual");
     if (atual && faixa.current) faixa.current.scrollLeft = atual.offsetLeft - faixa.current.clientWidth / 2 + 20;
-  }, [d, t]);
+  }, [d, t, pInicial]);
 
   if (!disciplina || !topico) {
     return (
@@ -145,6 +198,7 @@ export default function Topico({ d, t }) {
   const videos = linksVideos({ disciplina, topico, banca, concurso: ativo, canal });
   const leitura = linksLeitura({ disciplina, topico, banca });
   const consulta = { q: consultaVideoPrincipal({ disciplina, topico, canal }), d, t };
+  const temCurados = videosCurados(d, t, videosExtras).length > 0;
 
   const irPlataforma = (i) => setPlataforma(Math.max(0, Math.min(ETAPAS.length - 1, i)));
   const inicioToque = (e) => {
@@ -254,10 +308,12 @@ export default function Topico({ d, t }) {
               <button key={c.id || "todos"} className={`filtro ${canal === c.id ? "ativo" : ""}`} onClick={() => setAjustes((a) => ({ ...a, canal: c.id }))} aria-pressed={canal === c.id}>{c.nome}</button>
             ))}
           </div>
-          <ListaVideos consulta={consulta} />
+          <VideosCurados d={d} t={t} abrir={setAssistindo} />
+          <ListaVideos consulta={consulta} abrir={setAssistindo} sobDemanda={temCurados} />
           <div className="saidas">
             {videos.map((l) => <Saida key={l.titulo} href={l.url} titulo={l.titulo} desc={l.desc} Icone={MonitorPlay} />)}
           </div>
+          <p className="nota-afiliacao">{AVISO_AFILIACAO}</p>
           <Feito etapa={ETAPAS[0]} />
         </section>}
 
@@ -306,12 +362,13 @@ export default function Topico({ d, t }) {
         <section className="bloco">
           <p className="rotulo">Revisão</p>
           <h2 className="titulo-2">Cartões da estação</h2>
-          <p className="texto-2 pequeno">O que a banca cobra sobre o assunto. Responda de cabeça e vire o cartão.</p>
+          <p className="texto-2 pequeno">O que a banca cobra sobre o assunto. Responda de cabeça, vire o cartão e diga se acertou: o que você erra volta para revisão em 1, 7 e 30 dias.</p>
           <div className="cartas">
-            {cartas.map((r) => <Carta key={r.id} r={r} />)}
+            {cartas.map((r) => <Carta key={r.id} r={r} d={d} t={t} />)}
           </div>
         </section>
       )}
+      <Player video={assistindo} onFechar={() => setAssistindo(null)} d={d} t={t} />
     </div>
   );
 }

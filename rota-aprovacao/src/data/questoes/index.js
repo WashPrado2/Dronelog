@@ -17,6 +17,7 @@ import vendas from "./vendas.js";
 import tributario from "./tributario.js";
 import contabilidade from "./contabilidade.js";
 import direitos_humanos from "./direitos_humanos.js";
+import AMPLIACAO from "./ampliacao.js";
 
 export { TEXTOS };
 
@@ -28,5 +29,5 @@ const POR_DISCIPLINA = {
 
 // Banco completo, com o id da disciplina (d) em cada questão.
 export const BANCO = Object.entries(POR_DISCIPLINA).flatMap(([d, lista]) =>
-  lista.map((q) => ({ ...q, d, origem: "banco" }))
+  [...lista, ...(AMPLIACAO[d] || [])].map((q) => ({ ...q, d, origem: "banco" }))
 );

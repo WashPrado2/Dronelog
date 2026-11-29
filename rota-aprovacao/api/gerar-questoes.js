@@ -4,7 +4,9 @@ import Anthropic from "@anthropic-ai/sdk";
 import { montarPedido, normalizarResposta } from "../src/lib/promptIA.js";
 
 // Sem novas tentativas e com limite de tempo abaixo do limite da função (60 s).
-const client = new Anthropic({ timeout: 55_000, maxRetries: 0 });
+// criado na primeira chamada, depois de a Vercel carregar as variáveis de ambiente
+let client;
+const cliente = () => (client ??= new Anthropic({ timeout: 55_000, maxRetries: 0 }));
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -28,7 +30,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const resposta = await client.beta.messages.create({
+    const resposta = await cliente().beta.messages.create({
       model: "claude-opus-5-5",
       max_tokens: 16000,
       betas: ["server-side-fallback-2026-07-01"],

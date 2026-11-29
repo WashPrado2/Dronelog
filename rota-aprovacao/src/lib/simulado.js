@@ -207,6 +207,7 @@ export function corrigir(prova, agora = Date.now()) {
     formato: prova.formato,
     penalidade: prova.penalidade,
     modo: prova.modo,
+    revisao: Boolean(prova.revisao),
     total,
     certas,
     erradas,

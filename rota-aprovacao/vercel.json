@@ -1,5 +1,10 @@
 {
   "functions": {
-    "api/gerar-questoes.js": { "maxDuration": 60 }
-  }
+    "api/gerar-questoes.js": { "maxDuration": 60 },
+    "api/corrigir-redacao.js": { "maxDuration": 60 },
+    "api/push-enviar.js": { "maxDuration": 60 }
+  },
+  "crons": [
+    { "path": "/api/push-enviar", "schedule": "0 22 * * *" }
+  ]
 }

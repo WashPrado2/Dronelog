@@ -12,6 +12,12 @@ import Prova from "./telas/Prova.jsx";
 import Resultado from "./telas/Resultado.jsx";
 import Desempenho from "./telas/Desempenho.jsx";
 import Ajustes from "./telas/Ajustes.jsx";
+import Cronograma from "./telas/Cronograma.jsx";
+import Revisoes from "./telas/Revisoes.jsx";
+import Redacao from "./telas/Redacao.jsx";
+import Sala from "./telas/Sala.jsx";
+import Planos from "./telas/Planos.jsx";
+import { MARCA } from "./marca.js";
 import { Modal, ir } from "./componentes/ui.jsx";
 
 function lerRota() {
@@ -36,8 +42,11 @@ function useRota() {
 
 const DESTINOS = [
   { id: "", nome: "Rota", desc: "Mapa do edital e próxima estação", cor: "#1E8E4E" },
+  { id: "cronograma", nome: "Cronograma", desc: "Sua semana em blocos de estudo", cor: "#0E9AA7" },
   { id: "edital", nome: "Edital marcado", desc: "Conteúdo programático grifado", cor: "#E8B400" },
   { id: "simulado", nome: "Provas", desc: "Caderno no formato da banca", cor: "#D7263D" },
+  { id: "revisoes", nome: "Revisões", desc: "O que você errou volta em 1, 7 e 30 dias", cor: "#E36414" },
+  { id: "redacao", nome: "Redação", desc: "Correção no critério da banca", cor: "#9C2C77" },
   { id: "desempenho", nome: "Evolução", desc: "Quadro de resultados", cor: "#1F6FD1" },
   { id: "concursos", nome: "Concursos", desc: "Escolha seus destinos", cor: "#7B3FA0" },
   { id: "ajustes", nome: "Ajustes", desc: "Tema, recursos e backup", cor: "#4F6475" },
@@ -46,6 +55,7 @@ const DESTINOS = [
 const DESTINO_DA_TELA = {
   "": "", topico: "edital", estudar: "edital", edital: "edital", simulado: "simulado", prova: "simulado",
   resultado: "simulado", desempenho: "desempenho", concursos: "concursos", concurso: "concursos", ajustes: "ajustes",
+  cronograma: "cronograma", revisoes: "revisoes", redacao: "redacao", sala: "ajustes", planos: "planos",
 };
 
 function Tela({ rota }) {
@@ -54,12 +64,17 @@ function Tela({ rota }) {
     case "concurso": return <ConcursoDetalhe id={rota.partes[0]} />;
     case "estudar":
     case "edital": return <Estudar query={rota.query} />;
-    case "topico": return <Topico d={rota.partes[0]} t={rota.partes[1]} />;
+    case "topico": return <Topico d={rota.partes[0]} t={rota.partes[1]} query={rota.query} />;
     case "simulado": return <SimuladoConfig />;
     case "prova": return <Prova />;
     case "resultado": return <Resultado id={rota.partes[0]} />;
     case "desempenho": return <Desempenho />;
     case "ajustes": return <Ajustes />;
+    case "cronograma": return <Cronograma />;
+    case "revisoes": return <Revisoes />;
+    case "redacao": return <Redacao />;
+    case "sala": return <Sala />;
+    case "planos": return <Planos />;
     default: return <Inicio />;
   }
 }
@@ -91,7 +106,7 @@ function MenuTela({ aberto, fechar, atual }) {
   return (
     <div className="menu-tela" role="dialog" aria-modal="true" aria-label="Menu">
       <div className="menu-topo">
-        <span className="logo"><Logo claro /> <span className="logo-nome">Rota</span></span>
+        <span className="logo"><Logo claro /> <span className="logo-nome">{MARCA.nome}</span></span>
         <button className="menu-fechar" onClick={fechar} aria-label="Fechar menu">
           <span>Fechar</span> <X size={18} aria-hidden="true" />
         </button>
@@ -125,6 +140,10 @@ function MenuTela({ aberto, fechar, atual }) {
           </div>
         </div>
       )}
+      <div className="menu-rodape">
+        <a href="#/planos" onClick={fechar} className={atual === "planos" ? "atual" : ""}>Planos e lista de espera</a>
+        <a href="#/sala" onClick={fechar}>Sala de revisão</a>
+      </div>
     </div>
   );
 }
@@ -140,9 +159,9 @@ function Casca() {
     <div className={`app ${emProva ? "em-prova" : ""}`}>
       {!emProva && (
         <header className="cabecalho">
-          <a href="#/" className="logo" aria-label="Rota da Aprovação — início">
+          <a href="#/" className="logo" aria-label={`${MARCA.completo} — início`}>
             <Logo />
-            <span className="logo-nome">Rota <span>da Aprovação</span></span>
+            <span className="logo-nome">{MARCA.nome} <span>{MARCA.complemento}</span></span>
           </a>
           <div className="cabecalho-dir">
             {ativo && (

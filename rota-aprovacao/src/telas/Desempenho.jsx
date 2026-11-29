@@ -4,6 +4,31 @@ import { getBanca } from "../data/bancas.js";
 import { getDisciplina, getTopico } from "../data/disciplinas.js";
 import { taxaAcerto } from "../lib/simulado.js";
 import { Bullet, Letreiro, Link, Vazio, Voltar, ir, pct, corAcerto, dataCurta } from "../componentes/ui.jsx";
+import { CalendarioAtividade } from "../componentes/Extras.jsx";
+import { recorde, sequencia } from "../lib/atividade.js";
+
+/** Constância: sequência atual, recorde e calendário das últimas semanas. */
+function Constancia() {
+  const { atividade, hoje } = useStore();
+  const seq = sequencia(atividade, hoje);
+  const rec = recorde(atividade);
+  const diasEstudo = Object.values(atividade).filter((d) => (d.questoes || 0) + (d.etapas || 0) + (d.revisoes || 0) + (d.provas || 0) > 0).length;
+  return (
+    <section className="bloco">
+      <p className="rotulo">Constância</p>
+      <h2 className="titulo-2">Dias de estudo</h2>
+      <div className="constancia-num">
+        <span><strong>{seq.dias}</strong> seguidos</span>
+        <span><strong>{rec}</strong> recorde</span>
+        <span><strong>{diasEstudo}</strong> no total</span>
+      </div>
+      <CalendarioAtividade semanas={12} />
+      <div className="calendario-leg" aria-hidden="true">
+        <span>menos</span><i className="n0" /><i className="n1" /><i className="n2" /><i className="n3" /><i className="n4" /><span>mais</span>
+      </div>
+    </section>
+  );
+}
 
 /** Gráfico de linha do % de acerto, com faixa de meta em 80%. */
 function Grafico({ dados }) {
@@ -56,9 +81,12 @@ export default function Desempenho() {
 
   if (!historico.length) {
     return (
-      <Vazio titulo="Nenhuma prova ainda" texto="Faça a primeira prova para acompanhar sua evolução e seus pontos fracos.">
-        <button className="btn btn-pri" onClick={() => ir("/simulado")}>Montar prova</button>
-      </Vazio>
+      <div>
+        <Vazio titulo="Nenhuma prova ainda" texto="Faça a primeira prova para acompanhar sua evolução e seus pontos fracos.">
+          <button className="btn btn-pri" onClick={() => ir("/simulado")}>Montar prova</button>
+        </Vazio>
+        <Constancia />
+      </div>
     );
   }
 
@@ -81,6 +109,8 @@ export default function Desempenho() {
         <div><span className="partida-rot">Questões</span><Letreiro texto={String(resumo.total).padStart(3, "0")} pequeno /></div>
         <div><span className="partida-rot">Acerto</span><Letreiro texto={resumo.acerto === null ? "--" : String(Math.round(resumo.acerto * 100)).padStart(2, "0")} pequeno rotulo={pct(resumo.acerto)} /><span className="partida-unid">%</span></div>
       </section>
+
+      <Constancia />
 
       <section className="bloco">
         <p className="rotulo">Tendência</p>

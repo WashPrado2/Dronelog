@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { AVISO_AFILIACAO } from "../marca.js";
 import { Check, Plus, Search } from "lucide-react";
 import { CONCURSOS } from "../data/concursos.js";
 import { DISCIPLINAS } from "../data/disciplinas.js";
@@ -187,6 +188,7 @@ export default function Catalogo() {
         <p className="texto-2">Monte o destino com a banca e as matérias do seu edital. O mapa e as provas passam a seguir essas regras.</p>
         {form ? <FormPersonalizado /> : <button className="btn btn-sec btn-largo" onClick={() => setForm(true)}>Criar concurso sob medida</button>}
       </section>
+      <p className="nota-afiliacao">{AVISO_AFILIACAO}</p>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { ArrowRight, ChartLine, FileText, PenLine, Timer } from "lucide-react";
+import { ArrowRight, CalendarDays, ChartLine, FileText, NotebookPen, PenLine, RotateCcw, Timer } from "lucide-react";
 import { useStore } from "../lib/store.jsx";
 import { getBanca } from "../data/bancas.js";
 import { getDisciplina } from "../data/disciplinas.js";
@@ -7,6 +7,58 @@ import { topicosPriorizados, progressoConcurso, progressoTopico, diasAte } from 
 import { Bullet, Letreiro, Link, ir, pct, corAcerto, formatarData } from "../componentes/ui.jsx";
 import MapaRota from "../componentes/MapaRota.jsx";
 import { ListaCatalogo } from "./Catalogo.jsx";
+import { Consentimento, PesquisaNps, SequenciaMeta } from "../componentes/Extras.jsx";
+import { MARCA, AVISO_AFILIACAO } from "../marca.js";
+
+const NOME_ETAPA = { aula: "Aula", leitura: "Lei seca", questoes: "Questões" };
+const IDX_ETAPA = { aula: 0, leitura: 1, questoes: 2 };
+
+/** O que o cronograma pede para hoje e as revisões vencidas. */
+function Hoje() {
+  const { cronograma, revisoesHoje, hoje, ativo } = useStore();
+  const semana = cronograma.semana;
+  const valida = semana && semana.concursoId === ativo?.id;
+  const blocos = valida ? semana.blocos.filter((b) => b.data === hoje) : [];
+  const feitos = cronograma.feitos || {};
+  const faltam = blocos.filter((b) => !feitos[b.id]);
+  const nRev = revisoesHoje.length;
+
+  return (
+    <section className="hoje" aria-label="Hoje">
+      <div className="hoje-cab">
+        <p className="rotulo">Hoje no cronograma</p>
+        <Link para="/cronograma" className="link">Semana</Link>
+      </div>
+      {nRev > 0 && (
+        <button className="hoje-item hoje-rev" onClick={() => ir("/revisoes")}>
+          <RotateCcw size={18} aria-hidden="true" />
+          <span><strong>{nRev} {nRev === 1 ? "revisão" : "revisões"} para hoje</strong><small>O que você errou voltou para a fila</small></span>
+          <ArrowRight size={16} aria-hidden="true" />
+        </button>
+      )}
+      {!blocos.length ? (
+        <p className="texto-2 pequeno">{valida ? "Dia livre no seu cronograma. Que tal uma revisão rápida?" : "Montando sua semana…"}</p>
+      ) : !faltam.length ? (
+        <p className="texto-2 pequeno">Todos os {blocos.length} blocos de hoje estão feitos. Bom trabalho!</p>
+      ) : (
+        faltam.slice(0, 3).map((b) => {
+          const abrir = () => (b.tipo === "estudo" ? ir(`/topico/${b.d}/${b.t}?p=${IDX_ETAPA[b.etapa] ?? 0}`) : ir(b.tipo === "revisao" ? "/revisoes" : "/simulado"));
+          return (
+            <button key={b.id} className="hoje-item" onClick={abrir} style={b.d ? { "--cor": getDisciplina(b.d)?.cor } : undefined}>
+              {b.tipo === "estudo" ? <Bullet d={b.d} /> : b.tipo === "revisao" ? <RotateCcw size={18} aria-hidden="true" /> : <PenLine size={18} aria-hidden="true" />}
+              <span>
+                <strong>{b.tipo === "estudo" ? b.topico : b.tipo === "revisao" ? "Bloco de revisão" : "Simulado da semana"}</strong>
+                <small>{b.tipo === "estudo" ? NOME_ETAPA[b.etapa] : b.tipo === "revisao" ? "Revisões 1, 7 e 30 dias" : "Prova curta no formato da banca"} · {b.minutos} min</small>
+              </span>
+              <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          );
+        })
+      )}
+      {faltam.length > 3 && <p className="texto-3 pequeno">+ {faltam.length - 3} {faltam.length - 3 === 1 ? "bloco" : "blocos"} hoje</p>}
+    </section>
+  );
+}
 
 function Boasvindas() {
   return (
@@ -24,7 +76,7 @@ function Boasvindas() {
           <rect x="262" y="40" width="22" height="70" rx="11" className="abertura-terminal" />
           <text x="296" y="80" className="abertura-rot">PROVA</text>
         </svg>
-        <p className="rotulo">Rota da Aprovação</p>
+        <p className="rotulo">{MARCA.completo}</p>
         <h1 className="titulo-abertura">Para onde você vai?</h1>
         <p className="lead">
           Escolha o concurso. Cada matéria vira uma linha do metrô, cada assunto uma estação, e todas levam à prova, no formato da banca que vai aplicá-la.
@@ -37,13 +89,14 @@ function Boasvindas() {
         <p className="texto-2 centro espaco-topo">
           Não achou? <Link para="/concursos" className="link">Crie um concurso sob medida</Link>
         </p>
+        <p className="nota-afiliacao">{AVISO_AFILIACAO}</p>
       </section>
     </div>
   );
 }
 
 export default function Inicio() {
-  const { meusConcursos, ativo, progresso, stats, historico, prova } = useStore();
+  const { meusConcursos, ativo, progresso, stats, historico, prova, revisoesHoje } = useStore();
 
   const prioridades = useMemo(() => (ativo ? topicosPriorizados(ativo, progresso, stats) : []), [ativo, progresso, stats]);
   const proximo = prioridades.find((x) => x.progresso < 1 || (x.acerto !== null && x.acerto < 0.6)) || null;
@@ -119,6 +172,10 @@ export default function Inicio() {
         <p className="partida-rodape">{contagem.feitos} de {contagem.total} estações concluídas</p>
       </section>
 
+      <Consentimento />
+      <SequenciaMeta />
+      <Hoje />
+
       {proximo && (
         <section className="proxima-estacao" style={{ "--cor": proximo.disciplina.cor }}>
           <p className="rotulo">Próxima estação</p>
@@ -185,6 +242,21 @@ export default function Inicio() {
           <strong>Evolução</strong>
           <small>{historico.length} {historico.length === 1 ? "prova" : "provas"}</small>
         </button>
+        <button className="atalho" style={{ "--cor": "#0E9AA7" }} onClick={() => ir("/cronograma")}>
+          <CalendarDays size={22} strokeWidth={2} aria-hidden="true" />
+          <strong>Cronograma</strong>
+          <small>Semana em blocos</small>
+        </button>
+        <button className="atalho" style={{ "--cor": "#E36414" }} onClick={() => ir("/revisoes")}>
+          <RotateCcw size={22} strokeWidth={2} aria-hidden="true" />
+          <strong>Revisões</strong>
+          <small>{revisoesHoje.length} para hoje</small>
+        </button>
+        <button className="atalho" style={{ "--cor": "#9C2C77" }} onClick={() => ir("/redacao")}>
+          <NotebookPen size={22} strokeWidth={2} aria-hidden="true" />
+          <strong>Redação</strong>
+          <small>Correção {banca.nome}</small>
+        </button>
       </section>
 
       {ultimo && (
@@ -197,6 +269,13 @@ export default function Inicio() {
           <span className="canhoto-nota" style={{ color: corAcerto(ultimo.percentual / 100) }}>{ultimo.percentual}%</span>
         </Link>
       )}
+
+      <PesquisaNps />
+
+      <Link para="/planos" className="faixa-planos">
+        <span><strong>Premium em breve</strong> · questões ilimitadas com IA, redações corrigidas e simulados com ranking.</span>
+        <span className="link">Entrar na lista <ArrowRight size={14} aria-hidden="true" /></span>
+      </Link>
     </div>
   );
 }

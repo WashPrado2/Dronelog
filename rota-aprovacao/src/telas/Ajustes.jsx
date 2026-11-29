@@ -1,7 +1,9 @@
 import { useRef, useState } from "react";
-import { Download, Trash2, Upload } from "lucide-react";
+import { ArrowRight, Download, Trash2, Upload } from "lucide-react";
 import { useStore, CHAVES } from "../lib/store.jsx";
-import { Externo, Segmentado, Voltar } from "../componentes/ui.jsx";
+import { Externo, Link, Segmentado, Voltar } from "../componentes/ui.jsx";
+import { PesquisaNps } from "../componentes/Extras.jsx";
+import { MARCA, AVISO_AFILIACAO } from "../marca.js";
 
 function Status({ ok, verificando }) {
   if (verificando) return <span className="estado">verificando…</span>;
@@ -9,7 +11,10 @@ function Status({ ok, verificando }) {
 }
 
 export default function Ajustes() {
-  const { ajustes, setAjustes, servidor, questoesIA, setQuestoesIA, historico, avisar, confirmar } = useStore();
+  const { ajustes, setAjustes, servidor, questoesIA, setQuestoesIA, historico, avisar, confirmar, validacao, setValidacao, reportes } = useStore();
+  const [opiniao, setOpiniao] = useState(false);
+  const pendentesIA = questoesIA.filter((q) => (q.status || "pendente") === "pendente").length;
+  const reportesAbertos = reportes.filter((r) => !r.resolvido).length;
   const [ytKey, setYtKey] = useState(ajustes.ytKey || "");
   const [senha, setSenha] = useState(ajustes.senha || "");
   const arquivo = useRef(null);
@@ -76,9 +81,12 @@ export default function Ajustes() {
           <h2 className="ajuste-tit">Recursos online</h2>
           <dl className="ajuste-lista">
             <div><dt>Questões inéditas com IA</dt><dd><Status ok={servidor.ia} verificando={servidor.verificando} /></dd></div>
-            <div><dt>Lista de vídeos no app</dt><dd><Status ok={servidor.youtube || !!ajustes.ytKey} verificando={servidor.verificando} /></dd></div>
+            <div><dt>Correção de redação com IA</dt><dd><Status ok={servidor.ia} verificando={servidor.verificando} /></dd></div>
+            <div><dt>Busca de vídeos no YouTube</dt><dd><Status ok={servidor.youtube || !!ajustes.ytKey} verificando={servidor.verificando} /></dd></div>
+            <div><dt>Notificações de lembrete</dt><dd><Status ok={servidor.push} verificando={servidor.verificando} /></dd></div>
+            <div><dt>Planilha (lista de espera e opiniões)</dt><dd><Status ok={servidor.registro} verificando={servidor.verificando} /></dd></div>
           </dl>
-          <p className="texto-3 pequeno">Configure na Vercel com as variáveis ANTHROPIC_API_KEY e YOUTUBE_API_KEY (passo a passo no README). Sem elas, o app usa o banco próprio de questões e atalhos de busca.</p>
+          <p className="texto-3 pequeno">Configure na Vercel (passo a passo no README). Sem eles, o app usa o banco próprio de questões, as aulas selecionadas, a autoavaliação de redação e o lembrete de calendário.</p>
         </section>
 
         {!servidor.youtube && (
@@ -103,6 +111,35 @@ export default function Ajustes() {
         )}
 
         <section className="ajuste-sec">
+          <h2 className="ajuste-tit">Estudo</h2>
+          <Link para="/cronograma" className="ajuste-link"><span><strong>Meta diária e lembretes</strong><small>Questões por dia, horário e dias da semana</small></span><ArrowRight size={16} aria-hidden="true" /></Link>
+          <Link para="/planos" className="ajuste-link"><span><strong>Planos e lista de espera</strong><small>Premium em preparação</small></span><ArrowRight size={16} aria-hidden="true" /></Link>
+        </section>
+
+        <section className="ajuste-sec">
+          <h2 className="ajuste-tit">Conteúdo revisado</h2>
+          <label className="interruptor">
+            <input type="checkbox" checked={!!ajustes.soRevisadas} onChange={(e) => setAjustes((a) => ({ ...a, soRevisadas: e.target.checked }))} />
+            <span>Nas provas, usar só questões de IA aprovadas por professor</span>
+          </label>
+          <Link para="/sala" className="ajuste-link"><span><strong>Sala de revisão</strong><small>{pendentesIA} {pendentesIA === 1 ? "questão" : "questões"} de IA {pendentesIA === 1 ? "pendente" : "pendentes"} · {reportesAbertos} {reportesAbertos === 1 ? "erro reportado" : "erros reportados"}</small></span><ArrowRight size={16} aria-hidden="true" /></Link>
+        </section>
+
+        <section className="ajuste-sec">
+          <h2 className="ajuste-tit">Privacidade e opinião</h2>
+          <label className="interruptor">
+            <input type="checkbox" checked={validacao.consentimento === true} onChange={(e) => setValidacao((v) => ({ ...v, consentimento: e.target.checked }))} />
+            <span>Enviar estatísticas anônimas de uso (dias de estudo, questões, concurso). Sem nome nem e-mail.</span>
+          </label>
+          {opiniao ? (
+            <PesquisaNps forcar aoTerminar={() => setOpiniao(false)} />
+          ) : (
+            <button className="btn btn-sec btn-largo" onClick={() => setOpiniao(true)}>Dar minha opinião sobre o app</button>
+          )}
+          {validacao.fila?.length > 0 && <p className="texto-3 pequeno">{validacao.fila.length} registro(s) aguardando envio para a planilha.</p>}
+        </section>
+
+        <section className="ajuste-sec">
           <h2 className="ajuste-tit">Seus dados</h2>
           <p className="texto-3 pequeno">Tudo fica salvo neste aparelho e funciona sem internet. {historico.length} prova(s) no histórico · {questoesIA.length} questão(ões) de IA guardadas.</p>
           <div className="acoes">
@@ -121,8 +158,9 @@ export default function Ajustes() {
         <section className="ajuste-sec">
           <h2 className="ajuste-tit">Sobre</h2>
           <p className="texto-3 pequeno">
-            Rota da Aprovação é um app de apoio aos estudos. As questões do banco foram escritas para o app, no estilo das bancas; as geradas por IA podem conter erros. Confira sempre a lei e o edital oficial. Banca e matérias seguem o último edital conhecido de cada concurso.
+            {MARCA.completo} é um app de apoio aos estudos. As questões do banco foram escritas para o app, no estilo das bancas; as geradas por IA podem conter erros. Confira sempre a lei e o edital oficial. Banca e matérias seguem o último edital conhecido de cada concurso.
           </p>
+          <p className="texto-3 pequeno">{AVISO_AFILIACAO}</p>
         </section>
       </div>
     </div>
