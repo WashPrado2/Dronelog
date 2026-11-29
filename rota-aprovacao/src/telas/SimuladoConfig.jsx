@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Check, Clock, PenLine, Sparkles, Timer } from "lucide-react";
 import { useStore } from "../lib/store.jsx";
 import { getBanca } from "../data/bancas.js";
 import { getDisciplina } from "../data/disciplinas.js";
@@ -6,7 +7,7 @@ import { distribuir, montarSimulado, serveParaFormato, taxaAcerto } from "../lib
 import { progressoTopico } from "../lib/plano.js";
 import { gerarQuestoes } from "../lib/api.js";
 import { MAX_QUESTOES_POR_PEDIDO } from "../lib/promptIA.js";
-import { Cabecalho, ChipBanca, Secao, Segmentado, Vazio, ir } from "../componentes/ui.jsx";
+import { Aba, Secao, Segmentado, Selo, Topo, Vazio, ir } from "../componentes/ui.jsx";
 
 const MAX_IA = 30;
 
@@ -42,16 +43,13 @@ export default function SimuladoConfig() {
   }, [ativo, foco, stats, progresso]);
 
   const disponivel = useMemo(
-    () =>
-      banco.filter(
-        (q) => discSel.includes(q.d) && serveParaFormato(q, banca.formato, banca.alternativas) && (!topicosFoco || topicosFoco.has(`${q.d}.${q.t}`))
-      ).length,
+    () => banco.filter((q) => discSel.includes(q.d) && serveParaFormato(q, banca.formato, banca.alternativas) && (!topicosFoco || topicosFoco.has(`${q.d}.${q.t}`))).length,
     [banco, discSel, banca, topicosFoco]
   );
 
   if (!ativo) {
     return (
-      <Vazio icone="📝" titulo="Escolha um concurso primeiro" texto="O simulado segue a banca e as matérias do concurso.">
+      <Vazio Icone={PenLine} titulo="Escolha um concurso primeiro" texto="O simulado segue a banca e as matérias do concurso.">
         <button className="btn btn-pri" onClick={() => ir("/concursos")}>Escolher concurso</button>
       </Vazio>
     );
@@ -61,13 +59,14 @@ export default function SimuladoConfig() {
   const opcoes = Array.from(new Set([10, 20, 30, 50, totalProva])).sort((a, b) => a - b);
   const efetivo = usarIA ? total : Math.min(total, disponivel);
   const minutos = Math.max(5, Math.ceil(efetivo * banca.minutosPorQuestao));
+  const unidade = banca.formato === "ce" ? "itens" : "questões";
 
   const alternarDisc = (id) => setDiscSel((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
 
   const iniciar = async () => {
-    if (!discSel.length) return avisar("Selecione ao menos uma disciplina.", "erro");
+    if (!discSel.length) return avisar("Selecione ao menos uma matéria.", "erro");
     if (topicosFoco && !topicosFoco.size) {
-      return avisar(foco === "fracos" ? "Você ainda não tem pontos fracos registrados. Faça um simulado geral primeiro." : "Marque etapas de estudo nos tópicos primeiro.", "erro");
+      return avisar(foco === "fracos" ? "Ainda não há pontos fracos registrados. Faça um simulado geral primeiro." : "Marque etapas de estudo nos assuntos primeiro.", "erro");
     }
     let lista = banco;
     if (usarIA) {
@@ -87,113 +86,114 @@ export default function SimuladoConfig() {
       const novas = resultados.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
       const falhas = resultados.filter((r) => r.status === "rejected");
       if (novas.length) salvarQuestoesIA(novas);
-      if (falhas.length) avisar(`IA: ${falhas.length} disciplina(s) sem questões novas — ${falhas[0].reason?.message || "erro"}. Completando com o banco.`, "erro");
+      if (falhas.length) avisar(`IA: ${falhas.length} matéria(s) sem questões novas (${falhas[0].reason?.message || "erro"}). Completando com o banco.`, "erro");
       lista = [...novas, ...banco];
     }
     const nova = montarSimulado({ concurso: ativo, bancaId: banca.id, total, disciplinas: discSel, topicos: topicosFoco, banco: lista, modo, cronometro });
     if (!nova.itens.length) return avisar("Nenhuma questão disponível com esses filtros.", "erro");
-    if (nova.itens.length < total) avisar(`Montado com ${nova.itens.length} questões (o máximo disponível para esses filtros).`);
+    if (nova.itens.length < total) avisar(`Prova montada com ${nova.itens.length} ${unidade}, o máximo disponível para esses filtros.`);
     setProva(nova);
     ir("/prova");
   };
 
   return (
     <div>
-      <Cabecalho titulo="Simulado" sub="Prova no formato da banca do seu concurso" />
+      <Topo sobre="Simulado" titulo="Montar prova" sub={`No formato da ${banca.nome}, com as matérias do seu edital.`} />
 
       {prova && (
-        <div className="aviso">
-          ⏱️ Há um simulado em andamento ({Object.keys(prova.respostas).length}/{prova.itens.length} respondidas).
-          <div className="acoes">
-            <button className="btn btn-pri" onClick={() => ir("/prova")}>Continuar</button>
-            <button className="btn btn-sec" onClick={async () => { if (await confirmar({ titulo: "Descartar o simulado em andamento?", texto: "As respostas dadas até agora serão perdidas.", botao: "Descartar", perigo: true })) setProva(null); }}>Descartar</button>
+        <div className="faixa-aviso estatica">
+          <Timer size={18} aria-hidden="true" />
+          <span>Há um simulado em andamento · {Object.keys(prova.respostas).length} de {prova.itens.length} respondidas</span>
+          <div className="acoes compactas">
+            <button className="btn btn-mini" onClick={() => ir("/prova")}>Continuar</button>
+            <button className="btn btn-mini btn-mini-claro" onClick={async () => { if (await confirmar({ titulo: "Descartar o simulado em andamento?", texto: "As respostas dadas até agora serão perdidas.", botao: "Descartar", perigo: true })) setProva(null); }}>Descartar</button>
           </div>
         </div>
       )}
 
-      <div className="card form">
+      <div className="painel painel-banca">
         {meusConcursos.length > 1 && (
-          <label>
+          <label className="campo-rotulo">
             Concurso
-            <select className="campo" value={ativo.id} onChange={(e) => setAtivoId(e.target.value)}>
+            <select id="sim-concurso" className="campo" value={ativo.id} onChange={(e) => setAtivoId(e.target.value)}>
               {meusConcursos.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </select>
           </label>
         )}
-        <div>
-          <ChipBanca id={banca.id} />
-          <p className="muted pequeno espaco-topo">
-            {banca.formato === "ce"
-              ? `Itens Certo/Errado. ${banca.penalidade ? "Cada item errado anula um certo — deixar em branco não desconta." : ""}`
-              : `Múltipla escolha com ${banca.alternativas} alternativas (A a ${"ABCDE"[banca.alternativas - 1]}).`}{" "}
-            <a href={`#/concurso/${ativo.id}`}>Trocar banca</a>
-          </p>
+        <div className="painel-banca-linha">
+          <Selo id={banca.id} />
+          <a href={`#/concurso/${ativo.id}`} className="link pequeno">Trocar banca</a>
         </div>
+        <p className="texto-2 pequeno">
+          {banca.formato === "ce"
+            ? `Itens de Certo ou Errado.${banca.penalidade ? " Cada item errado anula um certo; em branco não desconta." : ""}`
+            : `Múltipla escolha com ${banca.alternativas} alternativas (A a ${"ABCDE"[banca.alternativas - 1]}).`}
+        </p>
       </div>
 
-      <Secao titulo="Quantas questões?" icone="🔢">
-        <div className="chips-rolagem">
+      <Secao sobre="Tamanho" titulo="Quantas questões?">
+        <div className="numeros-escolha" role="radiogroup" aria-label="Quantidade de questões">
           {opcoes.map((n) => (
-            <button key={n} className={`chip-filtro ${total === n ? "ativo" : ""}`} onClick={() => setTotal(n)}>
-              {n === totalProva ? `Prova completa (${n})` : n}
+            <button key={n} role="radio" aria-checked={total === n} className={total === n ? "ativo" : ""} onClick={() => setTotal(n)}>
+              <strong>{n}</strong>
+              <small>{n === totalProva ? "prova completa" : unidade}</small>
             </button>
           ))}
         </div>
-        <p className="muted pequeno">
-          Banco disponível com esses filtros: <strong>{disponivel}</strong> {banca.formato === "ce" ? "itens" : "questões"}.
-          {!usarIA && total > disponivel && " O simulado usará todas as disponíveis."}
+        <p className="texto-3 pequeno">
+          Disponível no banco com esses filtros: {disponivel} {unidade}.
+          {!usarIA && total > disponivel && " A prova usará todas as disponíveis."}
         </p>
       </Secao>
 
-      <Secao titulo="Matérias" icone="📚" extra={
+      <Secao sobre="Conteúdo" titulo="Matérias" extra={
         <button className="link botao-limpo" onClick={() => setDiscSel(discSel.length === ativo.disciplinas.length ? [] : ativo.disciplinas.map((d) => d.id))}>
-          {discSel.length === ativo.disciplinas.length ? "Limpar" : "Todas"}
+          {discSel.length === ativo.disciplinas.length ? "Limpar" : "Marcar todas"}
         </button>
       }>
-        <div className="lista-check">
+        <div className="materias-escolha">
           {ativo.disciplinas.map((d) => {
             const disc = getDisciplina(d.id);
+            const on = discSel.includes(d.id);
             return (
-              <label key={d.id} className={`check-card ${discSel.includes(d.id) ? "on" : ""}`}>
-                <input type="checkbox" checked={discSel.includes(d.id)} onChange={() => alternarDisc(d.id)} />
-                <span>{disc.icone} {disc.nome}</span>
-                <small className="muted">≈{d.q}</small>
-              </label>
+              <button key={d.id} className={`materia ${on ? "on" : ""}`} aria-pressed={on} onClick={() => alternarDisc(d.id)}>
+                <Aba d={d.id} />
+                <span className="materia-nome">{disc.nome}</span>
+                <span className="materia-check" aria-hidden="true">{on && <Check size={14} strokeWidth={3} />}</span>
+              </button>
             );
           })}
         </div>
       </Secao>
 
-      <Secao titulo="Foco" icone="🎯">
-        <Segmentado
-          rotulo="Foco do simulado"
-          valor={foco}
-          onChange={setFoco}
-          opcoes={[{ id: "tudo", nome: "Todo o edital" }, { id: "fracos", nome: "Pontos fracos" }, { id: "estudados", nome: "Já estudei" }]}
-        />
+      <Secao sobre="Foco" titulo="O que priorizar">
+        <Segmentado rotulo="Foco do simulado" valor={foco} onChange={setFoco}
+          opcoes={[{ id: "tudo", nome: "Todo o edital" }, { id: "fracos", nome: "Pontos fracos" }, { id: "estudados", nome: "Já estudei" }]} />
       </Secao>
 
-      <Secao titulo="Como fazer" icone="⚙️">
-        <Segmentado
-          rotulo="Modo"
-          valor={modo}
-          onChange={setModo}
-          opcoes={[{ id: "prova", nome: "Prova (gabarito no fim)" }, { id: "treino", nome: "Treino (corrige na hora)" }]}
-        />
-        <label className="check espaco-topo">
-          <input type="checkbox" checked={cronometro} onChange={(e) => setCronometro(e.target.checked)} />
-          <span>Cronometrar ({minutos} min — ritmo médio da {banca.nome})</span>
-        </label>
-        {servidor.ia && (
-          <label className="check">
-            <input type="checkbox" checked={usarIA} onChange={(e) => setUsarIA(e.target.checked)} />
-            <span>✨ Incluir questões inéditas geradas por IA no estilo da {banca.nome} (até {MAX_IA}, leva cerca de 1 minuto)</span>
+      <Secao sobre="Regras" titulo="Como fazer">
+        <Segmentado rotulo="Modo" valor={modo} onChange={setModo}
+          opcoes={[{ id: "prova", nome: "Prova · gabarito no fim" }, { id: "treino", nome: "Treino · corrige na hora" }]} />
+        <div className="opcoes-lista">
+          <label className="opcao">
+            <Clock size={18} aria-hidden="true" />
+            <span><strong>Cronometrar</strong><small>{minutos} min, ritmo médio da {banca.nome}</small></span>
+            <input type="checkbox" className="chave" checked={cronometro} onChange={(e) => setCronometro(e.target.checked)} />
           </label>
-        )}
+          {servidor.ia && (
+            <label className="opcao">
+              <Sparkles size={18} aria-hidden="true" />
+              <span><strong>Incluir questões inéditas de IA</strong><small>Até {MAX_IA}, no estilo da {banca.nome}. Leva cerca de 1 minuto.</small></span>
+              <input type="checkbox" className="chave" checked={usarIA} onChange={(e) => setUsarIA(e.target.checked)} />
+            </label>
+          )}
+        </div>
       </Secao>
 
       <button className="btn btn-pri btn-bloco btn-grande" disabled={!!gerando} onClick={iniciar}>
-        {gerando ? `Gerando questões com IA… (${gerando.feitos}/${gerando.total} matérias)` : `Começar simulado · ${efetivo} ${banca.formato === "ce" ? "itens" : "questões"}`}
+        {gerando
+          ? `Gerando questões com IA · ${gerando.feitos} de ${gerando.total} matérias`
+          : <>Iniciar prova <span className="btn-detalhe">{efetivo} {unidade}{cronometro ? ` · ${minutos} min` : ""}</span></>}
       </button>
     </div>
   );

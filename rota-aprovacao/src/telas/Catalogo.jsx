@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
+import { Check, Plus, Search } from "lucide-react";
 import { CONCURSOS } from "../data/concursos.js";
-import { DISCIPLINAS, getDisciplina } from "../data/disciplinas.js";
+import { DISCIPLINAS } from "../data/disciplinas.js";
 import { LISTA_BANCAS } from "../data/bancas.js";
 import { useStore } from "../lib/store.jsx";
-import { Cabecalho, ChipBanca, Secao, ir } from "../componentes/ui.jsx";
+import { Aba, Secao, Selo, Topo, ir } from "../componentes/ui.jsx";
 
 const AREAS = ["Todas", ...Array.from(new Set(CONCURSOS.map((c) => c.area)))];
 
@@ -18,65 +19,63 @@ export function ListaCatalogo() {
   const lista = useMemo(() => {
     const b = normalizar(busca.trim());
     return CONCURSOS.filter(
-      (c) =>
-        (area === "Todas" || c.area === area) &&
-        (!b || normalizar(`${c.orgao} ${c.cargo} ${c.area} ${c.banca}`).includes(b))
+      (c) => (area === "Todas" || c.area === area) && (!b || normalizar(`${c.orgao} ${c.cargo} ${c.area} ${c.banca}`).includes(b))
     );
   }, [busca, area]);
 
   return (
-    <div>
-      <input
-        className="campo"
-        type="search"
-        placeholder="Buscar por órgão, cargo ou banca…"
-        value={busca}
-        onChange={(e) => setBusca(e.target.value)}
-        aria-label="Buscar concurso"
-      />
-      <div className="chips-rolagem" role="tablist" aria-label="Filtrar por área">
+    <div className="catalogo">
+      <label className="busca">
+        <Search size={18} aria-hidden="true" />
+        <input type="search" placeholder="Buscar órgão, cargo ou banca" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar concurso" />
+      </label>
+      <div className="filtros-rolagem" aria-label="Filtrar por área">
         {AREAS.map((a) => (
-          <button key={a} className={`chip-filtro ${area === a ? "ativo" : ""}`} onClick={() => setArea(a)}>
+          <button key={a} className={`filtro ${area === a ? "ativo" : ""}`} onClick={() => setArea(a)} aria-pressed={area === a}>
             {a}
           </button>
         ))}
       </div>
-      <div className="grade-cards">
+      <div className="fichas">
         {lista.map((c) => {
           const escolhido = meus.some((m) => m.id === c.id);
           return (
-            <div key={c.id} className={`card card-concurso ${escolhido ? "escolhido" : ""}`}>
-              <button className="card-corpo" onClick={() => ir(`/concurso/${c.id}`)}>
-                <div className="card-orgao">{c.orgao}</div>
-                <div className="card-cargo">{c.cargo}</div>
-                <div className="card-meta">
-                  <ChipBanca id={c.banca} />
-                  <span className="meta">{c.escolaridade}</span>
-                  {c.ultimoEdital && <span className="meta">Último edital: {c.ultimoEdital}</span>}
+            <article key={c.id} className={`ficha ${escolhido ? "escolhida" : ""}`}>
+              <button className="ficha-corpo" onClick={() => ir(`/concurso/${c.id}`)} aria-label={`Ver ${c.orgao}`}>
+                <div className="ficha-topo">
+                  <span className="ficha-area">{c.area}</span>
+                  <Selo id={c.banca} compacto />
                 </div>
-                <div className="card-disc">
-                  {c.disciplinas.slice(0, 4).map((d) => getDisciplina(d.id)?.nome).join(" · ")}
-                  {c.disciplinas.length > 4 ? ` +${c.disciplinas.length - 4}` : ""}
+                <h3 className="ficha-orgao">{c.orgao}</h3>
+                <p className="ficha-cargo">{c.cargo}</p>
+                <div className="ficha-abas">
+                  {c.disciplinas.slice(0, 7).map((d) => <Aba key={d.id} d={d.id} />)}
+                  {c.disciplinas.length > 7 && <span className="ficha-mais">+{c.disciplinas.length - 7}</span>}
                 </div>
+                <p className="ficha-meta">
+                  Nível {c.escolaridade.toLowerCase()}
+                  {c.ultimoEdital ? ` · último edital ${c.ultimoEdital}` : ""}
+                </p>
               </button>
               <button
-                className={`btn ${escolhido ? "btn-sec" : "btn-pri"} btn-bloco`}
+                className={`ficha-acao ${escolhido ? "on" : ""}`}
+                aria-pressed={escolhido}
                 onClick={() => {
                   if (escolhido) {
                     removerConcurso(c.id);
-                    avisar("Concurso removido.");
+                    avisar("Concurso removido da sua lista");
                   } else {
                     adicionarConcurso(c.id);
-                    avisar(`${c.orgao} adicionado aos seus concursos ✓`);
+                    avisar(`${c.orgao} entrou na sua lista`);
                   }
                 }}
               >
-                {escolhido ? "✓ Adicionado" : "+ Quero estudar"}
+                {escolhido ? <><Check size={16} aria-hidden="true" /> Na sua lista</> : <><Plus size={16} aria-hidden="true" /> Quero estudar</>}
               </button>
-            </div>
+            </article>
           );
         })}
-        {!lista.length && <p className="muted">Nenhum concurso encontrado. Crie um personalizado abaixo.</p>}
+        {!lista.length && <p className="texto-2">Nenhum concurso encontrado. Crie um personalizado abaixo.</p>}
       </div>
     </div>
   );
@@ -99,44 +98,41 @@ function FormPersonalizado() {
 
   const salvar = (e) => {
     e.preventDefault();
-    const disciplinas = Object.entries(sel)
-      .filter(([, q]) => q > 0)
-      .map(([id, q]) => ({ id, q: Number(q) }));
+    const disciplinas = Object.entries(sel).filter(([, q]) => q > 0).map(([id, q]) => ({ id, q: Number(q) }));
     if (!orgao.trim() || !disciplinas.length) {
-      avisar("Informe o órgão e ao menos uma disciplina.", "erro");
+      avisar("Informe o órgão e ao menos uma matéria.", "erro");
       return;
     }
     const id = criarCustom({ orgao: orgao.trim(), cargo: cargo.trim() || "Cargo", banca, disciplinas });
-    avisar("Concurso criado ✓");
+    avisar("Concurso criado");
     ir(`/concurso/${id}`);
   };
 
   return (
-    <form className="card form" onSubmit={salvar}>
-      <label>
+    <form className="painel form" onSubmit={salvar}>
+      <label className="campo-rotulo">
         Órgão
-        <input className="campo" value={orgao} onChange={(e) => setOrgao(e.target.value)} placeholder="Ex.: Prefeitura de Campinas" />
+        <input id="custom-orgao" className="campo" value={orgao} onChange={(e) => setOrgao(e.target.value)} placeholder="Ex.: Prefeitura de Campinas" />
       </label>
-      <label>
+      <label className="campo-rotulo">
         Cargo
-        <input className="campo" value={cargo} onChange={(e) => setCargo(e.target.value)} placeholder="Ex.: Agente Administrativo" />
+        <input id="custom-cargo" className="campo" value={cargo} onChange={(e) => setCargo(e.target.value)} placeholder="Ex.: Agente Administrativo" />
       </label>
-      <label>
+      <label className="campo-rotulo">
         Banca
-        <select className="campo" value={banca} onChange={(e) => setBanca(e.target.value)}>
-          {LISTA_BANCAS.map((b) => (
-            <option key={b.id} value={b.id}>{b.nome}</option>
-          ))}
+        <select id="custom-banca" className="campo" value={banca} onChange={(e) => setBanca(e.target.value)}>
+          {LISTA_BANCAS.map((b) => <option key={b.id} value={b.id}>{b.nome}</option>)}
         </select>
       </label>
       <fieldset>
-        <legend>Disciplinas do edital e nº aproximado de questões</legend>
-        <div className="lista-disc-form">
+        <legend className="campo-rotulo">Matérias do edital e nº aproximado de questões</legend>
+        <div className="materias-form">
           {DISCIPLINAS.map((d) => (
-            <div key={d.id} className={`linha-disc ${sel[d.id] ? "on" : ""}`}>
-              <label className="check">
+            <div key={d.id} className={`materia-linha ${sel[d.id] ? "on" : ""}`}>
+              <label className="marcador">
                 <input type="checkbox" checked={!!sel[d.id]} onChange={() => alternar(d.id)} />
-                <span>{d.icone} {d.nome}</span>
+                <Aba d={d.id} />
+                <span>{d.nome}</span>
               </label>
               {sel[d.id] !== undefined && (
                 <input
@@ -162,15 +158,11 @@ export default function Catalogo() {
   const [mostrarForm, setMostrarForm] = useState(false);
   return (
     <div>
-      <Cabecalho titulo="Escolha seus concursos" sub="Toque em um concurso para ver banca, matérias e materiais." voltar="/" />
+      <Topo sobre="Catálogo" titulo="Escolha seus concursos" sub="Toque em um concurso para ver a banca, as matérias e o peso de cada uma." voltar="/" />
       <ListaCatalogo />
-      <Secao titulo="Não achou o seu concurso?" icone="✏️">
-        <p className="muted">Monte um concurso com a banca e as matérias do seu edital. O app usa essas informações no plano de estudos e nos simulados.</p>
-        {mostrarForm ? (
-          <FormPersonalizado />
-        ) : (
-          <button className="btn btn-sec btn-bloco" onClick={() => setMostrarForm(true)}>Criar concurso personalizado</button>
-        )}
+      <Secao sobre="Sob medida" titulo="Não achou o seu concurso?">
+        <p className="texto-2">Monte um concurso com a banca e as matérias do seu edital. O plano de estudos e os simulados passam a seguir essas regras.</p>
+        {mostrarForm ? <FormPersonalizado /> : <button className="btn btn-claro btn-bloco" onClick={() => setMostrarForm(true)}>Criar concurso personalizado</button>}
       </Secao>
     </div>
   );

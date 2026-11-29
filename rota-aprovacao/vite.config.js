@@ -18,8 +18,8 @@ export default defineConfig({
           short_name: "Rota",
           description: "Plano de estudos por banca, vídeos, leituras e simulados para concursos públicos.",
           lang: "pt-BR",
-          theme_color: "#3651d4",
-          background_color: "#f5f6fa",
+          theme_color: "#0b5b44",
+          background_color: "#eceee9",
           display: "standalone",
           orientation: "portrait",
           scope: "/",
@@ -34,6 +34,16 @@ export default defineConfig({
           globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
+            {
+              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+              handler: "StaleWhileRevalidate",
+              options: { cacheName: "fontes-css" },
+            },
+            {
+              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+              handler: "CacheFirst",
+              options: { cacheName: "fontes-arquivos", expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 }, cacheableResponse: { statuses: [0, 200] } },
+            },
             {
               urlPattern: /^https:\/\/i\.ytimg\.com\/.*/i,
               handler: "CacheFirst",

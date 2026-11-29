@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { BookOpen, ChartLine, House, PenLine, Settings2 } from "lucide-react";
 import { StoreProvider, useStore } from "./lib/store.jsx";
 import Inicio from "./telas/Inicio.jsx";
 import Catalogo from "./telas/Catalogo.jsx";
@@ -33,11 +34,11 @@ function useRota() {
 }
 
 const NAV = [
-  { id: "", nome: "Início", icone: "🏠" },
-  { id: "estudar", nome: "Estudar", icone: "📚" },
-  { id: "simulado", nome: "Simulado", icone: "📝" },
-  { id: "desempenho", nome: "Desempenho", icone: "📈" },
-  { id: "ajustes", nome: "Ajustes", icone: "⚙️" },
+  { id: "", nome: "Início", Icone: House },
+  { id: "estudar", nome: "Estudar", Icone: BookOpen },
+  { id: "simulado", nome: "Simulado", Icone: PenLine },
+  { id: "desempenho", nome: "Evolução", Icone: ChartLine },
+  { id: "ajustes", nome: "Ajustes", Icone: Settings2 },
 ];
 
 const SECAO_DA_TELA = {
@@ -60,6 +61,21 @@ function Tela({ rota }) {
   }
 }
 
+function Marca() {
+  return (
+    <a href="#/" className="marca" aria-label="Rota da Aprovação — início">
+      <svg className="marca-sinal" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="1" y="1" width="30" height="30" rx="9" fill="var(--esmeralda)" />
+        <circle cx="16" cy="16" r="8.5" fill="none" stroke="var(--sobre-esmeralda)" strokeWidth="2.4" />
+        <circle cx="16" cy="16" r="3.2" fill="var(--marca-texto)" />
+      </svg>
+      <span className="marca-nome">
+        Rota <em>da Aprovação</em>
+      </span>
+    </a>
+  );
+}
+
 function Casca() {
   const rota = useRota();
   const { toast, ativo, dialogo, responderDialogo } = useStore();
@@ -68,37 +84,38 @@ function Casca() {
   return (
     <div className={`app ${emProva ? "em-prova" : ""}`}>
       {!emProva && (
-        <header className="topo">
-          <a href="#/" className="marca">
-            <span className="marca-ic" aria-hidden="true">🎯</span>
-            <span>Rota da Aprovação</span>
-          </a>
+        <div className="barra-topo">
+          <Marca />
           {ativo && (
-            <a href={`#/concurso/${ativo.id}`} className="topo-concurso" title="Concurso ativo">
+            <a href={`#/concurso/${ativo.id}`} className="concurso-ativo" title="Concurso ativo">
+              <span className="ponto" aria-hidden="true" />
               {ativo.orgao}
             </a>
           )}
-        </header>
+        </div>
       )}
       <main className="conteudo">
         <Tela rota={rota} />
       </main>
       {!emProva && (
-        <nav className="nav-inferior" aria-label="Navegação principal">
-          {NAV.map((n) => (
-            <a key={n.id} href={`#/${n.id}`} className={secao === n.id ? "ativo" : ""} aria-current={secao === n.id ? "page" : undefined}>
-              <span className="nav-ic" aria-hidden="true">{n.icone}</span>
-              <span className="nav-txt">{n.nome}</span>
-            </a>
-          ))}
+        <nav className="dock" aria-label="Navegação principal">
+          {NAV.map(({ id, nome, Icone }) => {
+            const ativa = secao === id;
+            return (
+              <a key={id} href={`#/${id}`} className={ativa ? "ativo" : ""} aria-current={ativa ? "page" : undefined}>
+                <Icone size={20} strokeWidth={ativa ? 2.2 : 1.8} aria-hidden="true" />
+                <span>{nome}</span>
+              </a>
+            );
+          })}
         </nav>
       )}
       {toast && <div className={`toast toast-${toast.tipo}`} role="status">{toast.msg}</div>}
       <Modal aberto={!!dialogo} onFechar={() => responderDialogo(false)} titulo={dialogo?.titulo || ""}>
-        {dialogo?.texto && <p className="muted">{dialogo.texto}</p>}
+        {dialogo?.texto && <p className="texto-2">{dialogo.texto}</p>}
         <div className="acoes">
-          <button className="btn btn-sec" onClick={() => responderDialogo(false)}>Cancelar</button>
-          <button className={`btn ${dialogo?.perigo ? "btn-perigo-cheio" : "btn-pri"}`} onClick={() => responderDialogo(true)} autoFocus>
+          <button className="btn btn-claro" onClick={() => responderDialogo(false)}>Cancelar</button>
+          <button className={`btn ${dialogo?.perigo ? "btn-perigo" : "btn-pri"}`} onClick={() => responderDialogo(true)} autoFocus>
             {dialogo?.botao}
           </button>
         </div>

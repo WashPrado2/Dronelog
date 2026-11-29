@@ -3,9 +3,9 @@ import { getDisciplina } from "../data/disciplinas.js";
 import { taxaAcerto } from "./simulado.js";
 
 export const ETAPAS = [
-  { id: "aula", rotulo: "Aula assistida", icone: "🎥" },
-  { id: "leitura", rotulo: "Leitura feita", icone: "📄" },
-  { id: "questoes", rotulo: "Questões resolvidas", icone: "✅" },
+  { id: "aula", rotulo: "Assistir à aula", feito: "Aula assistida" },
+  { id: "leitura", rotulo: "Ler a lei e o resumo", feito: "Leitura feita" },
+  { id: "questoes", rotulo: "Resolver questões", feito: "Questões feitas" },
 ];
 
 export function chaveTopico(d, t) {
