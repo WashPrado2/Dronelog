@@ -1,0 +1,98 @@
+export default [
+  {
+    id: "et01", t: "codigo_etica",
+    q: "De acordo com o Código de Ética Profissional do Servidor Público Civil do Poder Executivo Federal (Decreto nº 1.171/1994), a pena aplicável ao servidor pela Comissão de Ética é a de:",
+    o: ["censura.", "advertência.", "suspensão.", "demissão.", "multa."],
+    e: "Item XXII do Código: a pena aplicável pela Comissão de Ética é a de CENSURA, fundamentada em parecer assinado por todos os integrantes, com ciência do faltoso.",
+  },
+  {
+    id: "et02", t: "codigo_etica",
+    q: "Segundo o Decreto nº 1.171/1994, assinale a alternativa correta.",
+    o: [
+      "A função pública deve ser tida como exercício profissional e, portanto, se integra na vida particular de cada servidor público.",
+      "A moralidade da Administração Pública limita-se à distinção entre o bem e o mal.",
+      "A publicidade de qualquer ato administrativo é facultativa, cabendo ao servidor decidir sobre a sua divulgação.",
+      "Deixar o cidadão à espera de solução, permitindo a formação de longas filas, não caracteriza dano moral aos usuários dos serviços públicos.",
+      "A remuneração do servidor público é custeada por recursos próprios do órgão, e não pelos tributos pagos pela sociedade.",
+    ],
+    e: "Item VI. A moralidade NÃO se limita à distinção entre o bem e o mal (III). A publicidade é requisito de eficácia e moralidade (VII). Deixar pessoas à espera caracteriza grave dano moral (X). A remuneração é custeada pelos tributos pagos por todos (IV).",
+  },
+  {
+    id: "et03", t: "codigo_etica",
+    q: "Conforme o Decreto nº 1.171/1994, é vedado ao servidor público:",
+    o: [
+      "usar do cargo ou função, facilidades, amizades, tempo, posição e influências para obter qualquer favorecimento, para si ou para outrem.",
+      "exercer suas atribuições com rapidez, perfeição e rendimento.",
+      "comunicar imediatamente a seus superiores todo e qualquer ato ou fato contrário ao interesse público.",
+      "manter limpo e em perfeita ordem o local de trabalho.",
+      "participar dos movimentos e estudos que se relacionem com a melhoria do exercício de suas funções.",
+    ],
+    e: "A alternativa correta reproduz a vedação do item XV, “a”. As demais são DEVERES do servidor (item XIV).",
+  },
+  {
+    id: "et04", t: "etica_moral",
+    q: "Sobre ética e moral, assinale a alternativa correta.",
+    o: [
+      "A ética é a reflexão teórica e crítica sobre os valores e as normas morais que orientam o comportamento humano.",
+      "Ética e moral são conceitos idênticos, sem qualquer distinção teórica.",
+      "A moral é universal e imutável, não variando entre culturas ou épocas.",
+      "A ética no serviço público dispensa a observância da legalidade.",
+      "O comportamento ético do servidor só é exigível durante o horário de expediente.",
+    ],
+    e: "A moral é o conjunto de normas e costumes de um grupo (varia no tempo e no espaço); a ética é a reflexão sobre esses valores. No serviço público, a ética caminha com a legalidade, e a conduta do servidor também é avaliada fora do expediente (item VI do Código).",
+  },
+  {
+    id: "et05", t: "lai",
+    q: "Nos termos da Lei nº 12.527/2011 (Lei de Acesso à Informação), assinale a alternativa correta.",
+    o: [
+      "São vedadas quaisquer exigências relativas aos motivos determinantes da solicitação de informações de interesse público.",
+      "O pedido de acesso à informação deve conter, obrigatoriamente, a justificativa do interesse do requerente.",
+      "A informação classificada como ultrassecreta tem prazo máximo de restrição de acesso de 15 anos.",
+      "O serviço de busca e fornecimento da informação é sempre pago pelo requerente.",
+      "A Lei de Acesso à Informação não se aplica às entidades da administração indireta.",
+    ],
+    e: "Art. 10, § 3º: não se pode exigir o motivo do pedido. Prazos de sigilo: ultrassecreta 25 anos, secreta 15, reservada 5 (art. 24). O serviço é gratuito, ressalvado o custo de reprodução (art. 12). A lei alcança a administração direta e indireta (art. 1º).",
+  },
+  {
+    id: "et06", t: "lai",
+    q: "De acordo com a LAI, os prazos máximos de restrição de acesso à informação classificada como ultrassecreta, secreta e reservada são, respectivamente:",
+    o: ["25, 15 e 5 anos.", "30, 20 e 10 anos.", "25, 10 e 5 anos.", "20, 15 e 5 anos.", "50, 25 e 10 anos."],
+    e: "Art. 24, § 1º, da Lei nº 12.527/2011.",
+  },
+  {
+    id: "et07", t: "conflito",
+    q: "Segundo a Lei nº 13.709/2018 (LGPD), dado pessoal sensível é aquele sobre:",
+    o: [
+      "origem racial ou étnica, convicção religiosa, opinião política, saúde ou vida sexual, dado genético ou biométrico, quando vinculado a uma pessoa natural.",
+      "nome, endereço e número de telefone.",
+      "faturamento e balanço de pessoas jurídicas.",
+      "qualquer dado que tenha sido anonimizado.",
+      "informações públicas divulgadas em Diário Oficial.",
+    ],
+    e: "Art. 5º, II, da LGPD. Nome e endereço são dados pessoais comuns; dados de pessoas jurídicas não são dados pessoais; dado anonimizado, em regra, não é considerado dado pessoal (art. 12).",
+  },
+  {
+    id: "et08", t: "codigo_etica",
+    ce: "Conforme o Decreto nº 1.171/1994, é dever do servidor ser cortês, ter urbanidade, disponibilidade e atenção, respeitando a capacidade e as limitações individuais de todos os usuários do serviço público.",
+    g: true,
+    e: "Item XIV, “g”, do Código de Ética.",
+  },
+  {
+    id: "et09", t: "codigo_etica",
+    ce: "Segundo o Código de Ética do Servidor Federal, a Comissão de Ética pode aplicar ao servidor a pena de suspensão por até 30 dias.",
+    g: false,
+    e: "A única pena aplicável pela Comissão de Ética é a censura (item XXII). Suspensão é penalidade da Lei nº 8.112/1990, aplicada em processo disciplinar.",
+  },
+  {
+    id: "et10", t: "lai",
+    ce: "Nos termos da LAI, não sendo possível conceder o acesso imediato à informação disponível, o órgão terá prazo não superior a 20 dias, prorrogável por mais 10 dias, mediante justificativa expressa.",
+    g: true,
+    e: "Art. 11, §§ 1º e 2º, da Lei nº 12.527/2011.",
+  },
+  {
+    id: "et11", t: "codigo_etica",
+    ce: "Para fins do Código de Ética, entende-se por servidor público todo aquele que, por força de lei, contrato ou qualquer ato jurídico, preste serviços de natureza permanente, temporária ou excepcional, ainda que sem retribuição financeira, desde que ligado direta ou indiretamente a órgão do poder estatal.",
+    g: true,
+    e: "Item XXIV do Decreto nº 1.171/1994: o conceito é amplo e inclui quem não recebe remuneração.",
+  },
+];

@@ -1,0 +1,80 @@
+export default [
+  {
+    id: "tb01", t: "tributos",
+    q: "Segundo o art. 3º do CTN, tributo é toda prestação pecuniária compulsória, em moeda ou cujo valor nela se possa exprimir:",
+    o: [
+      "que não constitua sanção de ato ilícito, instituída em lei e cobrada mediante atividade administrativa plenamente vinculada.",
+      "que constitua sanção de ato ilícito, instituída por decreto.",
+      "instituída em contrato e cobrada mediante atividade discricionária.",
+      "paga voluntariamente pelo contribuinte.",
+      "que pode ser instituída por ato administrativo do fisco.",
+    ],
+    e: "Tributo não é multa (não é sanção de ato ilícito), depende de lei e é cobrado por atividade vinculada.",
+  },
+  {
+    id: "tb02", t: "tributos",
+    q: "São espécies tributárias previstas no art. 5º do CTN:",
+    o: [
+      "impostos, taxas e contribuições de melhoria.",
+      "impostos, multas e tarifas.",
+      "taxas, preços públicos e pedágios.",
+      "impostos, juros e correção monetária.",
+      "contribuições de melhoria, multas e emolumentos.",
+    ],
+    e: "O CTN adota a teoria tripartite. A CF/88, segundo o STF, adota a pentapartite: acrescenta empréstimos compulsórios e contribuições especiais.",
+  },
+  {
+    id: "tb03", t: "limitacoes",
+    q: "O princípio da anterioridade anual (ou de exercício) veda à União, aos Estados, ao Distrito Federal e aos Municípios cobrar tributos:",
+    o: [
+      "no mesmo exercício financeiro em que haja sido publicada a lei que os instituiu ou aumentou.",
+      "antes de decorridos 30 dias da publicação da lei que os instituiu.",
+      "sem prévia autorização do Senado Federal.",
+      "em relação a fatos geradores ocorridos após a vigência da lei.",
+      "de pessoas jurídicas de direito privado.",
+    ],
+    e: "Art. 150, III, “b”, da CF/88. A alínea “c” traz a noventena (90 dias). Há exceções, como II, IE, IOF e o imposto extraordinário de guerra.",
+  },
+  {
+    id: "tb04", t: "limitacoes",
+    q: "Constitui imunidade tributária prevista na CF/88, entre outras, a vedação de instituir impostos sobre:",
+    o: [
+      "livros, jornais, periódicos e o papel destinado à sua impressão.",
+      "a renda de qualquer pessoa física.",
+      "a propriedade de veículos automotores.",
+      "a importação de produtos estrangeiros.",
+      "a prestação de serviços de qualquer natureza.",
+    ],
+    e: "Art. 150, VI, “d” (imunidade cultural). A imunidade alcança impostos, não taxas nem contribuições.",
+  },
+  {
+    id: "tb05", t: "competencia",
+    q: "É imposto de competência dos Municípios:",
+    o: [
+      "o ISS (imposto sobre serviços de qualquer natureza).",
+      "o ICMS.",
+      "o IPVA.",
+      "o IPI.",
+      "o ITCMD.",
+    ],
+    e: "Art. 156 da CF/88: IPTU, ITBI e ISS. ICMS, IPVA e ITCMD são estaduais; IPI é federal. Com a reforma tributária (EC nº 132/2023), ISS e ICMS serão substituídos gradualmente pelo IBS até 2033.",
+  },
+  {
+    id: "tb06", t: "obrigacao",
+    q: "Segundo o CTN, a obrigação tributária é:",
+    o: ["principal ou acessória.", "exclusivamente principal.", "civil ou comercial.", "sempre de entregar dinheiro.", "pessoal ou real."],
+    e: "Art. 113 do CTN. A principal é pagar tributo ou multa; a acessória é fazer ou deixar de fazer algo no interesse da fiscalização (emitir nota, entregar declaração).",
+  },
+  {
+    id: "tb07", t: "obrigacao",
+    ce: "A obrigação tributária acessória, pelo simples fato de sua inobservância, converte-se em obrigação principal relativamente à penalidade pecuniária.",
+    g: true,
+    e: "Art. 113, § 3º, do CTN.",
+  },
+  {
+    id: "tb08", t: "tributos",
+    ce: "As taxas podem ter base de cálculo própria de impostos.",
+    g: false,
+    e: "Art. 145, § 2º, da CF/88 e art. 77, parágrafo único, do CTN: é vedado.",
+  },
+];

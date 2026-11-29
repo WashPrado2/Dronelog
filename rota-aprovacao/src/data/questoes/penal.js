@@ -1,0 +1,98 @@
+export default [
+  {
+    id: "dp01", t: "aplicacao",
+    q: "Quanto ao tempo do crime, o Código Penal adota a teoria da:",
+    o: [
+      "atividade, considerando-se praticado o crime no momento da ação ou omissão, ainda que outro seja o momento do resultado.",
+      "ubiquidade, considerando-se praticado o crime tanto no momento da ação quanto no do resultado.",
+      "resultado, considerando-se praticado o crime apenas no momento da consumação.",
+      "atividade, considerando-se praticado o crime no lugar da ação.",
+      "ubiquidade, considerando-se praticado o crime apenas no lugar do resultado.",
+    ],
+    e: "Art. 4º do CP: tempo do crime = teoria da atividade. Para o LUGAR do crime, o CP adota a ubiquidade (art. 6º). Mnemônico: LUTA — Lugar = Ubiquidade; Tempo = Atividade.",
+  },
+  {
+    id: "dp02", t: "aplicacao",
+    q: "Sobre a lei penal no tempo, assinale a alternativa correta.",
+    o: [
+      "A lei posterior que de qualquer modo favorecer o agente aplica-se aos fatos anteriores, ainda que decididos por sentença condenatória transitada em julgado.",
+      "A lei penal mais grave retroage para alcançar fatos anteriores à sua vigência.",
+      "A abolitio criminis não alcança fatos já julgados definitivamente.",
+      "A lei temporária deixa de ser aplicada aos fatos praticados durante sua vigência quando decorrido o período de sua duração.",
+      "Não há crime sem lei anterior que o defina, mas pode haver pena sem prévia cominação legal.",
+    ],
+    e: "Art. 2º, parágrafo único, do CP. A lei mais grave não retroage. A abolitio criminis faz cessar a execução e os efeitos penais da sentença. Leis temporárias e excepcionais são ultra-ativas (art. 3º). Art. 1º: não há crime sem lei anterior nem pena sem prévia cominação legal.",
+  },
+  {
+    id: "dp03", t: "excludentes",
+    q: "Segundo o Código Penal, não há crime quando o agente pratica o fato:",
+    o: [
+      "em estado de necessidade, em legítima defesa, em estrito cumprimento de dever legal ou no exercício regular de direito.",
+      "sob coação moral resistível ou em obediência a ordem manifestamente ilegal.",
+      "por emoção ou paixão.",
+      "em estado de embriaguez voluntária.",
+      "por erro evitável sobre a ilicitude do fato.",
+    ],
+    e: "Art. 23 do CP (excludentes de ilicitude). Emoção, paixão e embriaguez voluntária não excluem a imputabilidade (art. 28). Coação resistível é apenas atenuante. Erro evitável sobre a ilicitude só reduz a pena (art. 21).",
+  },
+  {
+    id: "dp04", t: "tentativa",
+    q: "Nos termos do Código Penal, diz-se o crime tentado quando:",
+    o: [
+      "iniciada a execução, não se consuma por circunstâncias alheias à vontade do agente.",
+      "nele se reúnem todos os elementos de sua definição legal.",
+      "o agente, voluntariamente, desiste de prosseguir na execução.",
+      "o agente, por vontade própria, impede que o resultado se produza.",
+      "por ineficácia absoluta do meio, é impossível consumar-se o crime.",
+    ],
+    e: "Art. 14, II. Crime consumado: art. 14, I. Desistência voluntária e arrependimento eficaz (art. 15) fazem o agente responder só pelos atos já praticados. Crime impossível: art. 17.",
+  },
+  {
+    id: "dp05", t: "imputabilidade",
+    q: "Nos termos do Código Penal, os menores de 18 anos são:",
+    o: [
+      "penalmente inimputáveis, ficando sujeitos às normas estabelecidas na legislação especial.",
+      "imputáveis, mas com pena reduzida de um a dois terços.",
+      "semi-imputáveis, com pena reduzida pela metade.",
+      "imputáveis a partir dos 16 anos, nos crimes hediondos.",
+      "inimputáveis apenas se comprovada doença mental.",
+    ],
+    e: "Art. 27 do CP e art. 228 da CF/88. Os menores de 18 anos respondem conforme o Estatuto da Criança e do Adolescente (ato infracional).",
+  },
+  {
+    id: "dp06", t: "crimes_adm",
+    q: "Apropriar-se o funcionário público de dinheiro, valor ou qualquer outro bem móvel, público ou particular, de que tem a posse em razão do cargo, ou desviá-lo em proveito próprio ou alheio, configura o crime de:",
+    o: ["peculato.", "concussão.", "corrupção passiva.", "prevaricação.", "advocacia administrativa."],
+    e: "Art. 312 do CP (peculato-apropriação e peculato-desvio).",
+  },
+  {
+    id: "dp07", t: "crimes_adm",
+    q: "Exigir, para si ou para outrem, direta ou indiretamente, ainda que fora da função ou antes de assumi-la, mas em razão dela, vantagem indevida configura o crime de:",
+    o: ["concussão.", "corrupção passiva.", "peculato.", "prevaricação.", "condescendência criminosa."],
+    e: "Art. 316 do CP. A diferença para a corrupção passiva (art. 317) está no verbo: na concussão, o funcionário EXIGE; na corrupção passiva, SOLICITA, RECEBE ou ACEITA promessa.",
+  },
+  {
+    id: "dp08", t: "patrimonio",
+    q: "Subtrair coisa alheia móvel, para si ou para outrem, mediante grave ameaça ou violência a pessoa, configura o crime de:",
+    o: ["roubo.", "furto.", "extorsão.", "estelionato.", "apropriação indébita."],
+    e: "Art. 157 do CP. Sem violência ou grave ameaça, a subtração é furto (art. 155). Na extorsão (art. 158), a vítima é constrangida a fazer, tolerar ou deixar de fazer algo.",
+  },
+  {
+    id: "dp09", t: "aplicacao",
+    ce: "Segundo o Código Penal, considera-se praticado o crime no lugar em que ocorreu a ação ou omissão, no todo ou em parte, bem como onde se produziu ou deveria produzir-se o resultado.",
+    g: true,
+    e: "Art. 6º do CP (teoria da ubiquidade).",
+  },
+  {
+    id: "dp10", t: "crimes_adm",
+    ce: "Solicitar ou receber, para si ou para outrem, vantagem indevida, em razão da função, configura o crime de concussão.",
+    g: false,
+    e: "Solicitar ou receber caracteriza CORRUPÇÃO PASSIVA (art. 317). Concussão é EXIGIR (art. 316).",
+  },
+  {
+    id: "dp11", t: "imputabilidade",
+    ce: "A emoção e a paixão excluem a imputabilidade penal.",
+    g: false,
+    e: "Art. 28, I, do CP: não excluem a imputabilidade.",
+  },
+];

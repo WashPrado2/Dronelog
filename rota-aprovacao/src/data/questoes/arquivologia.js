@@ -1,0 +1,86 @@
+export default [
+  {
+    id: "aq01", t: "ciclo",
+    q: "Segundo a teoria das três idades, os arquivos classificam-se em:",
+    o: [
+      "corrente, intermediário e permanente.",
+      "ativo, passivo e morto.",
+      "público, privado e misto.",
+      "setorial, central e geral.",
+      "especial, especializado e comum.",
+    ],
+    e: "Corrente (uso frequente), intermediário (uso eventual, aguardando destinação) e permanente (valor histórico, guarda definitiva) — Lei nº 8.159/1991, art. 8º.",
+  },
+  {
+    id: "aq02", t: "ciclo",
+    q: "O arquivo permanente é constituído por documentos:",
+    o: [
+      "de valor histórico, probatório e informativo, que devem ser definitivamente preservados.",
+      "em curso, frequentemente consultados pela administração.",
+      "que aguardam eliminação, por não terem qualquer valor.",
+      "de uso exclusivo do setor que os produziu.",
+      "que ainda estão em tramitação.",
+    ],
+    e: "Art. 8º, § 3º, da Lei nº 8.159/1991. Documentos permanentes são inalienáveis e imprescritíveis (art. 10).",
+  },
+  {
+    id: "aq03", t: "conceitos",
+    q: "O princípio arquivístico segundo o qual os arquivos de uma mesma proveniência não devem ser misturados com os de outra é o princípio da:",
+    o: [
+      "proveniência (respeito aos fundos).",
+      "pertinência.",
+      "territorialidade.",
+      "indivisibilidade.",
+      "cumulatividade.",
+    ],
+    e: "Pelo princípio da proveniência, o arquivo produzido por uma entidade deve manter sua individualidade. A pertinência (organização por assunto) é considerada contrária à arquivologia moderna.",
+  },
+  {
+    id: "aq04", t: "classificacao",
+    q: "A tabela de temporalidade de documentos é o instrumento arquivístico que:",
+    o: [
+      "define os prazos de guarda e a destinação final dos documentos (eliminação ou guarda permanente).",
+      "ordena os documentos em ordem alfabética.",
+      "registra a entrada e a saída de documentos no protocolo.",
+      "descreve o acervo do arquivo permanente para pesquisa.",
+      "determina o método de arquivamento numérico.",
+    ],
+    e: "A tabela de temporalidade resulta da avaliação documental. Descrever o acervo permanente é função dos instrumentos de pesquisa (guias, inventários, catálogos).",
+  },
+  {
+    id: "aq05", t: "gestao_doc",
+    q: "Nos termos da Lei nº 8.159/1991, considera-se gestão de documentos o conjunto de procedimentos e operações técnicas referentes:",
+    o: [
+      "à produção, tramitação, uso, avaliação e arquivamento em fase corrente e intermediária, visando à eliminação ou ao recolhimento para guarda permanente.",
+      "à digitalização obrigatória e posterior eliminação dos originais.",
+      "à guarda permanente, exclusivamente.",
+      "à restauração e à conservação física dos documentos.",
+      "à publicação dos documentos no Diário Oficial.",
+    ],
+    e: "Art. 3º da Lei nº 8.159/1991.",
+  },
+  {
+    id: "aq06", t: "preservacao",
+    q: "Sobre a preservação e a conservação de documentos, é recomendável:",
+    o: [
+      "controlar a temperatura e a umidade relativa do ambiente de guarda.",
+      "usar clipes e grampos metálicos para prender documentos de guarda permanente.",
+      "expor os documentos à luz solar direta para evitar fungos.",
+      "armazenar documentos em locais úmidos e sem ventilação.",
+      "usar fita adesiva comum para reparar rasgos.",
+    ],
+    e: "Temperatura e umidade estáveis evitam fungos e deterioração. Metais oxidam, a luz solar degrada o papel e fitas adesivas comuns mancham e danificam os documentos.",
+  },
+  {
+    id: "aq07", t: "classificacao",
+    ce: "O método de arquivamento alfabético é classificado como método direto, pois dispensa a consulta a índices.",
+    g: true,
+    e: "No método direto (alfabético, geográfico), a busca é feita diretamente na pasta. Métodos numéricos são indiretos: exigem índice.",
+  },
+  {
+    id: "aq08", t: "ciclo",
+    ce: "Os documentos do arquivo intermediário são aqueles de uso frequente pelo órgão que os produziu.",
+    g: false,
+    e: "Uso frequente é característica do arquivo CORRENTE. No intermediário, o uso é eventual e os documentos aguardam a destinação final.",
+  },
+];

@@ -1,0 +1,86 @@
+export default [
+  {
+    id: "le01", t: "drogas",
+    q: "Segundo o art. 28 da Lei nº 11.343/2006, quem adquire, guarda ou traz consigo, para consumo pessoal, drogas sem autorização está sujeito às seguintes penas:",
+    o: [
+      "advertência sobre os efeitos das drogas, prestação de serviços à comunidade e medida educativa de comparecimento a programa ou curso educativo.",
+      "reclusão de 5 a 15 anos e multa.",
+      "detenção de 6 meses a 2 anos.",
+      "prisão simples de 15 dias a 3 meses.",
+      "reclusão de 1 a 3 anos, em regime fechado.",
+    ],
+    e: "O art. 28 não prevê pena privativa de liberdade. Reclusão de 5 a 15 anos é a pena do tráfico (art. 33). Atenção: em 2024, o STF (RE 635.659) fixou que o porte de maconha para consumo próprio é ilícito administrativo, não penal.",
+  },
+  {
+    id: "le02", t: "hediondos",
+    q: "Nos termos da CF/88 e da Lei nº 8.072/1990, os crimes hediondos são:",
+    o: [
+      "insuscetíveis de anistia, graça, indulto e fiança.",
+      "suscetíveis de fiança, mas insuscetíveis de anistia.",
+      "imprescritíveis em todas as hipóteses.",
+      "punidos exclusivamente com pena de multa.",
+      "insuscetíveis de progressão de regime.",
+    ],
+    e: "Art. 2º da Lei nº 8.072/1990 e art. 5º, XLIII, da CF/88. Imprescritíveis são o racismo e a ação de grupos armados contra a ordem constitucional. A progressão de regime é permitida, com frações maiores (Lei de Execução Penal, art. 112).",
+  },
+  {
+    id: "le03", t: "abuso",
+    q: "A Lei nº 13.869/2019 estabelece que as condutas nela descritas constituem crime de abuso de autoridade quando praticadas pelo agente com a finalidade específica de:",
+    o: [
+      "prejudicar outrem ou beneficiar a si mesmo ou a terceiro, ou, ainda, por mero capricho ou satisfação pessoal.",
+      "obter vantagem econômica, exclusivamente.",
+      "lesar o erário, exclusivamente.",
+      "cumprir ordem de superior hierárquico.",
+      "agir com imprudência, negligência ou imperícia.",
+    ],
+    e: "Art. 1º, § 1º, da Lei nº 13.869/2019: exige dolo com finalidade específica. Não há abuso de autoridade culposo. A divergência na interpretação da lei ou na avaliação de fatos e provas, por si só, não configura abuso (§ 2º).",
+  },
+  {
+    id: "le04", t: "desarmamento",
+    q: "Segundo o Estatuto do Desarmamento (Lei nº 10.826/2003), ressalvados os integrantes das instituições previstas na lei, é vedada a aquisição de arma de fogo ao menor de:",
+    o: ["25 anos.", "18 anos.", "21 anos.", "30 anos.", "35 anos."],
+    e: "Art. 28 da Lei nº 10.826/2003.",
+  },
+  {
+    id: "le05", t: "maria_penha",
+    q: "A Lei nº 11.340/2006 (Lei Maria da Penha) prevê como formas de violência doméstica e familiar contra a mulher, entre outras, a violência:",
+    o: [
+      "física, psicológica, sexual, patrimonial e moral.",
+      "física e sexual, apenas.",
+      "física, sexual e institucional, somente.",
+      "praticada exclusivamente por cônjuges ou companheiros.",
+      "que deixa vestígios materiais, somente.",
+    ],
+    e: "Art. 7º da Lei nº 11.340/2006. A violência pode ocorrer no âmbito da unidade doméstica, da família ou de qualquer relação íntima de afeto, independentemente de coabitação (art. 5º).",
+  },
+  {
+    id: "le06", t: "tortura",
+    q: "Conforme a Lei nº 9.455/1997, o crime de tortura:",
+    o: [
+      "é inafiançável e insuscetível de graça ou anistia.",
+      "admite fiança arbitrada pela autoridade policial.",
+      "somente pode ser praticado por agente público.",
+      "é punido com detenção.",
+      "prescreve em dois anos.",
+    ],
+    e: "Art. 1º, § 6º, da Lei nº 9.455/1997. A tortura é crime comum (qualquer pessoa pode praticá-lo); ser agente público é causa de aumento de pena (§ 4º, I). A pena é de reclusão.",
+  },
+  {
+    id: "le07", t: "maria_penha",
+    ce: "Segundo a Lei Maria da Penha, as relações pessoais que caracterizam a violência doméstica e familiar contra a mulher independem de orientação sexual.",
+    g: true,
+    e: "Art. 5º, parágrafo único, da Lei nº 11.340/2006.",
+  },
+  {
+    id: "le08", t: "abuso",
+    ce: "Nos termos da Lei nº 13.869/2019, a divergência na interpretação de lei ou na avaliação de fatos e provas configura, por si só, abuso de autoridade.",
+    g: false,
+    e: "Art. 1º, § 2º: a divergência interpretativa NÃO configura, por si só, abuso de autoridade (é o chamado “crime de hermenêutica”, que a lei afasta).",
+  },
+  {
+    id: "le09", t: "drogas",
+    ce: "A Lei de Drogas pune com as mesmas penas do tráfico a conduta de oferecer droga, eventualmente e sem objetivo de lucro, a pessoa de seu relacionamento, para juntos a consumirem.",
+    g: false,
+    e: "Essa conduta tem pena própria e bem menor: detenção de 6 meses a 1 ano e multa (art. 33, § 3º).",
+  },
+];

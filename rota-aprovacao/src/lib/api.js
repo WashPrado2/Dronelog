@@ -1,0 +1,67 @@
+// Chamadas às funções de servidor (Vercel) e à API do YouTube.
+
+async function lerJSON(resp) {
+  const tipo = resp.headers.get("content-type") || "";
+  if (!tipo.includes("application/json")) throw new Error("Servidor indisponível (rode o app na Vercel para usar este recurso).");
+  const j = await resp.json();
+  if (!resp.ok) throw new Error(j.erro || `Erro ${resp.status}`);
+  return j;
+}
+
+export async function statusServidor() {
+  try {
+    return await lerJSON(await fetch("api/status", { cache: "no-store" }));
+  } catch {
+    return { ia: false, youtube: false, senha: false, offline: true };
+  }
+}
+
+function decodificar(s) {
+  if (typeof document === "undefined") return s;
+  const t = document.createElement("textarea");
+  t.innerHTML = s;
+  return t.value;
+}
+
+const cacheVideos = new Map();
+
+/** Busca vídeos: com a chave do usuário (Ajustes) chama o YouTube direto;
+ * sem ela, usa a função de servidor /api/videos. */
+export async function buscarVideos(q, chaveYoutube) {
+  const k = `${chaveYoutube ? "c" : "s"}:${q}`;
+  if (cacheVideos.has(k)) return cacheVideos.get(k);
+  let videos;
+  if (chaveYoutube) {
+    const url = new URL("https://www.googleapis.com/youtube/v3/search");
+    url.search = new URLSearchParams({
+      part: "snippet", type: "video", maxResults: "8", q, key: chaveYoutube,
+      relevanceLanguage: "pt", regionCode: "BR", safeSearch: "strict",
+    }).toString();
+    const r = await fetch(url);
+    const j = await r.json();
+    if (!r.ok) throw new Error(j?.error?.message || "Erro ao consultar o YouTube.");
+    videos = (j.items || []).filter((it) => it?.id?.videoId).map((it) => ({
+      id: it.id.videoId,
+      titulo: it.snippet?.title || "",
+      canal: it.snippet?.channelTitle || "",
+      thumb: it.snippet?.thumbnails?.medium?.url || "",
+      data: it.snippet?.publishedAt || "",
+    }));
+  } else {
+    const j = await lerJSON(await fetch(`api/videos?q=${encodeURIComponent(q)}`));
+    videos = j.videos || [];
+  }
+  videos = videos.map((v) => ({ ...v, titulo: decodificar(v.titulo), canal: decodificar(v.canal) }));
+  cacheVideos.set(k, videos);
+  return videos;
+}
+
+export async function gerarQuestoes({ banca, disciplina, topicos, quantidade, concurso }, senha) {
+  const r = await fetch("api/gerar-questoes", {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(senha ? { "x-app-senha": senha } : {}) },
+    body: JSON.stringify({ banca, disciplina, topicos, quantidade, concurso }),
+  });
+  const j = await lerJSON(r);
+  return j.questoes || [];
+}

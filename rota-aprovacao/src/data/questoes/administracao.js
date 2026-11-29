@@ -1,0 +1,86 @@
+export default [
+  {
+    id: "ad01", t: "funcoes",
+    q: "As funções administrativas clássicas que compõem o processo administrativo são:",
+    o: [
+      "planejamento, organização, direção e controle.",
+      "produção, vendas, finanças e marketing.",
+      "comando, obediência, disciplina e hierarquia.",
+      "liderança, motivação, comunicação e negociação.",
+      "eficiência, eficácia, efetividade e economicidade.",
+    ],
+    e: "PODC: Planejar, Organizar, Dirigir e Controlar. Produção, vendas e finanças são áreas funcionais da empresa; liderança e motivação fazem parte da função direção.",
+  },
+  {
+    id: "ad02", t: "modelos",
+    q: "O modelo de administração pública caracterizado pela confusão entre o patrimônio público e o privado, pelo nepotismo e pela corrupção é o modelo:",
+    o: ["patrimonialista.", "burocrático.", "gerencial.", "societal.", "da nova governança pública."],
+    e: "No patrimonialismo, o Estado é extensão do poder do governante. O modelo burocrático (impessoalidade, formalismo, mérito) surgiu como reação a ele; o gerencial, depois, focou em resultados.",
+  },
+  {
+    id: "ad03", t: "modelos",
+    q: "Sobre a administração pública gerencial, assinale a alternativa correta.",
+    o: [
+      "Enfatiza o controle de resultados (a posteriori) e a orientação para o cidadão.",
+      "Baseia-se no controle rígido e a priori dos processos.",
+      "Surgiu antes do modelo burocrático, como reação ao patrimonialismo.",
+      "Rejeita a descentralização e a delegação de autoridade.",
+      "Tem como principal característica o formalismo extremo.",
+    ],
+    e: "O modelo gerencial (no Brasil, marcado pelo Plano Diretor de 1995) foca em resultados, eficiência, descentralização e no cidadão como cliente. Controle a priori e formalismo são marcas do modelo burocrático.",
+  },
+  {
+    id: "ad04", t: "gestao_pessoas",
+    q: "Segundo a teoria dos dois fatores de Herzberg, salário, condições de trabalho e políticas da empresa são fatores:",
+    o: [
+      "higiênicos, cuja ausência gera insatisfação.",
+      "motivacionais, que geram satisfação duradoura.",
+      "de autorrealização, no topo da pirâmide de necessidades.",
+      "intrínsecos ao conteúdo do cargo.",
+      "irrelevantes para o comportamento no trabalho.",
+    ],
+    e: "Fatores higiênicos (extrínsecos) evitam a insatisfação, mas não motivam por si só. Fatores motivacionais (intrínsecos) são ligados ao conteúdo do cargo: reconhecimento, responsabilidade, crescimento.",
+  },
+  {
+    id: "ad05", t: "gestao_pessoas",
+    q: "Na hierarquia de necessidades de Maslow, a necessidade situada no topo da pirâmide é a de:",
+    o: ["autorrealização.", "segurança.", "estima.", "necessidades fisiológicas.", "necessidades sociais."],
+    e: "Da base para o topo: fisiológicas, segurança, sociais, estima e autorrealização.",
+  },
+  {
+    id: "ad06", t: "qualidade",
+    q: "O ciclo PDCA, ferramenta de melhoria contínua, é composto pelas etapas:",
+    o: [
+      "planejar, executar, verificar e agir.",
+      "pesquisar, decidir, controlar e avaliar.",
+      "planejar, dirigir, coordenar e administrar.",
+      "prever, decidir, comandar e ajustar.",
+      "produzir, distribuir, comercializar e atender.",
+    ],
+    e: "PDCA = Plan (planejar), Do (executar), Check (verificar) e Act (agir corretivamente).",
+  },
+  {
+    id: "ad07", t: "atendimento",
+    q: "No atendimento ao público, é postura adequada do servidor:",
+    o: [
+      "ouvir atentamente o cidadão, prestar informações claras e encaminhá-lo corretamente quando a demanda não for de sua competência.",
+      "utilizar termos técnicos complexos para demonstrar conhecimento.",
+      "priorizar o atendimento de pessoas conhecidas.",
+      "encerrar o atendimento sem resolver a demanda sempre que houver fila.",
+      "evitar informar prazos para não criar expectativas no cidadão.",
+    ],
+    e: "Bom atendimento envolve escuta ativa, linguagem simples, impessoalidade, cortesia e encaminhamento correto. A Lei nº 13.460/2017 garante ao usuário informações claras sobre serviços, prazos e locais de atendimento.",
+  },
+  {
+    id: "ad08", t: "qualidade",
+    ce: "A matriz SWOT analisa as forças e fraquezas do ambiente interno e as oportunidades e ameaças do ambiente externo.",
+    g: true,
+    e: "SWOT (FOFA): Strengths/Forças e Weaknesses/Fraquezas (internas); Opportunities/Oportunidades e Threats/Ameaças (externas).",
+  },
+  {
+    id: "ad09", t: "funcoes",
+    ce: "Eficácia refere-se ao uso racional dos recursos, enquanto eficiência refere-se ao alcance dos objetivos.",
+    g: false,
+    e: "É o contrário: EFICIÊNCIA é fazer bem, com o menor uso de recursos (meios); EFICÁCIA é alcançar os objetivos (fins). Efetividade é o impacto gerado.",
+  },
+];

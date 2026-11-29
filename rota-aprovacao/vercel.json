@@ -1,0 +1,5 @@
+{
+  "functions": {
+    "api/gerar-questoes.js": { "maxDuration": 60 }
+  }
+}

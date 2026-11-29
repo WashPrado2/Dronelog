@@ -1,0 +1,80 @@
+export default [
+  {
+    id: "pp01", t: "inquerito",
+    q: "Sobre o inquérito policial, assinale a alternativa correta.",
+    o: [
+      "A autoridade policial não poderá mandar arquivar autos de inquérito.",
+      "O inquérito policial é indispensável para o oferecimento da denúncia.",
+      "O inquérito policial é procedimento contraditório, com ampla defesa obrigatória.",
+      "Nos crimes de ação penal pública condicionada, o inquérito pode ser instaurado sem representação do ofendido.",
+      "Estando o indiciado preso, o prazo para conclusão do inquérito é, em regra, de 30 dias.",
+    ],
+    e: "Art. 17 do CPP. O inquérito é dispensável e inquisitivo. Na ação condicionada, a instauração depende de representação (art. 5º, § 4º). Prazo: 10 dias se preso, 30 dias se solto (art. 10).",
+  },
+  {
+    id: "pp02", t: "inquerito",
+    q: "Segundo o CPP, em regra, o inquérito policial deve ser concluído, estando o indiciado preso ou solto, respectivamente, nos prazos de:",
+    o: ["10 e 30 dias.", "15 e 30 dias.", "10 e 60 dias.", "30 e 90 dias.", "5 e 15 dias."],
+    e: "Art. 10 do CPP. Leis especiais podem prever prazos diferentes (por exemplo, a Lei de Drogas e o inquérito na Justiça Federal).",
+  },
+  {
+    id: "pp03", t: "acao_penal",
+    q: "A ação penal pública incondicionada é promovida:",
+    o: [
+      "pelo Ministério Público, por meio de denúncia, independentemente de manifestação da vítima.",
+      "pelo ofendido, por meio de queixa-crime.",
+      "pelo delegado de polícia, por meio de portaria.",
+      "pelo juiz, de ofício.",
+      "pelo Ministério Público, somente após requisição do Ministro da Justiça.",
+    ],
+    e: "Art. 24 do CPP. A queixa-crime é a peça da ação PRIVADA. A requisição do Ministro da Justiça é condição em alguns casos de ação pública CONDICIONADA.",
+  },
+  {
+    id: "pp04", t: "prisoes",
+    q: "Considera-se em flagrante delito, nos termos do CPP, quem:",
+    o: [
+      "é encontrado, logo depois, com instrumentos, armas, objetos ou papéis que façam presumir ser ele o autor da infração.",
+      "é apontado como autor do crime por testemunha uma semana após o fato.",
+      "se apresenta espontaneamente à autoridade policial dias depois do fato e confessa o crime.",
+      "tem contra si mandado de prisão preventiva expedido.",
+      "é investigado em inquérito policial em andamento.",
+    ],
+    e: "Art. 302 do CPP: está cometendo a infração; acaba de cometê-la; é perseguido logo após; ou é encontrado logo depois com objetos que façam presumir ser o autor (flagrante presumido).",
+  },
+  {
+    id: "pp05", t: "prisoes",
+    q: "Sobre a prisão preventiva, assinale a alternativa correta.",
+    o: [
+      "Não pode ser decretada de ofício pelo juiz, dependendo de requerimento do Ministério Público, do querelante ou do assistente, ou de representação da autoridade policial.",
+      "Pode ser decretada de ofício pelo juiz em qualquer fase da investigação.",
+      "Tem prazo máximo de 5 dias, prorrogável uma vez por igual período.",
+      "Dispensa fundamentação quando se tratar de crime grave.",
+      "É cabível em qualquer crime, independentemente da pena cominada.",
+    ],
+    e: "Art. 311 do CPP, com redação do Pacote Anticrime (Lei nº 13.964/2019). A decisão deve ser motivada (art. 315) e há requisitos de cabimento, como crime doloso com pena máxima superior a 4 anos (art. 313). O prazo de 5 dias é da prisão TEMPORÁRIA.",
+  },
+  {
+    id: "pp06", t: "provas",
+    q: "Segundo o CPP, são inadmissíveis, devendo ser desentranhadas do processo, as provas:",
+    o: [
+      "ilícitas, assim entendidas as obtidas em violação a normas constitucionais ou legais.",
+      "testemunhais.",
+      "periciais realizadas por perito oficial.",
+      "documentais apresentadas pela defesa.",
+      "obtidas por meio do interrogatório do réu.",
+    ],
+    e: "Art. 157 do CPP e art. 5º, LVI, da CF/88. As provas derivadas das ilícitas também são inadmissíveis, salvo quando não houver nexo de causalidade ou puderem ser obtidas por fonte independente.",
+  },
+  {
+    id: "pp07", t: "prisoes",
+    ce: "A prisão temporária, nos termos da Lei nº 7.960/1989, tem prazo de 5 dias, prorrogável por igual período em caso de extrema e comprovada necessidade.",
+    g: true,
+    e: "Art. 2º da Lei nº 7.960/1989. Para crimes hediondos e equiparados, o prazo é de 30 dias, prorrogável por mais 30 (Lei nº 8.072/1990).",
+  },
+  {
+    id: "pp08", t: "acao_penal",
+    ce: "Na ação penal privada, a peça inicial é a denúncia, oferecida pelo Ministério Público.",
+    g: false,
+    e: "Na ação privada, a peça é a QUEIXA-CRIME, oferecida pelo ofendido ou seu representante. Denúncia é a peça da ação pública.",
+  },
+];

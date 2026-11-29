@@ -1,0 +1,92 @@
+export default [
+  {
+    id: "tr01", t: "habilitacao",
+    q: "Segundo o Código de Trânsito Brasileiro, a Permissão para Dirigir tem validade de:",
+    o: ["um ano.", "dois anos.", "cinco anos.", "seis meses.", "dez anos."],
+    e: "Art. 148, § 2º, do CTB. Ao fim de um ano, o condutor recebe a CNH se não tiver cometido infração grave ou gravíssima nem for reincidente em infração média.",
+  },
+  {
+    id: "tr02", t: "infracoes",
+    q: "De acordo com o CTB, as infrações de trânsito classificam-se, quanto à gravidade, em:",
+    o: [
+      "gravíssima, grave, média e leve.",
+      "gravíssima, grave e leve.",
+      "grave, média, leve e advertência.",
+      "criminal, administrativa e civil.",
+      "dolosa e culposa.",
+    ],
+    e: "Art. 258 do CTB.",
+  },
+  {
+    id: "tr03", t: "infracoes",
+    q: "Conforme o CTB, a infração de natureza gravíssima corresponde a:",
+    o: [
+      "7 pontos no prontuário do infrator.",
+      "5 pontos no prontuário do infrator.",
+      "4 pontos no prontuário do infrator.",
+      "3 pontos no prontuário do infrator.",
+      "10 pontos no prontuário do infrator.",
+    ],
+    e: "Art. 259: gravíssima 7, grave 5, média 4 e leve 3 pontos.",
+  },
+  {
+    id: "tr04", t: "normas",
+    q: "Segundo o CTB, quando veículos que transitam por fluxos que se cruzam se aproximarem de local não sinalizado, no caso de rotatória, terá preferência de passagem aquele que:",
+    o: [
+      "estiver circulando por ela.",
+      "vier pela direita do condutor.",
+      "for de maior porte.",
+      "estiver entrando na rotatória.",
+      "estiver em maior velocidade.",
+    ],
+    e: "Art. 29, III, “b”, do CTB. Nos demais cruzamentos sem sinalização, a preferência é de quem vem pela direita (alínea “c”).",
+  },
+  {
+    id: "tr05", t: "medidas",
+    q: "São medidas administrativas previstas no CTB, entre outras:",
+    o: [
+      "retenção do veículo, remoção do veículo e recolhimento do documento de habilitação.",
+      "multa, advertência por escrito e suspensão do direito de dirigir.",
+      "prisão em flagrante e detenção.",
+      "cassação da CNH e frequência obrigatória em curso de reciclagem.",
+      "apreensão do veículo e multa.",
+    ],
+    e: "Medidas administrativas: art. 269. Advertência por escrito, multa, suspensão, cassação e curso de reciclagem são PENALIDADES (art. 256). A apreensão do veículo foi retirada do rol de penalidades pela Lei nº 13.281/2016.",
+  },
+  {
+    id: "tr06", t: "crimes_transito",
+    q: "Segundo o CTB, conduzir veículo automotor com capacidade psicomotora alterada em razão da influência de álcool:",
+    o: [
+      "constitui crime, punido com detenção de seis meses a três anos, multa e suspensão ou proibição de obter a permissão ou a habilitação.",
+      "constitui apenas infração administrativa leve.",
+      "constitui contravenção penal punida com prisão simples.",
+      "não é crime quando o condutor não causa acidente.",
+      "constitui crime punido com reclusão de oito a doze anos.",
+    ],
+    e: "Art. 306 do CTB: crime de perigo abstrato — não precisa causar acidente. Além do crime, há a infração administrativa gravíssima do art. 165.",
+  },
+  {
+    id: "tr07", t: "sistema",
+    q: "O coordenador do Sistema Nacional de Trânsito e seu órgão máximo normativo e consultivo é o:",
+    o: ["Contran.", "Detran.", "Cetran.", "Jari.", "DNIT."],
+    e: "Art. 7º, I, do CTB: Conselho Nacional de Trânsito (Contran). Cetran é o conselho estadual; Jari julga recursos contra penalidades; Detran é órgão executivo estadual.",
+  },
+  {
+    id: "tr08", t: "infracoes",
+    ce: "A infração de trânsito de natureza grave corresponde a cinco pontos no prontuário do infrator.",
+    g: true,
+    e: "Art. 259, II, do CTB.",
+  },
+  {
+    id: "tr09", t: "infracoes",
+    ce: "O condutor que se recusar a se submeter ao teste do etilômetro não sofre qualquer penalidade administrativa, por não ser obrigado a produzir prova contra si mesmo.",
+    g: false,
+    e: "A recusa é infração gravíssima autônoma (art. 165-A do CTB), com multa multiplicada por 10 e suspensão do direito de dirigir.",
+  },
+  {
+    id: "tr10", t: "normas",
+    ce: "Pelo CTB, é obrigatório o uso do cinto de segurança para condutor e passageiros em todas as vias do território nacional, salvo em situações regulamentadas pelo Contran.",
+    g: true,
+    e: "Art. 65 do CTB.",
+  },
+];
