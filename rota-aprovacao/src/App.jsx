@@ -10,6 +10,7 @@ import Prova from "./telas/Prova.jsx";
 import Resultado from "./telas/Resultado.jsx";
 import Desempenho from "./telas/Desempenho.jsx";
 import Ajustes from "./telas/Ajustes.jsx";
+import { Modal } from "./componentes/ui.jsx";
 
 function lerRota() {
   const h = window.location.hash.replace(/^#\/?/, "");
@@ -61,7 +62,7 @@ function Tela({ rota }) {
 
 function Casca() {
   const rota = useRota();
-  const { toast, ativo } = useStore();
+  const { toast, ativo, dialogo, responderDialogo } = useStore();
   const secao = SECAO_DA_TELA[rota.nome] ?? "";
   const emProva = rota.nome === "prova";
   return (
@@ -93,6 +94,15 @@ function Casca() {
         </nav>
       )}
       {toast && <div className={`toast toast-${toast.tipo}`} role="status">{toast.msg}</div>}
+      <Modal aberto={!!dialogo} onFechar={() => responderDialogo(false)} titulo={dialogo?.titulo || ""}>
+        {dialogo?.texto && <p className="muted">{dialogo.texto}</p>}
+        <div className="acoes">
+          <button className="btn btn-sec" onClick={() => responderDialogo(false)}>Cancelar</button>
+          <button className={`btn ${dialogo?.perigo ? "btn-perigo-cheio" : "btn-pri"}`} onClick={() => responderDialogo(true)} autoFocus>
+            {dialogo?.botao}
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

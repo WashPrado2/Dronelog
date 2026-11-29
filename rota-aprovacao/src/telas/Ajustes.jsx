@@ -8,7 +8,7 @@ function Status({ ok, verificando }) {
 }
 
 export default function Ajustes() {
-  const { ajustes, setAjustes, servidor, questoesIA, setQuestoesIA, historico, avisar } = useStore();
+  const { ajustes, setAjustes, servidor, questoesIA, setQuestoesIA, historico, avisar, confirmar } = useStore();
   const [ytKey, setYtKey] = useState(ajustes.ytKey || "");
   const [senha, setSenha] = useState(ajustes.senha || "");
   const arquivo = useRef(null);
@@ -39,7 +39,7 @@ export default function Ajustes() {
     try {
       const j = JSON.parse(await f.text());
       if (j.app !== "rota-aprovacao" || !j.dados) throw new Error("Arquivo não é um backup do app.");
-      if (!confirm("Substituir os dados deste aparelho pelos do backup?")) return;
+      if (!(await confirmar({ titulo: "Importar backup?", texto: "Os dados deste aparelho serão substituídos pelos do arquivo.", botao: "Importar", perigo: true }))) return;
       for (const k of CHAVES) {
         if (k in j.dados) localStorage.setItem(k, JSON.stringify(j.dados[k]));
       }
@@ -51,8 +51,8 @@ export default function Ajustes() {
     }
   };
 
-  const apagarTudo = () => {
-    if (!confirm("Apagar todos os seus dados (concursos, progresso e simulados) deste aparelho?")) return;
+  const apagarTudo = async () => {
+    if (!(await confirmar({ titulo: "Apagar todos os dados?", texto: "Concursos, progresso, simulados e questões geradas serão apagados deste aparelho. Exporte um backup antes, se quiser guardar.", botao: "Apagar tudo", perigo: true }))) return;
     for (const k of CHAVES) localStorage.removeItem(k);
     location.hash = "#/";
     location.reload();
@@ -118,7 +118,7 @@ export default function Ajustes() {
             <input ref={arquivo} type="file" accept="application/json,.json" hidden onChange={importar} />
           </div>
           {questoesIA.length > 0 && (
-            <button className="btn btn-sec btn-bloco espaco-topo" onClick={() => { if (confirm("Apagar as questões geradas por IA?")) setQuestoesIA([]); }}>
+            <button className="btn btn-sec btn-bloco espaco-topo" onClick={async () => { if (await confirmar({ titulo: "Apagar as questões geradas por IA?", botao: "Apagar", perigo: true })) setQuestoesIA([]); }}>
               Apagar questões geradas por IA
             </button>
           )}

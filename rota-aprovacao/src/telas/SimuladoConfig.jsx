@@ -11,7 +11,7 @@ import { Cabecalho, ChipBanca, Secao, Segmentado, Vazio, ir } from "../component
 const MAX_IA = 30;
 
 export default function SimuladoConfig() {
-  const { meusConcursos, ativo, setAtivoId, banco, stats, progresso, servidor, ajustes, salvarQuestoesIA, setProva, prova, avisar } = useStore();
+  const { meusConcursos, ativo, setAtivoId, banco, stats, progresso, servidor, ajustes, salvarQuestoesIA, setProva, prova, avisar, confirmar } = useStore();
   const [discSel, setDiscSel] = useState([]);
   const [total, setTotal] = useState(20);
   const [foco, setFoco] = useState("tudo");
@@ -106,7 +106,7 @@ export default function SimuladoConfig() {
           ⏱️ Há um simulado em andamento ({Object.keys(prova.respostas).length}/{prova.itens.length} respondidas).
           <div className="acoes">
             <button className="btn btn-pri" onClick={() => ir("/prova")}>Continuar</button>
-            <button className="btn btn-sec" onClick={() => { if (confirm("Descartar o simulado em andamento?")) setProva(null); }}>Descartar</button>
+            <button className="btn btn-sec" onClick={async () => { if (await confirmar({ titulo: "Descartar o simulado em andamento?", texto: "As respostas dadas até agora serão perdidas.", botao: "Descartar", perigo: true })) setProva(null); }}>Descartar</button>
           </div>
         </div>
       )}

@@ -13,7 +13,7 @@ function relogio(seg) {
 }
 
 export default function Prova() {
-  const { prova, setProva, salvarResultado, avisar } = useStore();
+  const { prova, setProva, salvarResultado, avisar, confirmar } = useStore();
   const [mapa, setMapa] = useState(false);
   const [agora, setAgora] = useState(Date.now());
 
@@ -27,12 +27,16 @@ export default function Prova() {
   const restante = prova && temTempo ? Math.max(0, prova.duracaoMin * 60 - Math.floor((agora - prova.inicio) / 1000)) : null;
 
   const finalizar = useCallback(
-    (porTempo = false) => {
+    async (porTempo = false) => {
       if (!prova) return;
       const brancos = prova.itens.filter((i) => prova.respostas[i.uid] === undefined).length;
       if (!porTempo) {
-        const msg = brancos ? `Você deixou ${brancos} em branco. Finalizar mesmo assim?` : "Finalizar e ver o resultado?";
-        if (!confirm(msg)) return;
+        const ok = await confirmar({
+          titulo: "Finalizar o simulado?",
+          texto: brancos ? `Você deixou ${brancos} ${brancos === 1 ? "questão" : "questões"} em branco.` : "Você respondeu todas as questões.",
+          botao: "Finalizar e ver resultado",
+        });
+        if (!ok) return;
       }
       const r = corrigir(prova);
       salvarResultado(r);
@@ -40,7 +44,7 @@ export default function Prova() {
       if (porTempo) avisar("⏰ Tempo esgotado! Simulado finalizado.");
       ir(`/resultado/${r.id}`);
     },
-    [prova, salvarResultado, setProva, avisar]
+    [prova, salvarResultado, setProva, avisar, confirmar]
   );
 
   useEffect(() => {

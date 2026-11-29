@@ -222,6 +222,7 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .btn-sec { background: var(--surface); border-color: var(--border); color: var(--text); }
 .btn-sec:hover:not(:disabled) { background: var(--surface-2); }
 .btn-perigo { background: transparent; border-color: var(--err); color: var(--err); }
+.btn-perigo-cheio { background: var(--err); color: #fff; }
 .btn-mini { min-height: 32px; padding: 4px 10px; font-size: 0.82rem; background: var(--surface-2); color: var(--text); border-radius: 8px; }
 .btn-mini.btn-pri { background: var(--primary); color: var(--primary-ink); }
 .btn-bloco { width: 100%; }

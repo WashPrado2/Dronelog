@@ -42,6 +42,7 @@ export function StoreProvider({ children }) {
   const [ajustes, setAjustes] = usePersist("ra_ajustes", { tema: "auto", ytKey: "", senha: "", canal: "" });
   const [servidor, setServidor] = useState({ ia: false, youtube: false, senha: false, verificando: true });
   const [toast, setToast] = useState(null);
+  const [dialogo, setDialogo] = useState(null);
   const timer = useRef(null);
 
   useEffect(() => {
@@ -59,6 +60,19 @@ export function StoreProvider({ children }) {
     setToast({ msg, tipo });
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setToast(null), 2800);
+  }, []);
+
+  /** Confirmação dentro do app (o confirm() do navegador não funciona em todos os lugares). */
+  const confirmar = useCallback(
+    ({ titulo, texto = "", botao = "Confirmar", perigo = false }) =>
+      new Promise((resolve) => setDialogo({ titulo, texto, botao, perigo, resolve })),
+    []
+  );
+  const responderDialogo = useCallback((ok) => {
+    setDialogo((d) => {
+      d?.resolve(ok);
+      return null;
+    });
   }, []);
 
   const resolver = useCallback(
@@ -145,6 +159,7 @@ export function StoreProvider({ children }) {
     ajustes, setAjustes,
     servidor,
     toast, avisar,
+    dialogo, confirmar, responderDialogo,
   };
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;
 }

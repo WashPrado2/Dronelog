@@ -6,7 +6,7 @@ import { linksConcurso } from "../lib/links.js";
 import { Barra, Cabecalho, ChipBanca, Externo, Link, Secao, Vazio, ir, pct } from "../componentes/ui.jsx";
 
 export default function ConcursoDetalhe({ id }) {
-  const { resolver, adicionarConcurso, removerConcurso, atualizarMeu, setAtivoId, ativo, progresso, avisar, setCustom } = useStore();
+  const { resolver, adicionarConcurso, removerConcurso, atualizarMeu, setAtivoId, ativo, progresso, avisar, setCustom, confirmar } = useStore();
   const c = resolver(id);
   if (!c) {
     return (
@@ -114,8 +114,8 @@ export default function ConcursoDetalhe({ id }) {
       {c.meu && (
         <button
           className="btn btn-perigo btn-bloco espaco-topo"
-          onClick={() => {
-            if (confirm(`Remover ${c.orgao} dos seus concursos? Seu progresso nos tópicos é mantido.`)) {
+          onClick={async () => {
+            if (await confirmar({ titulo: `Remover ${c.orgao}?`, texto: "O concurso sai da sua lista. Seu progresso nos tópicos e o histórico de simulados são mantidos.", botao: "Remover", perigo: true })) {
               removerConcurso(c.id);
               avisar("Concurso removido.");
               ir("/");
