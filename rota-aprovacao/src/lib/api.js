@@ -149,3 +149,14 @@ export async function atualizarAbertosAgora(senha) {
   const r = await fetch("api/atualizar-concursos", { method: "POST", headers: senha ? { "x-app-senha": senha } : {} });
   return lerJSON(r);
 }
+
+/** Lê na hora os requisitos de formação de um concurso da lista. */
+export async function lerRequisitosConcurso(id, senha) {
+  const r = await fetch("api/requisitos", {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(senha ? { "x-app-senha": senha } : {}) },
+    body: JSON.stringify({ id }),
+  });
+  const j = await lerJSON(r);
+  return j.requisitos;
+}

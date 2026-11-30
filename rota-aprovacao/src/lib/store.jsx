@@ -3,7 +3,7 @@ import { MAPA_CONCURSOS } from "../data/concursos.js";
 import { BANCO } from "../data/questoes/index.js";
 import { getBanca } from "../data/bancas.js";
 import { estatisticas } from "./simulado.js";
-import { statusServidor, enviarRegistro, buscarAbertos } from "./api.js";
+import { statusServidor, enviarRegistro, buscarAbertos, lerRequisitosConcurso } from "./api.js";
 import { ETAPAS } from "./plano.js";
 import { hojeISO, segundaDaSemana } from "./datas.js";
 import * as srs from "./revisao.js";
@@ -57,6 +57,7 @@ function idAleatorio() {
 export const CHAVES = [
   "ra_meus", "ra_custom", "ra_ativo", "ra_progresso", "ra_historico", "ra_qia", "ra_prova", "ra_ajustes",
   "ra_revisoes", "ra_atividade", "ra_cronograma", "ra_reportes", "ra_videos", "ra_redacoes", "ra_validacao", "ra_lembrete",
+  "ra_perfil",
 ];
 
 export function StoreProvider({ children }) {
@@ -86,6 +87,8 @@ export function StoreProvider({ children }) {
   const [abertosCache, setAbertosCache] = usePersist("ra_abertos", null);
   const [abertosVistos, setAbertosVistos] = usePersist("ra_abertos_vistos", null);
   const [abertosEstado, setAbertosEstado] = useState({ carregando: false, erro: null });
+  const [perfil, setPerfil] = usePersist("ra_perfil", { cursos: [], nivel: "" });
+  const [requisitosLocais, setRequisitosLocais] = usePersist("ra_requisitos", {});
   const [servidor, setServidor] = useState({ ia: false, youtube: false, senha: false, registro: false, push: false, abertos: false, atualizacao: false, verificando: true });
   const [toast, setToast] = useState(null);
   const [dialogo, setDialogo] = useState(null);
@@ -181,7 +184,7 @@ export function StoreProvider({ children }) {
 
   /** Transforma um concurso aberto em destino: usa a trilha pronta do catálogo ou cria uma sob medida. */
   const estudarAberto = useCallback(
-    (item) => {
+    (item, cargo = "") => {
       const doCatalogo = correspondenciaCatalogo(item);
       if (doCatalogo) {
         setMeus((l) => {
@@ -197,7 +200,7 @@ export function StoreProvider({ children }) {
         setAtivoId(existente.id);
         return { id: existente.id, pronto: false };
       }
-      return { id: criarCustom(paraDestino(item)), pronto: false };
+      return { id: criarCustom(paraDestino(item, cargo)), pronto: false };
     },
     [custom, setMeus, setAtivoId, criarCustom]
   );
@@ -236,8 +239,22 @@ export function StoreProvider({ children }) {
 
   const abertos = useMemo(() => {
     const base = abertosCache?.concursos?.length ? abertosCache : SNAPSHOT_ABERTOS;
-    return { ...base, snapshot: !abertosCache?.concursos?.length, concursos: base.concursos.map((c) => ({ ...c, situacao: situacaoHoje(c, hoje) })) };
-  }, [abertosCache, hoje]);
+    return {
+      ...base,
+      snapshot: !abertosCache?.concursos?.length,
+      concursos: base.concursos.map((c) => ({ ...c, situacao: situacaoHoje(c, hoje), requisitos: c.requisitos || requisitosLocais[c.id] || null })),
+    };
+  }, [abertosCache, hoje, requisitosLocais]);
+
+  /** Pede à IA os requisitos de formação de um concurso (fica guardado no aparelho e no servidor). */
+  const buscarRequisitos = useCallback(
+    async (id) => {
+      const r = await lerRequisitosConcurso(id, ajustes.senha);
+      setRequisitosLocais((m) => ({ ...m, [id]: r }));
+      return r;
+    },
+    [ajustes.senha, setRequisitosLocais]
+  );
 
   const abertosNovos = useMemo(() => {
     if (!abertosVistos) return [];
@@ -439,6 +456,7 @@ export function StoreProvider({ children }) {
     validacao, setValidacao, registrar, registrarEvento,
     lembrete, setLembrete,
     abertos, abertosEstado, abertosNovos, recarregarAbertos, marcarAbertosVistos, estudarAberto, aplicarEdital,
+    perfil, setPerfil, buscarRequisitos,
     servidor,
     hoje,
     toast, avisar,

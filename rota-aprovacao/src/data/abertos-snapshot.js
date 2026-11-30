@@ -15,8 +15,8 @@ const cb = (slug, orgao, nome, situacao, vagas, salario, uf) => ({
 
 const CEBRASPE = [
   cb("TJ_CE_25_NOTARIOS", "TJ CE", "TJ CE 25 Notários", "previsto", 44, null, "CE"),
-  cb("PC_PE_26", "PC PE", "PC PE 26", "inscricoes_abertas", 1315, 13560.0, "PE"),
-  cb("SEAP_PE_26", "SEAP PE", "SEAP PE 26", "inscricoes_abertas", 700, 5667.92, "PE"),
+  { ...cb("PC_PE_26", "PC PE", "PC PE 26", "inscricoes_abertas", 1315, 13560.0, "PE"), cargos: ["Agente de Polícia", "Delegado de Polícia", "Escrivão de Polícia"], inscricoes_ate: "2026-12-16", escolaridade: "Superior" },
+  { ...cb("SEAP_PE_26", "SEAP PE", "SEAP PE 26", "inscricoes_abertas", 700, 5667.92, "PE"), cargos: ["Policial Penal"], inscricoes_ate: "2027-01-04", escolaridade: "Superior" },
   cb("ADEAL_26", "ADEAL", "ADEAL 26", "em_andamento", 20, 7320.42, "AL"),
   cb("AGEPAR_PR_26", "AGEPAR PR", "AGEPAR PR 26", "em_andamento", 23, 9975.0, "PR"),
   cb("AGSUS_26_ACOLHEDORA", "AgSUS", "AgSUS 26 Acolhedora", "em_andamento", null, null, "BR"),
@@ -137,8 +137,7 @@ const ao = (n, orgao, nome, situacao, uf, extra = {}) => ({
 });
 
 const AOCP = [
-  ao(724, "IFG", "Concurso Público IFG TAE (Técnico-Administrativo em Educação)", "inscricoes_abertas", "GO", { inscricoes_ate: "2026-12-23" }),
-  ao(729, "IFG", "Chamada Pública IFG EBTT (docente) - Edital nº 003/2026", "inscricoes_abertas", "GO", { tipo: "processo_seletivo" }),
+  ao(724, "IFG", "Concurso Público IFG TAE (Técnico-Administrativo em Educação)", "inscricoes_abertas", "GO", { inscricoes_ate: "2026-12-23", vagas: 36, escolaridade: "Vários" }),
   ao(701, "SAEB BA", "Concurso Público nº 03/2026 - Corpo de Bombeiros e Polícia Militar da Bahia (suspenso)", "em_andamento", "BA"),
   ao(727, "HU Brasil (Ebserh)", "Processo Seletivo Simplificado - Edital de Abertura nº 07/2026", "em_andamento", "BR", { tipo: "processo_seletivo" }),
   ao(713, "SEAD AP", "Concurso da Secretaria de Estado da Administração do Amapá - Edital nº 001/2026", "em_andamento", "AP"),
@@ -146,7 +145,55 @@ const AOCP = [
   ao(693, "CBMERJ", "CBMERJ - Edital de Abertura nº 01/2026", "em_andamento", "RJ"),
 ];
 
-const lista = (fonte, concursos) => ({ em: EM, itens: normalizarLista({ concursos }, MAPA_FONTES[fonte], DATA_SNAPSHOT) });
+// Requisitos de formação lidos dos editais oficiais (ou da lei, quando o requisito é legal).
+// Formato compacto: n = cargo, e = escolaridade, q = qualquer área, c = cursos aceitos, r = requisito, v = vagas, s = salário.
+const k = (n, e, q, c, r, v = null, s = null) => ({ n, e, q, c, r, v, s });
+const NOTARIOS = [k("Notários e registradores (ingresso e remoção)", "superior", false, ["direito"], "Bacharel em Direito, ou 10 anos de exercício em serviço notarial ou de registro (Lei 8.935/1994, art. 15).")];
+const DELEGADO = (vagas, salario) => [k("Delegado de Polícia", "superior", false, ["direito"], "Bacharel em Direito (Lei 12.830/2013, art. 3º); o edital pode exigir prática jurídica ou policial.", vagas, salario)];
+const REQUISITOS = {
+  "cebraspe:concursos-pc-pe-26": { fonte: "edital", cargos: [
+    k("Agente de Polícia", "superior", true, [], "Nível superior em qualquer área de formação e CNH categoria B.", 1200, 5667.92),
+    k("Delegado de Polícia", "superior", false, ["direito"], "Bacharelado em Direito, três anos de atividade jurídica ou policial e CNH categoria B.", 45, 13560.0),
+    k("Escrivão de Polícia", "superior", true, [], "Nível superior em qualquer área de formação e CNH categoria B.", 70, 5667.92),
+  ] },
+  "cebraspe:concursos-seap-pe-26": { fonte: "edital", cargos: [
+    k("Policial Penal", "superior", true, [], "Nível superior em qualquer área de formação e CNH categoria B.", 700, 5667.92),
+  ] },
+  "aocp:concursos-724": { fonte: "edital", cargos: [
+    k("Assistente de Alunos", "medio", false, [], "Ensino médio completo.", 3, 2607.7),
+    k("Assistente em Administração", "medio", false, [], "Médio profissionalizante em Administração ou médio completo com 12 meses de experiência.", 10, 3181.39),
+    k("Técnico em Agropecuária", "tecnico", false, ["tec_agropecuaria"], "Médio profissionalizante ou médio completo com curso técnico na área.", 1, 3181.39),
+    k("Técnico em Contabilidade", "tecnico", false, ["tec_contabilidade"], "Médio profissionalizante ou médio completo com curso técnico na área.", 1, 3181.39),
+    k("Técnico de Laboratório - outra área (ver edital)", "tecnico", false, ["tec_outros"], "Médio profissionalizante ou médio completo com curso técnico na área.", 1, 3181.39),
+    k("Técnico de Laboratório - Topografia", "tecnico", false, ["tec_edificacoes"], "Curso técnico na área.", 1, 3181.39),
+    k("Técnico de Laboratório - Eletrônica", "tecnico", false, ["tec_eletrotecnica"], "Curso técnico na área.", 1, 3181.39),
+    k("Técnico de Laboratório - Informática", "tecnico", false, ["tec_informatica"], "Curso técnico na área.", 1, 3181.39),
+    k("Técnico de Laboratório - Química", "tecnico", false, ["tec_quimica"], "Curso técnico na área.", 1, 3181.39),
+    k("Técnico de Laboratório - Mineração", "tecnico", false, ["tec_outros"], "Curso técnico em Mineração.", 1, 3181.39),
+    k("Técnico de Tecnologia da Informação", "tecnico", false, ["tec_informatica"], "Médio profissionalizante ou médio completo com curso técnico na área.", 3, 3181.39),
+    k("Analista de Tecnologia da Informação", "superior", false, ["ti"], "Curso superior em Informática.", 2, 5215.39),
+    k("Auditor", "superior", false, ["ciencias_contabeis", "direito", "economia"], "Curso superior em Ciências Contábeis, Direito ou Economia.", 1, 5215.39),
+    k("Bibliotecário-Documentalista", "superior", false, ["biblioteconomia"], "Curso superior em Biblioteconomia ou Ciências da Informação.", 1, 5215.39),
+    k("Médico - Clínico Geral", "superior", false, ["medicina"], "Graduação em Medicina e registro no CRM.", 2, 5215.39),
+    k("Médico - Psiquiatra", "superior", false, ["medicina"], "Graduação em Medicina, registro no CRM e especialidade em Psiquiatria (RQE).", 2, 5215.39),
+  ] },
+  "vunesp:pmes2603": { fonte: "pagina", cargos: [
+    k("Aluno-Soldado PM", "medio", false, [], "Ensino médio completo.", 2000, 5482.51),
+  ] },
+  "cebraspe:concursos-tj-ce-25-notarios": { fonte: "lei", cargos: NOTARIOS },
+  "cebraspe:concursos-tj-ba-25-notarios": { fonte: "lei", cargos: NOTARIOS },
+  "cebraspe:concursos-tj-mt-25-notarios": { fonte: "lei", cargos: NOTARIOS },
+  "cebraspe:concursos-tj-ro-25-notarios": { fonte: "lei", cargos: NOTARIOS },
+  "cebraspe:concursos-tj-rr-25": { fonte: "lei", cargos: NOTARIOS },
+  "cebraspe:concursos-pc-df-26-delegado": { fonte: "lei", cargos: DELEGADO(50, 26690.15) },
+  "cebraspe:concursos-pc-ma-26-delegado": { fonte: "lei", cargos: DELEGADO(58, 22820.23) },
+  "cebraspe:concursos-pc-es-22-delegado": { fonte: "lei", cargos: DELEGADO(null, null) },
+};
+
+const lista = (fonte, concursos) => ({
+  em: EM,
+  itens: normalizarLista({ concursos }, MAPA_FONTES[fonte], DATA_SNAPSHOT).map((c) => (REQUISITOS[c.id] ? { ...c, requisitos: { em: EM, ...REQUISITOS[c.id] } } : c)),
+});
 
 export const SNAPSHOT_ABERTOS = {
   ...mesclar({

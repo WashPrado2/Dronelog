@@ -1,8 +1,10 @@
 import { useRef, useState } from "react";
 import { ArrowRight, Download, Trash2, Upload } from "lucide-react";
 import { useStore, CHAVES } from "../lib/store.jsx";
-import { Externo, Link, Segmentado, Voltar } from "../componentes/ui.jsx";
+import { Externo, Link, Modal, Segmentado, Voltar } from "../componentes/ui.jsx";
 import { PesquisaNps } from "../componentes/Extras.jsx";
+import SeletorFormacao from "../componentes/Formacao.jsx";
+import { nomesCursos } from "../lib/requisitos.js";
 import { MARCA, AVISO_AFILIACAO } from "../marca.js";
 
 function Status({ ok, verificando }) {
@@ -13,6 +15,8 @@ function Status({ ok, verificando }) {
 export default function Ajustes() {
   const { ajustes, setAjustes, servidor, questoesIA, setQuestoesIA, historico, avisar, confirmar, validacao, setValidacao, reportes } = useStore();
   const [opiniao, setOpiniao] = useState(false);
+  const [formacao, setFormacao] = useState(false);
+  const { perfil } = useStore();
   const pendentesIA = questoesIA.filter((q) => (q.status || "pendente") === "pendente").length;
   const reportesAbertos = reportes.filter((r) => !r.resolvido).length;
   const [ytKey, setYtKey] = useState(ajustes.ytKey || "");
@@ -111,6 +115,18 @@ export default function Ajustes() {
             <button className="btn btn-pri" onClick={() => { setAjustes((a) => ({ ...a, senha })); avisar("Senha salva"); }}>Salvar senha</button>
           </section>
         )}
+
+        <section className="ajuste-sec">
+          <h2 className="ajuste-tit">Minha formação</h2>
+          <p className="texto-3 pequeno">Usada para mostrar só os concursos que aceitam o seu curso, em Editais abertos.</p>
+          <button className="ajuste-link botao-limpo" onClick={() => setFormacao(true)}>
+            <span><strong>{perfil.cursos?.length ? nomesCursos(perfil.cursos).join(", ") : perfil.nivel === "medio" ? "Ensino médio" : "Não informada"}</strong><small>Toque para {perfil.cursos?.length || perfil.nivel ? "trocar" : "informar"}</small></span>
+            <ArrowRight size={16} aria-hidden="true" />
+          </button>
+          <Modal aberto={formacao} onFechar={() => setFormacao(false)} titulo="Sua formação">
+            <SeletorFormacao aoSalvar={() => { setFormacao(false); avisar("Formação salva"); }} />
+          </Modal>
+        </section>
 
         <section className="ajuste-sec">
           <h2 className="ajuste-tit">Estudo</h2>

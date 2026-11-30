@@ -2,6 +2,7 @@
 // concursos por banca no Redis. Arquivos com "_" no início não viram rotas na Vercel.
 import Anthropic from "@anthropic-ai/sdk";
 import { MAPA_FONTES, SCHEMA_LISTA, instrucoesLista, normalizarLista, mesclar, situacaoHoje } from "../src/lib/abertos.js";
+import { SCHEMA_REQUISITOS, instrucoesRequisitos, normalizarRequisitos } from "../src/lib/requisitos.js";
 import { redis } from "./_redis.js";
 
 // criado na primeira chamada, depois de a Vercel carregar as variáveis de ambiente
@@ -80,7 +81,38 @@ export async function coletarFonte(fonte, hoje) {
   return normalizarLista(json, fonte, hoje);
 }
 
+/** A IA lê o edital do concurso e devolve os cargos com os requisitos de formação. */
+export async function lerRequisitos(item) {
+  const json = await perguntarComWeb({
+    sistema: instrucoesRequisitos(),
+    usuario: `Concurso: ${item.orgao} - ${item.nome}\nPágina oficial: ${item.link}`,
+    schema: SCHEMA_REQUISITOS,
+    maxUsos: 4,
+    maxConteudo: 40000,
+  });
+  return normalizarRequisitos(json);
+}
+
 const chave = (id) => `abertos:fonte:${id}`;
+const chaveReq = (id) => `abertos:req:${id}`;
+
+export async function lerRequisitosGuardados(ids) {
+  if (!ids.length) return {};
+  const valores = await redis(["MGET", ...ids.map(chaveReq)]);
+  const saida = {};
+  ids.forEach((id, i) => {
+    try {
+      if (valores?.[i]) saida[id] = JSON.parse(valores[i]);
+    } catch {
+      /* ignora */
+    }
+  });
+  return saida;
+}
+
+export async function salvarRequisitos(id, dados) {
+  await redis(["SET", chaveReq(id), JSON.stringify(dados)]);
+}
 
 export async function lerFontes(ids) {
   const valores = await redis(["MGET", ...ids.map(chave)]);
@@ -100,8 +132,15 @@ export async function salvarFonte(id, dados) {
 }
 
 /** Lista pronta para o app: todas as fontes, com a situação do dia. */
-export async function listaAtual(hoje) {
+export async function listaAtual(hoje, { comRequisitos = true } = {}) {
   const porFonte = await lerFontes(Object.keys(MAPA_FONTES));
   const m = mesclar(porFonte);
-  return { ...m, concursos: m.concursos.map((c) => ({ ...c, situacao: situacaoHoje(c, hoje) })) };
+  const reqs = comRequisitos ? await lerRequisitosGuardados(m.concursos.map((c) => c.id)) : {};
+  return {
+    ...m,
+    concursos: m.concursos.map((c) => {
+      const r = reqs[c.id];
+      return { ...c, situacao: situacaoHoje(c, hoje), ...(r?.cargos?.length ? { requisitos: { em: r.em, fonte: "edital", cargos: r.cargos } } : {}) };
+    }),
+  };
 }

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, Check, RefreshCw, Search, Sparkles } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, GraduationCap, RefreshCw, Search, Sparkles } from "lucide-react";
 import { useStore } from "../lib/store.jsx";
 import { LISTA_BANCAS, getBanca } from "../data/bancas.js";
 import { SITUACOES, correspondenciaCatalogo, diasPara, filtrar, inferirArea } from "../lib/abertos.js";
 import { DATA_SNAPSHOT } from "../data/abertos-snapshot.js";
+import { aceita, elegibilidade, nivelDoPerfil, nomesCursos } from "../lib/requisitos.js";
+import SeletorFormacao from "../componentes/Formacao.jsx";
 import { AVISO_AFILIACAO } from "../marca.js";
-import { Externo, Voltar, ir } from "../componentes/ui.jsx";
+import { Externo, Modal, Segmentado, Voltar, ir } from "../componentes/ui.jsx";
 
 const POR_PAGINA = 24;
 const AREAS = ["Policial", "Tribunais", "Fiscal", "Bancária", "Previdenciária", "Administrativa"];
@@ -32,7 +34,53 @@ function Prazo({ c, hoje }) {
   );
 }
 
-function Cartaz({ c, novo, naRota, estudar, hoje }) {
+const ROTULO_NIVEL = { fundamental: "Fundamental", medio: "Médio", tecnico: "Técnico", superior: "Superior" };
+
+/** Linha que diz se o aluno pode disputar o concurso, e com quais cargos. */
+function Elegivel({ c, perfil, temPerfil, podeLer, ler, lendo }) {
+  if (!temPerfil) return null;
+  const e = elegibilidade(c, perfil);
+  const meus = nomesCursos(perfil.cursos);
+  const lista = (nomes) => `${nomes.slice(0, 2).join(", ")}${nomes.length > 2 ? ` e mais ${nomes.length - 2}` : ""}`;
+  if (e.nivel === "curso") return <p className="elegivel curso"><Check size={14} strokeWidth={3} aria-hidden="true" /> Pede {meus.length === 1 ? meus[0] : "o seu curso"}: {lista(e.porNivel.curso)}</p>;
+  if (e.nivel === "superior") return <p className="elegivel superior"><Check size={14} strokeWidth={3} aria-hidden="true" /> Aceita qualquer graduação: {lista(e.porNivel.superior)}</p>;
+  if (e.nivel === "medio") return <p className="elegivel medio"><Check size={14} strokeWidth={3} aria-hidden="true" /> Nível médio{e.conhecido ? `: ${lista(e.porNivel.medio)}` : " (pela lista da banca)"}</p>;
+  if (e.conhecido) return <p className="elegivel nao">Nenhum cargo para a sua formação</p>;
+  return (
+    <p className="elegivel desconhecido">
+      Requisitos ainda não lidos
+      {podeLer && <button className="link botao-limpo" onClick={() => ler(c)} disabled={lendo}>{lendo ? "lendo o edital…" : "Ler agora com IA"}</button>}
+    </p>
+  );
+}
+
+function Cargos({ c, perfil }) {
+  const [aberto, setAberto] = useState(false);
+  const cargos = c.requisitos?.cargos;
+  if (!cargos?.length) return null;
+  const meus = new Set(perfil.cursos || []);
+  return (
+    <div className={`cargos-req ${aberto ? "aberto" : ""}`}>
+      <button className="cargos-req-cab botao-limpo" onClick={() => setAberto((v) => !v)} aria-expanded={aberto}>
+        {aberto ? "Esconder" : "Ver"} cargos e requisitos ({cargos.length}) <ChevronDown size={14} aria-hidden="true" />
+      </button>
+      {aberto && (
+        <ul>
+          {cargos.map((k) => (
+            <li key={k.n} className={k.c.some((id) => meus.has(id)) ? "meu" : ""}>
+              <strong>{k.n}</strong>
+              <small>{ROTULO_NIVEL[k.e]}{k.q ? " · qualquer área" : k.c.length ? ` · ${nomesCursos(k.c).join(", ")}` : ""}{k.v ? ` · ${k.v} ${k.v === 1 ? "vaga" : "vagas"}` : ""}{k.s ? ` · R$ ${dinheiro(k.s)}` : ""}</small>
+              {k.r && <span>{k.r}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {aberto && <p className="texto-3 pequeno">{c.requisitos.fonte === "lei" ? "Requisito previsto em lei; confira no edital." : "Lido do edital; confira na página oficial."}</p>}
+    </div>
+  );
+}
+
+function Cartaz({ c, novo, naRota, estudar, hoje, perfil, temPerfil, podeLer, ler, lendo }) {
   const banca = getBanca(c.banca);
   const area = inferirArea(c).area;
   const pronto = correspondenciaCatalogo(c);
@@ -54,6 +102,8 @@ function Cartaz({ c, novo, naRota, estudar, hoje }) {
           <span><small>Área</small><b>{area}</b></span>
         </span>
         <Prazo c={c} hoje={hoje} />
+        <Elegivel c={c} perfil={perfil} temPerfil={temPerfil} podeLer={podeLer} ler={ler} lendo={lendo} />
+        <Cargos c={c} perfil={perfil} />
       </div>
       <footer className="cartaz-acoes">
         {naRota ? (
@@ -68,7 +118,13 @@ function Cartaz({ c, novo, naRota, estudar, hoje }) {
 }
 
 export default function Abertos() {
-  const { abertos, abertosEstado, abertosNovos, recarregarAbertos, marcarAbertosVistos, estudarAberto, meus, custom, servidor, hoje, avisar } = useStore();
+  const { abertos, abertosEstado, abertosNovos, recarregarAbertos, marcarAbertosVistos, estudarAberto, meus, custom, servidor, hoje, avisar, perfil, buscarRequisitos } = useStore();
+  const temPerfil = Boolean(nivelDoPerfil(perfil));
+  const [escolhendo, setEscolhendo] = useState(false);
+  const [porFormacao, setPorFormacao] = useState(true);
+  const [alcance, setAlcance] = useState("superior");
+  const [comDesconhecidos, setComDesconhecidos] = useState(false);
+  const [lendo, setLendo] = useState({});
   const [busca, setBusca] = useState("");
   const [situacao, setSituacao] = useState("");
   const [banca, setBanca] = useState("");
@@ -82,7 +138,35 @@ export default function Abertos() {
     marcarAbertosVistos();
   }, [abertos.concursos.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const lista = useMemo(() => filtrar(abertos.concursos, { busca, situacao, banca, uf, area }), [abertos, busca, situacao, banca, uf, area]);
+  const filtrados = useMemo(() => filtrar(abertos.concursos, { busca, situacao, banca, uf, area }), [abertos, busca, situacao, banca, uf, area]);
+  const contagemFormacao = useMemo(() => {
+    const r = { curso: 0, superior: 0, medio: 0, desconhecidos: 0 };
+    if (!temPerfil) return r;
+    for (const c of filtrados) {
+      const e = elegibilidade(c, perfil);
+      if (e.nivel === "curso") r.curso += 1;
+      else if (e.nivel === "superior") r.superior += 1;
+      else if (e.nivel === "medio") r.medio += 1;
+      else if (!e.conhecido) r.desconhecidos += 1;
+    }
+    return r;
+  }, [filtrados, perfil, temPerfil]);
+  const filtrando = temPerfil && porFormacao;
+  const lista = useMemo(
+    () => (filtrando ? filtrados.filter((c) => aceita(c, perfil, alcance, comDesconhecidos)) : filtrados),
+    [filtrados, filtrando, perfil, alcance, comDesconhecidos]
+  );
+  const ler = async (c) => {
+    setLendo((m) => ({ ...m, [c.id]: true }));
+    try {
+      await buscarRequisitos(c.id);
+      avisar("Requisitos lidos do edital");
+    } catch (e) {
+      avisar(e.message, "erro");
+    } finally {
+      setLendo((m) => ({ ...m, [c.id]: false }));
+    }
+  };
   const ufs = useMemo(() => [...new Set(abertos.concursos.map((c) => c.uf).filter(Boolean))].sort(), [abertos]);
   const bancas = useMemo(() => LISTA_BANCAS.filter((b) => abertos.concursos.some((c) => c.banca === b.id)), [abertos]);
   const conta = (s) => abertos.concursos.filter((c) => c.situacao === s).length;
@@ -94,12 +178,14 @@ export default function Abertos() {
   };
 
   const estudar = (c) => {
-    const r = estudarAberto(c);
+    const e = temPerfil ? elegibilidade(c, perfil) : null;
+    const cargo = e?.nivel ? e.porNivel[e.nivel][0] || "" : "";
+    const r = estudarAberto(c, cargo);
     avisar(r.pronto ? "Trilha pronta adicionada com a banca deste edital." : "Destino criado com as matérias típicas da área. Ajuste pelo edital.");
     ir(`/concurso/${r.id}`);
   };
 
-  useEffect(() => setLimite(POR_PAGINA), [busca, situacao, banca, uf, area]);
+  useEffect(() => setLimite(POR_PAGINA), [busca, situacao, banca, uf, area, alcance, porFormacao, comDesconhecidos]);
 
   return (
     <div>
@@ -130,6 +216,51 @@ export default function Abertos() {
       </div>
       {abertosEstado.erro && <p className="aviso aviso-erro espaco-topo">{abertosEstado.erro}</p>}
 
+      <section className={`painel-formacao ${temPerfil ? "com" : ""}`} aria-label="Filtro por formação">
+        {temPerfil ? (
+          <>
+            <div className="painel-formacao-cab">
+              <GraduationCap size={20} aria-hidden="true" />
+              <span><small>Sua formação</small><strong>{perfil.cursos.length ? nomesCursos(perfil.cursos).join(", ") : "Ensino médio"}</strong></span>
+              <button className="link botao-limpo" onClick={() => setEscolhendo(true)}>Trocar</button>
+            </div>
+            <label className="interruptor">
+              <input type="checkbox" checked={porFormacao} onChange={(e) => setPorFormacao(e.target.checked)} />
+              <span>Mostrar só os concursos que aceitam a minha formação</span>
+            </label>
+            {porFormacao && (
+              <>
+                <Segmentado
+                  rotulo="Até onde mostrar"
+                  valor={alcance}
+                  onChange={setAlcance}
+                  opcoes={[
+                    { id: "curso", nome: `Pedem meu curso (${contagemFormacao.curso})` },
+                    { id: "superior", nome: `+ Qualquer graduação (${contagemFormacao.curso + contagemFormacao.superior})` },
+                    { id: "medio", nome: `+ Nível médio (${contagemFormacao.curso + contagemFormacao.superior + contagemFormacao.medio})` },
+                  ]}
+                />
+                {contagemFormacao.desconhecidos > 0 && (
+                  <label className="aceite espaco-topo">
+                    <input type="checkbox" checked={comDesconhecidos} onChange={(e) => setComDesconhecidos(e.target.checked)} />
+                    <span>Incluir os {contagemFormacao.desconhecidos} concursos cujos requisitos ainda não foram lidos{servidor.atualizacao ? " (a IA lê alguns editais por dia)" : ""}</span>
+                  </label>
+                )}
+              </>
+            )}
+          </>
+        ) : (
+          <button className="painel-formacao-convite botao-limpo" onClick={() => setEscolhendo(true)}>
+            <GraduationCap size={22} aria-hidden="true" />
+            <span><strong>Filtrar pela sua formação</strong><small>Diga seu curso (agronomia, educação física, direito…) e veja só os concursos que aceitam você.</small></span>
+            <span className="faixa-abertos-seta" aria-hidden="true">→</span>
+          </button>
+        )}
+      </section>
+      <Modal aberto={escolhendo} onFechar={() => setEscolhendo(false)} titulo="Sua formação">
+        <SeletorFormacao aoSalvar={() => { setEscolhendo(false); setPorFormacao(true); avisar("Formação salva"); }} />
+      </Modal>
+
       <div className="radar-filtros">
         <label className="busca">
           <Search size={16} aria-hidden="true" />
@@ -159,10 +290,15 @@ export default function Abertos() {
       <p className="texto-3 pequeno espaco-topo">{lista.length} {lista.length === 1 ? "concurso" : "concursos"}</p>
       {lista.length ? (
         <div className="cartazes">
-          {lista.slice(0, limite).map((c) => <Cartaz key={c.id} c={c} novo={novos.has(c.id)} naRota={naRota(c)} estudar={estudar} hoje={hoje} />)}
+          {lista.slice(0, limite).map((c) => (
+            <Cartaz key={c.id} c={c} novo={novos.has(c.id)} naRota={naRota(c)} estudar={estudar} hoje={hoje}
+              perfil={perfil} temPerfil={temPerfil} podeLer={servidor.ia && servidor.abertos && !abertos.snapshot} ler={ler} lendo={!!lendo[c.id]} />
+          ))}
         </div>
       ) : (
-        <p className="aviso espaco-topo">Nenhum concurso com esses filtros.</p>
+        <p className="aviso espaco-topo">
+          {filtrando ? "Nenhum concurso com requisitos lidos aceita a sua formação com esses filtros. Amplie para “Qualquer graduação” ou “Nível médio”, ou inclua os que ainda não têm requisitos lidos." : "Nenhum concurso com esses filtros."}
+        </p>
       )}
       {lista.length > limite && <button className="btn btn-sec btn-largo espaco-topo" onClick={() => setLimite((n) => n + POR_PAGINA)}>Mostrar mais ({lista.length - limite})</button>}
 

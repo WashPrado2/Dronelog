@@ -60,7 +60,7 @@ export function instrucoesLista(fonte, hoje) {
     `Você organiza a lista de concursos públicos de um app de estudos. Hoje é ${hoje}.`,
     `Leia com a ferramenta web_fetch as páginas oficiais da banca ${fonte.nome}: ${fonte.urls.join(" e ")}.`,
     "Devolva os concursos públicos e processos seletivos para cargos e empregos que a página mostra com inscrições abertas, com edital recém-publicado ou em andamento.",
-    "Não inclua vestibulares, residências, cursos, exames de certificação ou de suficiência, nem concursos encerrados ou só com resultado final.",
+    "Não inclua vestibulares, residências, cursos, exames de certificação ou de suficiência, chamadas internas (para servidores, bancas examinadoras ou fiscais de prova), nem concursos encerrados ou só com resultado final.",
     "Use apenas o que está escrito nas páginas lidas. Não invente datas, vagas, salários nem cargos: deixe vazio ou null quando a página não informa.",
     "O link de cada concurso deve ser copiado de um link presente na página. Se o concurso aparece mais de uma vez, liste uma vez só.",
   ].join("\n");
@@ -216,10 +216,10 @@ export function correspondenciaCatalogo(item) {
 }
 
 /** Dados para criar um destino sob medida a partir de um concurso aberto. */
-export function paraDestino(item) {
+export function paraDestino(item, cargoEscolhido = "") {
   const { area, base } = inferirArea(item);
   const disciplinas = base && MAPA_CONCURSOS[base] ? MAPA_CONCURSOS[base].disciplinas.map((d) => ({ ...d })) : ADMINISTRATIVA.map((d) => ({ ...d }));
-  const cargo = item.cargos?.length === 1 ? item.cargos[0] : item.cargos?.length ? `${item.cargos[0]} e outros` : item.nome;
+  const cargo = cargoEscolhido || (item.cargos?.length === 1 ? item.cargos[0] : item.cargos?.length ? `${item.cargos[0]} e outros` : item.nome);
   return {
     orgao: item.orgao,
     cargo: texto(cargo, 120),
