@@ -1,5 +1,6 @@
 // Informa ao app quais recursos opcionais estão ativos no servidor.
 import { pushConfigurado } from "./_push.js";
+import { redisConfigurado } from "./_redis.js";
 
 export default function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -11,5 +12,8 @@ export default function handler(req, res) {
     registro: Boolean(process.env.PLANILHA_WEBHOOK_URL),
     push,
     vapidPublica: push ? process.env.VAPID_PUBLIC_KEY : null,
+    // lista de concursos atualizada todo dia (precisa da IA e do Redis)
+    abertos: redisConfigurado(),
+    atualizacao: Boolean(process.env.ANTHROPIC_API_KEY && redisConfigurado()),
   });
 }

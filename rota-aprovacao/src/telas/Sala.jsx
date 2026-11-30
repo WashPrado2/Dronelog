@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState } from "react";
-import { Check, Download, Plus, Trash2, Upload, X } from "lucide-react";
+import { Check, Download, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
 import { useStore } from "../lib/store.jsx";
 import { DISCIPLINAS, getDisciplina, getTopico } from "../data/disciplinas.js";
 import { getBanca } from "../data/bancas.js";
 import { idDoYoutube, miniatura, videosCurados } from "../data/videos.js";
-import { baixarArquivo } from "../lib/api.js";
+import { atualizarAbertosAgora, baixarArquivo } from "../lib/api.js";
 import { Bullet, Segmentado, Voltar, formatarData } from "../componentes/ui.jsx";
 import { LETRAS } from "../componentes/Questao.jsx";
 
@@ -307,6 +307,50 @@ function AbaVideos() {
   );
 }
 
+function AbaEditais() {
+  const { abertos, servidor, ajustes, recarregarAbertos, avisar } = useStore();
+  const [rodando, setRodando] = useState(false);
+  const [resumo, setResumo] = useState(null);
+  const atualizar = async () => {
+    setRodando(true);
+    try {
+      const r = await atualizarAbertosAgora(ajustes.senha);
+      setResumo(r.fontes);
+      await recarregarAbertos();
+      avisar("Lista de concursos atualizada");
+    } catch (e) {
+      avisar(e.message, "erro");
+    } finally {
+      setRodando(false);
+    }
+  };
+  return (
+    <>
+      <p className="texto-2">
+        A lista de concursos abertos é refeita todo dia às 6h (horário de Brasília): a IA lê a página oficial de cada banca. Se uma banca falhar, a lista anterior dela é mantida.
+      </p>
+      <ul className="fontes">
+        {(resumo || abertos.fontes).map((f) => (
+          <li key={f.id} className={f.erro ? "erro" : f.ok !== false || f.total ? "ok" : ""}>
+            <strong>{f.nome}</strong>
+            <span>{f.erro || `${f.total} concursos${f.novos ? ` · ${f.novos} novos hoje` : ""}`}</span>
+          </li>
+        ))}
+      </ul>
+      {servidor.atualizacao ? (
+        <>
+          <button className="btn btn-pri" onClick={atualizar} disabled={rodando}>
+            <RefreshCw size={16} aria-hidden="true" className={rodando ? "girando" : ""} /> {rodando ? "Lendo as bancas… (até 5 min)" : "Atualizar agora"}
+          </button>
+          <p className="texto-3 pequeno">Exige a senha do app (APP_SENHA) salva em Ajustes. Cada atualização consome créditos da API da IA.</p>
+        </>
+      ) : (
+        <p className="aviso">A atualização automática precisa da chave da IA e do Redis (Upstash) configurados na Vercel. Veja o README.</p>
+      )}
+    </>
+  );
+}
+
 export default function Sala() {
   const { questoesIA, reportes } = useStore();
   const [aba, setAba] = useState("questoes");
@@ -319,7 +363,7 @@ export default function Sala() {
       <header className="cab">
         <p className="rotulo">Equipe de conteúdo</p>
         <h1 className="titulo-1">Sala de revisão</h1>
-        <p className="lead">Onde professores revisam as questões de IA, resolvem os erros reportados e escolhem as aulas de cada estação.</p>
+        <p className="lead">Onde professores revisam as questões de IA, resolvem os erros reportados, escolhem as aulas de cada estação e acompanham a atualização dos editais.</p>
       </header>
       <Segmentado
         rotulo="Seção"
@@ -329,12 +373,14 @@ export default function Sala() {
           { id: "questoes", nome: `Questões IA${pendentes ? ` · ${pendentes}` : ""}` },
           { id: "reportes", nome: `Reportes${abertos ? ` · ${abertos}` : ""}` },
           { id: "videos", nome: "Vídeos" },
+          { id: "editais", nome: "Editais" },
         ]}
       />
       <div className="sala-corpo">
         {aba === "questoes" && <AbaQuestoes />}
         {aba === "reportes" && <AbaReportes />}
         {aba === "videos" && <AbaVideos />}
+        {aba === "editais" && <AbaEditais />}
       </div>
     </div>
   );

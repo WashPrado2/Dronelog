@@ -17,6 +17,7 @@ import Revisoes from "./telas/Revisoes.jsx";
 import Redacao from "./telas/Redacao.jsx";
 import Sala from "./telas/Sala.jsx";
 import Planos from "./telas/Planos.jsx";
+import Abertos from "./telas/Abertos.jsx";
 import { MARCA } from "./marca.js";
 import { Modal, ir } from "./componentes/ui.jsx";
 
@@ -48,6 +49,7 @@ const DESTINOS = [
   { id: "revisoes", nome: "Revisões", desc: "O que você errou volta em 1, 7 e 30 dias", cor: "#E36414" },
   { id: "redacao", nome: "Redação", desc: "Correção no critério da banca", cor: "#9C2C77" },
   { id: "desempenho", nome: "Evolução", desc: "Quadro de resultados", cor: "#1F6FD1" },
+  { id: "abertos", nome: "Editais abertos", desc: "Concursos abertos, atualizados todo dia", cor: "#6A994E" },
   { id: "concursos", nome: "Concursos", desc: "Escolha seus destinos", cor: "#7B3FA0" },
   { id: "ajustes", nome: "Ajustes", desc: "Tema, recursos e backup", cor: "#4F6475" },
 ];
@@ -55,7 +57,7 @@ const DESTINOS = [
 const DESTINO_DA_TELA = {
   "": "", topico: "edital", estudar: "edital", edital: "edital", simulado: "simulado", prova: "simulado",
   resultado: "simulado", desempenho: "desempenho", concursos: "concursos", concurso: "concursos", ajustes: "ajustes",
-  cronograma: "cronograma", revisoes: "revisoes", redacao: "redacao", sala: "ajustes", planos: "planos",
+  cronograma: "cronograma", revisoes: "revisoes", redacao: "redacao", sala: "ajustes", planos: "planos", abertos: "abertos",
 };
 
 function Tela({ rota }) {
@@ -75,6 +77,7 @@ function Tela({ rota }) {
     case "redacao": return <Redacao />;
     case "sala": return <Sala />;
     case "planos": return <Planos />;
+    case "abertos": return <Abertos />;
     default: return <Inicio />;
   }
 }
@@ -91,7 +94,7 @@ export function Logo({ claro = false }) {
 }
 
 function MenuTela({ aberto, fechar, atual }) {
-  const { meusConcursos, ativo, setAtivoId } = useStore();
+  const { meusConcursos, ativo, setAtivoId, abertosNovos } = useStore();
   useEffect(() => {
     if (!aberto) return;
     const f = (e) => e.key === "Escape" && fechar();
@@ -117,7 +120,7 @@ function MenuTela({ aberto, fechar, atual }) {
             <span className="menu-traco" style={{ background: d.cor }} aria-hidden="true" />
             <span className="menu-textos">
               <span className="menu-nome">{d.nome}</span>
-              <span className="menu-desc">{atual === d.id ? "Você está aqui" : d.desc}</span>
+              <span className="menu-desc">{atual === d.id ? "Você está aqui" : d.id === "abertos" && abertosNovos.length ? `${abertosNovos.length} ${abertosNovos.length === 1 ? "novo" : "novos"} desde sua última visita` : d.desc}</span>
             </span>
           </a>
         ))}

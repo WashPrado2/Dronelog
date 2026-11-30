@@ -171,6 +171,22 @@ function FormPersonalizado() {
   );
 }
 
+/** Faixa com o radar de editais abertos. */
+export function FaixaAbertos() {
+  const { abertos, abertosNovos } = useStore();
+  const abertas = abertos.concursos.filter((c) => c.situacao === "inscricoes_abertas").length;
+  return (
+    <a href="#/abertos" className="faixa-abertos">
+      <span className="faixa-abertos-radar" aria-hidden="true"><i /><i /><i /></span>
+      <span className="faixa-abertos-txt">
+        <strong>{abertos.concursos.length} concursos no radar</strong>
+        <small>{abertas} com inscrições abertas{abertosNovos.length ? ` · ${abertosNovos.length} ${abertosNovos.length === 1 ? "novo" : "novos"}` : ""} · atualizado todo dia</small>
+      </span>
+      <span className="faixa-abertos-seta" aria-hidden="true">→</span>
+    </a>
+  );
+}
+
 export default function Catalogo() {
   const [form, setForm] = useState(false);
   return (
@@ -181,6 +197,7 @@ export default function Catalogo() {
         <h1 className="titulo-1">Escolha seus destinos</h1>
         <p className="lead">Cada concurso é um destino com banca, matérias e peso de cada uma. Adicione quantos quiser.</p>
       </header>
+      <FaixaAbertos />
       <ListaCatalogo />
       <section className="bloco">
         <p className="rotulo">Sob medida</p>

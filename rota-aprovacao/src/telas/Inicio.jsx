@@ -6,7 +6,7 @@ import { getDisciplina } from "../data/disciplinas.js";
 import { topicosPriorizados, progressoConcurso, progressoTopico, diasAte } from "../lib/plano.js";
 import { Bullet, Letreiro, Link, ir, pct, corAcerto, formatarData } from "../componentes/ui.jsx";
 import MapaRota from "../componentes/MapaRota.jsx";
-import { ListaCatalogo } from "./Catalogo.jsx";
+import { FaixaAbertos, ListaCatalogo } from "./Catalogo.jsx";
 import { Consentimento, PesquisaNps, SequenciaMeta } from "../componentes/Extras.jsx";
 import { MARCA, AVISO_AFILIACAO } from "../marca.js";
 
@@ -85,6 +85,7 @@ function Boasvindas() {
       <section className="bloco">
         <p className="rotulo">Embarque</p>
         <h2 className="titulo-2">Escolha seu destino</h2>
+        <FaixaAbertos />
         <ListaCatalogo />
         <p className="texto-2 centro espaco-topo">
           Não achou? <Link para="/concursos" className="link">Crie um concurso sob medida</Link>
@@ -96,7 +97,7 @@ function Boasvindas() {
 }
 
 export default function Inicio() {
-  const { meusConcursos, ativo, progresso, stats, historico, prova, revisoesHoje } = useStore();
+  const { meusConcursos, ativo, progresso, stats, historico, prova, revisoesHoje, abertosNovos } = useStore();
 
   const prioridades = useMemo(() => (ativo ? topicosPriorizados(ativo, progresso, stats) : []), [ativo, progresso, stats]);
   const proximo = prioridades.find((x) => x.progresso < 1 || (x.acerto !== null && x.acerto < 0.6)) || null;
@@ -175,6 +176,7 @@ export default function Inicio() {
       <Consentimento />
       <SequenciaMeta />
       <Hoje />
+      {abertosNovos.length > 0 && <FaixaAbertos />}
 
       {proximo && (
         <section className="proxima-estacao" style={{ "--cor": proximo.disciplina.cor }}>

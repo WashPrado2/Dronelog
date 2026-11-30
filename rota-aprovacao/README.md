@@ -28,6 +28,8 @@ O app é organizado como um **sistema de metrô**: cada concurso é um destino, 
 13. **Conteúdo revisado**: botão **Reportar erro** em toda correção de questão e **Sala de revisão** (menu → rodapé) para professores aprovarem ou rejeitarem as questões geradas por IA, corrigirem gabaritos, resolverem os reportes e exportarem/importarem questões aprovadas. Em *Ajustes* é possível usar nas provas só as questões aprovadas.
 14. **Validação do produto**: página **Planos** com lista de espera (com consentimento LGPD), teste de preço A/B/C (R$ 14,90 / 19,90 / 29,90 sorteado por aparelho), pesquisa de satisfação (NPS) depois da 3ª prova e estatísticas anônimas de uso (só com permissão), tudo enviado para uma planilha Google.
 
+15. **Radar de editais (concursos abertos, atualizado todo dia)**: a tela **Editais abertos** lista os concursos com inscrições abertas, edital publicado ou em andamento nas bancas Cebraspe, FGV, Cesgranrio, FCC, Vunesp, IBFC e Instituto AOCP, com vagas, salário, estado, prazo de inscrição e link da página oficial. Busca e filtros por banca, área e estado; selo **Novo** para o que apareceu desde a sua última visita. Com um toque, o concurso vira um destino de estudo (usa a trilha pronta quando existe, como PF, INSS e Banco do Brasil, ou monta uma com as matérias típicas da área). No destino, **Ler edital com IA** abre a página ou o PDF do edital e traz as matérias do cargo, o número de questões e a data da prova.
+
 O app já vem com um **banco próprio de ~264 questões comentadas** (19 matérias, no mínimo 12 por matéria), escritas para o app no estilo das bancas, com a base legal no comentário.
 
 > ⚠️ A banca e a distribuição das matérias seguem o **último edital** de cada concurso. Quando sair edital novo, troque a banca na tela do concurso. Confira sempre o edital oficial e a lei atualizada.
@@ -68,7 +70,7 @@ Para ativar, na Vercel: **Project → Settings → Environment Variables**, adic
 | `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY` | Notificações push de lembrete | Rode `npx web-push generate-vapid-keys` no computador |
 | `VAPID_ASSUNTO` | Contato exigido pelo push (ex.: `mailto:seu-email@dominio.com`) | Seu e-mail de contato |
 | `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN` | Guardar as inscrições das notificações | https://upstash.com → crie um banco Redis grátis → aba **REST API** (ou Vercel → Storage → Upstash) |
-| `CRON_SECRET` | Proteger o envio diário dos lembretes | Invente um texto longo; a Vercel envia esse valor ao chamar o cron |
+| `CRON_SECRET` | Proteger as tarefas diárias (lembretes e atualização dos editais) | Invente um texto longo; a Vercel envia esse valor ao chamar o cron |
 
 Dicas:
 - A geração por IA usa o modelo Claude Opus 5.5 e cria até 6 questões por matéria em cada pedido (um simulado com IA gera até 30). As questões geradas ficam salvas no aparelho e passam a fazer parte do seu banco.
@@ -82,6 +84,17 @@ Dicas:
 4. Na Vercel, crie `PLANILHA_WEBHOOK_URL` com essa URL e faça **Redeploy**.
 
 Cada tipo de registro vai para uma aba (`lista_espera`, `nps`, `uso`, `evento`, `reporte`). Com isso você mede, com 30 a 50 testadores: quantos voltam no dia seguinte e na semana seguinte (aba `uso`, um registro por aparelho por dia), qual preço converte mais (aba `lista_espera`, coluna `variante`), a nota NPS e os erros de conteúdo. Enquanto o servidor não estiver configurado, o app guarda os registros numa fila no aparelho e envia depois.
+
+### 📡 Radar de editais (atualização diária dos concursos)
+
+Precisa de `ANTHROPIC_API_KEY`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` e `CRON_SECRET` (o mesmo Redis gratuito das notificações).
+
+- Todo dia às **6h (horário de Brasília)** a Vercel chama `/api/atualizar-concursos` (`vercel.json` → `crons`). A função pede à IA (Claude, com a ferramenta de leitura de páginas) que leia a página oficial de cada banca e devolva a lista padronizada. Links que não sejam do site da banca são descartados. Se uma banca falhar (site fora do ar, bloqueio), a lista anterior dela é mantida e o erro aparece em **Sala de revisão → Editais**.
+- O app busca a lista em `/api/concursos-abertos` (com cache de 15 minutos na Vercel) e guarda uma cópia no aparelho para funcionar sem internet. Sem a configuração, o app mostra a lista salva em 29/11/2026, copiada das páginas oficiais.
+- Para atualizar na hora: **Sala de revisão → Editais → Atualizar agora** (exige `APP_SENHA` salva em Ajustes).
+- **Custo:** cada atualização faz uma leitura por banca (7 por dia), entre US$ 1 e 2 por dia (cerca de US$ 30 a 60 por mês) com o modelo Claude Opus 5.5, conforme o tamanho das páginas. Para gastar menos, tire bancas da lista `FONTES` em `src/lib/abertos.js`. **Ler edital com IA** é feito sob demanda; um edital grande (PDF de 100 páginas) custa em torno de US$ 0,50.
+- As funções `atualizar-concursos` e `ler-edital` usam até 300 s (`maxDuration`). Isso funciona com o Fluid Compute da Vercel, que já vem ligado nos projetos novos; se o deploy reclamar do limite, reduza para 60 em `vercel.json`.
+- Para incluir outra banca, acrescente em `FONTES` (`src/lib/abertos.js`) o id da banca, as páginas em que ela lista os concursos e o domínio do site.
 
 ### 🔔 Notificações de lembrete
 
@@ -122,6 +135,7 @@ Estrutura:
 - `src/lib/links.js` — links de vídeos, leituras e editais.
 - `src/lib/cronograma.js`, `revisao.js`, `atividade.js`, `redacao.js`, `ics.js`, `registro.js` — cronograma semanal, revisão espaçada, sequência/meta, critérios de redação, lembrete .ics e validação dos registros.
 - `src/data/videos.js` — aulas selecionadas por assunto; `src/data/temas.js` — propostas de redação; `src/data/questoes/ampliacao.js` — ampliação do banco.
-- `api/` — funções da Vercel: `gerar-questoes` e `corrigir-redacao` (Claude), `videos` (YouTube), `registrar` (planilha), `push` e `push-enviar` (notificações) e `status`.
+- `src/lib/abertos.js` — fontes oficiais, formato da lista de concursos, normalização e conversão em destino de estudo; `src/data/abertos-snapshot.js` — lista inicial.
+- `api/` — funções da Vercel: `gerar-questoes`, `corrigir-redacao` e `ler-edital` (Claude), `atualizar-concursos` e `concursos-abertos` (radar de editais), `videos` (YouTube), `registrar` (planilha), `push` e `push-enviar` (notificações) e `status`.
 
 Para adicionar questões, siga o formato descrito no topo de `src/data/questoes/portugues.js` (a 1ª alternativa é a correta; o app embaralha) e rode `npm test`.

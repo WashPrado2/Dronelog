@@ -84,6 +84,8 @@ export default function Ajustes() {
             <div><dt>Correção de redação com IA</dt><dd><Status ok={servidor.ia} verificando={servidor.verificando} /></dd></div>
             <div><dt>Busca de vídeos no YouTube</dt><dd><Status ok={servidor.youtube || !!ajustes.ytKey} verificando={servidor.verificando} /></dd></div>
             <div><dt>Notificações de lembrete</dt><dd><Status ok={servidor.push} verificando={servidor.verificando} /></dd></div>
+            <div><dt>Lista de concursos atualizada todo dia</dt><dd><Status ok={servidor.atualizacao} verificando={servidor.verificando} /></dd></div>
+            <div><dt>Leitura de edital com IA</dt><dd><Status ok={servidor.ia} verificando={servidor.verificando} /></dd></div>
             <div><dt>Planilha (lista de espera e opiniões)</dt><dd><Status ok={servidor.registro} verificando={servidor.verificando} /></dd></div>
           </dl>
           <p className="texto-3 pequeno">Configure na Vercel (passo a passo no README). Sem eles, o app usa o banco próprio de questões, as aulas selecionadas, a autoavaliação de redação e o lembrete de calendário.</p>

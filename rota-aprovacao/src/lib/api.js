@@ -127,3 +127,25 @@ export function baixarArquivo(nome, conteudo, tipo = "application/json") {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
+
+/** Lista de concursos abertos guardada pela atualização diária. */
+export async function buscarAbertos() {
+  return lerJSON(await fetch("api/concursos-abertos", { cache: "no-store" }));
+}
+
+/** A IA lê a página ou o PDF do edital e devolve as matérias do cargo. */
+export async function lerEdital({ url, cargo }, senha) {
+  const r = await fetch("api/ler-edital", {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(senha ? { "x-app-senha": senha } : {}) },
+    body: JSON.stringify({ url, cargo }),
+  });
+  const j = await lerJSON(r);
+  return j.edital;
+}
+
+/** Dispara a atualização da lista de concursos agora (exige a senha do app). */
+export async function atualizarAbertosAgora(senha) {
+  const r = await fetch("api/atualizar-concursos", { method: "POST", headers: senha ? { "x-app-senha": senha } : {} });
+  return lerJSON(r);
+}

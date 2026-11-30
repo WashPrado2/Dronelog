@@ -3,18 +3,21 @@ import { MAPA_CONCURSOS } from "../data/concursos.js";
 import { BANCO } from "../data/questoes/index.js";
 import { getBanca } from "../data/bancas.js";
 import { estatisticas } from "./simulado.js";
-import { statusServidor, enviarRegistro } from "./api.js";
+import { statusServidor, enviarRegistro, buscarAbertos } from "./api.js";
 import { ETAPAS } from "./plano.js";
 import { hojeISO, segundaDaSemana } from "./datas.js";
 import * as srs from "./revisao.js";
 import { registrar as registrarAtividade, sequencia as calcularSequencia } from "./atividade.js";
 import { CONFIG_PADRAO, gerarSemana } from "./cronograma.js";
+import { correspondenciaCatalogo, paraDestino, situacaoHoje } from "./abertos.js";
+import { SNAPSHOT_ABERTOS } from "../data/abertos-snapshot.js";
 
 const Ctx = createContext(null);
 const MAX_HISTORICO = 60;
 const MAX_QUESTOES_IA = 400;
 const MAX_FILA = 150;
-const VERSAO = "1.2.0";
+const VERSAO = "1.3.0";
+const ABERTOS_VALIDADE_MS = 3 * 3600 * 1000;
 export const VARIANTES_PRECO = [
   { id: "A", preco: "14,90" },
   { id: "B", preco: "19,90" },
@@ -80,7 +83,10 @@ export function StoreProvider({ children }) {
     fila: [],
   }));
   const [lembrete, setLembrete] = usePersist("ra_lembrete", { meta: 20, hora: "19:00", dias: ["1", "2", "3", "4", "5"], push: false });
-  const [servidor, setServidor] = useState({ ia: false, youtube: false, senha: false, registro: false, push: false, verificando: true });
+  const [abertosCache, setAbertosCache] = usePersist("ra_abertos", null);
+  const [abertosVistos, setAbertosVistos] = usePersist("ra_abertos_vistos", null);
+  const [abertosEstado, setAbertosEstado] = useState({ carregando: false, erro: null });
+  const [servidor, setServidor] = useState({ ia: false, youtube: false, senha: false, registro: false, push: false, abertos: false, atualizacao: false, verificando: true });
   const [toast, setToast] = useState(null);
   const [dialogo, setDialogo] = useState(null);
   const timer = useRef(null);
@@ -128,6 +134,12 @@ export function StoreProvider({ children }) {
         banca: meu.banca || base.banca,
         bancaOriginal: base.banca,
         dataProva: meu.dataProva || "",
+        disciplinas: meu.disciplinas?.length ? meu.disciplinas : base.disciplinas,
+        disciplinasDoEdital: Boolean(meu.disciplinas?.length),
+        editalUrl: meu.editalUrl || base.editalUrl || "",
+        abertoId: meu.abertoId || base.abertoId || "",
+        cargo: meu.cargo || base.cargo,
+        escolaridade: meu.escolaridade || base.escolaridade,
         personalizado: !MAPA_CONCURSOS[id],
         meu: meus.some((m) => m.id === id),
       };
@@ -159,13 +171,81 @@ export function StoreProvider({ children }) {
   const criarCustom = useCallback(
     (dados) => {
       const id = `custom-${Date.now().toString(36)}`;
-      setCustom((l) => [...l, { ...dados, id, area: "Personalizado", escolaridade: dados.escolaridade || "" }]);
+      setCustom((l) => [...l, { ...dados, id, area: dados.area || "Personalizado", escolaridade: dados.escolaridade || "" }]);
       setMeus((l) => [...l, { id }]);
       setAtivoId(id);
       return id;
     },
     [setCustom, setMeus, setAtivoId]
   );
+
+  /** Transforma um concurso aberto em destino: usa a trilha pronta do catálogo ou cria uma sob medida. */
+  const estudarAberto = useCallback(
+    (item) => {
+      const doCatalogo = correspondenciaCatalogo(item);
+      if (doCatalogo) {
+        setMeus((l) => {
+          const extra = { banca: item.banca, editalUrl: item.link, abertoId: item.id };
+          return l.some((m) => m.id === doCatalogo) ? l.map((m) => (m.id === doCatalogo ? { ...m, ...extra } : m)) : [...l, { id: doCatalogo, ...extra }];
+        });
+        setAtivoId(doCatalogo);
+        return { id: doCatalogo, pronto: true };
+      }
+      const existente = custom.find((x) => x.abertoId === item.id);
+      if (existente) {
+        setMeus((l) => (l.some((m) => m.id === existente.id) ? l : [...l, { id: existente.id }]));
+        setAtivoId(existente.id);
+        return { id: existente.id, pronto: false };
+      }
+      return { id: criarCustom(paraDestino(item)), pronto: false };
+    },
+    [custom, setMeus, setAtivoId, criarCustom]
+  );
+
+  /** Aplica ao destino o que a IA leu no edital (matérias, data da prova, cargo). */
+  const aplicarEdital = useCallback(
+    (id, edital) => {
+      const patch = { disciplinas: edital.disciplinas };
+      if (edital.dataProva) patch.dataProva = edital.dataProva;
+      if (edital.cargo) patch.cargo = edital.cargo;
+      if (edital.escolaridade) patch.escolaridade = edital.escolaridade;
+      setMeus((l) => l.map((m) => (m.id === id ? { ...m, ...patch } : m)));
+      setCustom((l) => l.map((x) => (x.id === id ? { ...x, disciplinas: edital.disciplinas, ...(edital.cargo ? { cargo: edital.cargo } : {}), ...(edital.escolaridade ? { escolaridade: edital.escolaridade } : {}) } : x)));
+      // o cronograma da semana passa a seguir as novas matérias
+      setCronograma((c) => ({ ...c, semana: null }));
+    },
+    [setMeus, setCustom, setCronograma]
+  );
+
+  // ---------- Concursos abertos (lista atualizada todo dia) ----------
+  const recarregarAbertos = useCallback(async () => {
+    setAbertosEstado({ carregando: true, erro: null });
+    try {
+      const dados = await buscarAbertos();
+      if (dados?.concursos?.length) setAbertosCache({ ...dados, buscadoEm: Date.now() });
+      setAbertosEstado({ carregando: false, erro: dados?.concursos?.length ? null : "A lista ainda está vazia: a primeira atualização roda de madrugada." });
+    } catch (e) {
+      setAbertosEstado({ carregando: false, erro: e.message });
+    }
+  }, [setAbertosCache]);
+
+  useEffect(() => {
+    if (!servidor.abertos) return;
+    if (!abertosCache || Date.now() - (abertosCache.buscadoEm || 0) > ABERTOS_VALIDADE_MS) recarregarAbertos();
+  }, [servidor.abertos]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const abertos = useMemo(() => {
+    const base = abertosCache?.concursos?.length ? abertosCache : SNAPSHOT_ABERTOS;
+    return { ...base, snapshot: !abertosCache?.concursos?.length, concursos: base.concursos.map((c) => ({ ...c, situacao: situacaoHoje(c, hoje) })) };
+  }, [abertosCache, hoje]);
+
+  const abertosNovos = useMemo(() => {
+    if (!abertosVistos) return [];
+    const vistos = new Set(abertosVistos);
+    return abertos.concursos.filter((c) => !vistos.has(c.id)).map((c) => c.id);
+  }, [abertos, abertosVistos]);
+
+  const marcarAbertosVistos = useCallback(() => setAbertosVistos(abertos.concursos.map((c) => c.id)), [abertos, setAbertosVistos]);
 
   // ---------- Atividade (sequência e meta) ----------
   const anotar = useCallback((campo, qtd) => setAtividade((a) => registrarAtividade(a, campo, qtd, hojeISO())), [setAtividade]);
@@ -341,7 +421,7 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     const s = cronograma.semana;
     if (ativo && (!s || s.segunda !== semanaAtual || s.concursoId !== ativo.id)) refazerCronograma();
-  }, [ativo?.id, semanaAtual]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ativo?.id, semanaAtual, !cronograma.semana]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const valor = {
     meus, meusConcursos, ativo, setAtivoId, resolver, adicionarConcurso, removerConcurso, atualizarMeu, criarCustom,
@@ -358,6 +438,7 @@ export function StoreProvider({ children }) {
     redacoes, setRedacoes,
     validacao, setValidacao, registrar, registrarEvento,
     lembrete, setLembrete,
+    abertos, abertosEstado, abertosNovos, recarregarAbertos, marcarAbertosVistos, estudarAberto, aplicarEdital,
     servidor,
     hoje,
     toast, avisar,

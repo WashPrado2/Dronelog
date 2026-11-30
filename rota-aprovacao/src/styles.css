@@ -1181,3 +1181,76 @@ select.campo { appearance: none; background-image: linear-gradient(45deg, transp
 @media (min-width: 600px) { .curados .filmes { grid-template-columns: 1fr 1fr; } }
 .bloco-cab > .link, .bloco-cab > .botao-limpo { white-space: nowrap; flex: none; }
 .curadoria-lista img { background: linear-gradient(135deg, #3a3a35, var(--placa)); }
+
+/* =====================================================================
+   1.3 — Radar de editais (concursos abertos)
+   ===================================================================== */
+.girando { animation: girar 0.9s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+.faixa-abertos {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px;
+  margin: 14px 0 6px; padding: 14px 16px; border-radius: 16px; text-decoration: none;
+  background: var(--placa); color: var(--sobre-placa); border: 1px solid var(--placa-borda);
+}
+.faixa-abertos:hover .faixa-abertos-seta { transform: translateX(3px); }
+.faixa-abertos-radar { position: relative; width: 40px; height: 40px; border-radius: 50%; border: 2px solid #6a994e; overflow: hidden; }
+.faixa-abertos-radar i { position: absolute; border-radius: 50%; border: 1px solid color-mix(in srgb, #6a994e 70%, transparent); inset: 25%; }
+.faixa-abertos-radar i:nth-child(2) { inset: 42%; background: #9fd17a; border: 0; }
+.faixa-abertos-radar i:nth-child(3) { inset: 0; border: 0; background: conic-gradient(from 0deg, transparent 0 300deg, rgba(159, 209, 122, 0.55) 360deg); animation: girar 3s linear infinite; }
+.faixa-abertos-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.faixa-abertos-txt strong { font-weight: 850; font-stretch: 85%; font-size: 1.08rem; }
+.faixa-abertos-txt small { font-size: 0.78rem; color: var(--sobre-placa-2); }
+.faixa-abertos-seta { font-size: 1.3rem; color: var(--flap-texto); transition: transform 0.15s; }
+
+.radar-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin-top: 12px; font-size: 0.8rem; color: var(--texto-3); }
+.radar-status .link { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; font-weight: 750; }
+.radar-filtros { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+.radar-filtros .trilho-filtros { margin-top: 0; }
+.busca { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--hairline); background: var(--superficie); color: var(--texto-3); }
+.busca:focus-within { border-color: var(--texto); }
+.busca input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--texto); font-size: 0.98rem; }
+.radar-selects { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.radar-selects .campo { min-height: 42px; padding: 8px 30px 8px 10px; font-size: 0.84rem; }
+@media (max-width: 420px) { .radar-selects { grid-template-columns: 1fr 1fr; } .radar-selects .campo:last-child { grid-column: 1 / -1; } }
+
+.cartazes { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 10px; }
+@media (min-width: 640px) { .cartazes { grid-template-columns: 1fr 1fr; } }
+.cartaz { display: flex; flex-direction: column; border-radius: 6px; background: var(--superficie); border: 1.5px solid var(--hairline); box-shadow: var(--sombra-papel); overflow: hidden; }
+.cartaz-topo { display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: var(--placa); color: var(--sobre-placa); font-size: 0.66rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+.cartaz-banca { color: var(--flap-texto); }
+.cartaz-situ { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); letter-spacing: 0.06em; }
+.situ-inscricoes_abertas .cartaz-situ { background: #6a994e; color: #fff; }
+.situ-previsto .cartaz-situ { background: var(--flap-texto); color: #141414; }
+.cartaz-novo { padding: 2px 8px; border-radius: 999px; background: var(--erro); color: #fff; letter-spacing: 0.06em; }
+.cartaz-corpo { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px 10px; }
+.cartaz-orgao { font-weight: 850; font-stretch: 74%; font-size: 1.7rem; line-height: 0.98; text-transform: uppercase; overflow-wrap: anywhere; }
+.cartaz-nome { font-family: var(--f-doc); font-style: italic; color: var(--texto-2); font-size: 0.95rem; line-height: 1.35; }
+.cartaz-cargos { font-size: 0.8rem; font-weight: 650; color: var(--texto-2); }
+.cartaz-dados { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; padding-top: 8px; border-top: 1px dashed var(--hairline); }
+.cartaz-dados span { display: flex; flex-direction: column; min-width: 0; }
+.cartaz-dados small { font-size: 0.56rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--texto-3); }
+.cartaz-dados b { font-weight: 750; font-size: 0.86rem; white-space: nowrap; }
+.prazo { align-self: flex-start; margin-top: 6px; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, #6a994e 16%, var(--superficie)); color: var(--texto); font-family: var(--f-mono); font-size: 0.74rem; font-weight: 700; }
+.prazo.urgente { background: var(--erro-suave); color: var(--erro); }
+.cartaz-acoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding: 10px 14px 12px; border-top: 1px solid var(--hairline); }
+.cartaz-acoes .btn-p { flex: 1 1 auto; }
+
+.fontes { list-style: none; margin: 10px 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--hairline); border-radius: 12px; background: var(--superficie); overflow: hidden; }
+.fontes li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 14px; border-bottom: 1px solid var(--hairline); font-size: 0.86rem; }
+.fontes li:last-child { border-bottom: 0; }
+.fontes li span { color: var(--texto-3); font-size: 0.8rem; text-align: right; }
+.fontes li.ok strong::before { content: "●"; color: var(--certo); margin-right: 6px; }
+.fontes li.erro strong::before { content: "●"; color: var(--erro); margin-right: 6px; }
+.fontes li:not(.ok):not(.erro) strong::before { content: "○"; color: var(--texto-3); margin-right: 6px; }
+.fontes li.erro span { color: var(--erro); }
+
+.ler-edital { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
+.ler-edital-form { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 14px; border: 1.5px dashed var(--hairline); }
+.edital-lido { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 14px; background: var(--superficie); border: 1.5px solid var(--texto); }
+.edital-lido .rotulo { margin: 0; }
+.edital-materias { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.edital-materias li { display: flex; align-items: center; gap: 10px; font-size: 0.92rem; }
+.edital-materias li > span:not(.bullet) { flex: 1; min-width: 0; }
+.edital-materias .bullet { flex: none; }
+.edital-materias b { font-family: var(--f-mono); }
+.edital-lido .acoes { margin-top: 4px; }
