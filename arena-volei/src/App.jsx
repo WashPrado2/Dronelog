@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CalendarDays, House, Plus, Settings, Users, Volleyball, Wallet } from 'lucide-react'
+import { CalendarDays, House, Lock, Plus, Settings, Users, Volleyball, Wallet } from 'lucide-react'
 import { ArenaProvider, useArena } from './store.jsx'
 import { UiProvider, useUi } from './app-context.jsx'
 import { Inicio } from './screens/Inicio.jsx'
@@ -8,11 +8,12 @@ import { Aulas } from './screens/Aulas.jsx'
 import { Alunos } from './screens/Alunos.jsx'
 import { Financeiro } from './screens/Financeiro.jsx'
 import { Ajustes } from './screens/Ajustes.jsx'
-import { Reservar } from './publico/Reservar.jsx'
 import { NovoRapido } from './sheets/NovoRapido.jsx'
 import logo from './assets/logo.svg'
 import { emMoldura } from './lib/utils.js'
-import { ehPaginaPublica } from './lib/rotas.js'
+import { AcessoProvider, Bloqueio, useAcesso } from './components/Bloqueio.jsx'
+import { ConfirmSheet } from './components/ui.jsx'
+import { acessoAtual, apagarAcesso } from './lib/acesso.js'
 
 // tema definido por quem hospeda a página (link de teste), para restaurar no modo automático
 const temaInicial = document.documentElement.getAttribute('data-theme')
@@ -62,6 +63,7 @@ function Janelas() {
 function Arena() {
   const { state, erroSalvar, resetar } = useArena()
   const { rota, navegar, abrirSheet } = useUi()
+  const { bloquear } = useAcesso()
   const Tela = TELAS[rota.tela] || Inicio
 
   useEffect(() => {
@@ -83,6 +85,9 @@ function Arena() {
         </button>
         <button className="round-btn" onClick={() => navegar('ajustes')} aria-label="Ajustes" title="Ajustes">
           <Settings size={19} />
+        </button>
+        <button className="round-btn" onClick={bloquear} aria-label="Bloquear o app" title="Bloquear o app">
+          <Lock size={18} />
         </button>
       </header>
 
@@ -132,24 +137,71 @@ function Arena() {
 }
 
 function Raiz() {
-  const { state } = useArena()
-  const [publico, setPublico] = useState(ehPaginaPublica)
+  const { state, resetar } = useArena()
+  const { abrirSheet, fecharTodas, navegar } = useUi()
+  const [acesso, setAcesso] = useState(acessoAtual)
+  const [liberado, setLiberado] = useState(false)
   useTema(state.config.tema)
 
+  const bloquear = () => {
+    fecharTodas()
+    setAcesso(acessoAtual())
+    setLiberado(false)
+  }
+
+  // bloqueia sozinho depois de um tempo sem uso
   useEffect(() => {
-    const f = () => {
-      setPublico(ehPaginaPublica())
-      window.scrollTo({ top: 0 })
+    const min = Number(acesso?.autoMin) || 0
+    if (!liberado || !min) return
+    let t
+    const reiniciar = () => {
+      clearTimeout(t)
+      t = setTimeout(bloquear, min * 60000)
     }
-    window.addEventListener('hashchange', f)
-    return () => window.removeEventListener('hashchange', f)
-  }, [])
+    const eventos = ['pointerdown', 'keydown', 'scroll']
+    eventos.forEach((e) => window.addEventListener(e, reiniciar, { passive: true }))
+    reiniciar()
+    return () => {
+      clearTimeout(t)
+      eventos.forEach((e) => window.removeEventListener(e, reiniciar))
+    }
+  }, [liberado, acesso?.autoMin]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const esqueci = () =>
+    abrirSheet(() => (
+      <ConfirmSheet
+        title="Esqueceu a senha?"
+        message="Sem a senha não dá para abrir o app. Neste aparelho, a saída é apagar os dados e criar uma senha nova (depois você pode restaurar um backup). Quando o app estiver na nuvem, a senha poderá ser recuperada pelo e-mail."
+        confirmLabel="Apagar dados e criar nova senha"
+        danger
+        onConfirm={() => {
+          resetar()
+          apagarAcesso()
+          setAcesso(null)
+          navegar('inicio')
+        }}
+      />
+    ))
 
   return (
-    <>
-      {publico ? <Reservar /> : <Arena />}
+    <AcessoProvider value={{ bloquear, atualizarAcesso: () => setAcesso(acessoAtual()) }}>
+      {liberado ? (
+        <Arena />
+      ) : (
+        <Bloqueio
+          key={acesso ? 'entrar' : 'criar'}
+          modo={acesso ? 'entrar' : 'criar'}
+          tamanho={acesso?.tamanho || 4}
+          nomeArena={state.config.nomeArena}
+          onLiberar={() => {
+            setAcesso(acessoAtual())
+            setLiberado(true)
+          }}
+          onEsqueci={esqueci}
+        />
+      )}
       <Janelas />
-    </>
+    </AcessoProvider>
   )
 }
 

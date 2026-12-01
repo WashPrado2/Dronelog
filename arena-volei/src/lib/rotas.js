@@ -1,24 +1,10 @@
-// A página pública de reserva fica no endereço do app com "#reservar" no final.
-export const HASH_PUBLICO = 'reservar'
-
-export function ehPaginaPublica() {
-  return window.location.hash.replace('#', '') === HASH_PUBLICO
+// Endereço da página pública de reservas (um app separado do app da arena).
+// No link de teste ele vem da variável VITE_LINK_RESERVAS; publicado, fica em /reservar/.
+export function linkPaginaPublica() {
+  if (import.meta.env.VITE_LINK_RESERVAS) return import.meta.env.VITE_LINK_RESERVAS
+  return new URL('reservar/', window.location.origin + import.meta.env.BASE_URL).href
 }
 
 export function abrirPaginaPublica() {
-  window.location.hash = HASH_PUBLICO
-}
-
-export function voltarParaArena() {
-  try {
-    window.history.replaceState(null, '', window.location.pathname + window.location.search)
-    window.dispatchEvent(new HashChangeEvent('hashchange'))
-  } catch {
-    window.location.hash = ''
-  }
-}
-
-/** Endereço que o cliente usa para reservar (para copiar e mandar no WhatsApp/Instagram). */
-export function linkPaginaPublica() {
-  return `${window.location.origin}${window.location.pathname}#${HASH_PUBLICO}`
+  window.open(linkPaginaPublica(), '_blank', 'noopener')
 }

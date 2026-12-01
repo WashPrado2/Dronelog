@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "build:teste": "vite build --config vite.teste.config.js && node scripts/montar-teste.mjs"
+    "build:teste": "PAGINA=reservar vite build --config vite.teste.config.js && node scripts/montar-teste.mjs reservar && vite build --config vite.teste.config.js && node scripts/montar-teste.mjs arena"
   },
   "dependencies": {
     "lucide-react": "0.468.0",

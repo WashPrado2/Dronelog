@@ -7,6 +7,24 @@ Já vem configurado com **4 quadras de areia — 2 cobertas e 2 externas**. Nome
 
 ---
 
+## 🔐 Dois apps separados
+
+| | App da arena | Página de reservas |
+|---|---|---|
+| Endereço | `https://sua-arena.vercel.app/` | `https://sua-arena.vercel.app/reservar/` |
+| Quem usa | Só o proprietário (abre com **senha**) | Qualquer cliente |
+| O que mostra | Agenda, aulas, reposições, alunos, caixa, ajustes | Quadras, preços e **horários livres** |
+| O que faz | Tudo | Só reserva e paga |
+
+- A página de reservas é um **app à parte**: o código dela não tem nenhuma tela da arena (nem caixa, nem alunos) e não tem botão para entrar no app da arena.
+- O cliente só recebe a "vitrine": nome da arena, quadras, preços, regras e os horários ocupados (quadra, início e fim — **sem nome de quem reservou e sem valores pagos**). Há um teste automático que garante isso.
+- O cliente só consegue **criar um pedido de reserva**. A arena recalcula o preço e recusa o pedido se o horário já estiver ocupado.
+- O app da arena pede a **senha do proprietário** (4 a 6 números) ao abrir, bloqueia sozinho depois de alguns minutos parado e tem botão de cadeado para bloquear na hora.
+
+> Nesta versão os dados ficam no aparelho, então a página de reservas só enxerga a vitrine quando aberta no mesmo navegador do app da arena.
+> Para os clientes reservarem do celular deles, o próximo passo é o servidor na nuvem (ver "Para ativar cartão e confirmação automática").
+> Lá, a separação passa a ser garantida pelo próprio servidor: a página pública só tem permissão para ler os horários ocupados e criar pedidos; o resto exige o login do proprietário.
+
 ## ✅ O que o app faz
 
 ### Agenda das quadras
@@ -57,7 +75,7 @@ Já vem configurado com **4 quadras de areia — 2 cobertas e 2 externas**. Nome
 - Exporta os lançamentos do mês em planilha (CSV, abre no Excel / Google Planilhas).
 
 ### Reserva online pelo cliente
-- Página pública no endereço do app com **`#reservar`** no final (ex.: `https://sua-arena.vercel.app/#reservar`). Copie o link em *Ajustes → Reservas online* e coloque no Instagram e no WhatsApp.
+- Página pública em **`/reservar/`** (ex.: `https://sua-arena.vercel.app/reservar/`). Copie o link em *Ajustes → Reservas online* e coloque no Instagram e no WhatsApp.
 - O cliente escolhe o **dia**, a **duração**, vê só os **horários livres**, escolhe a **quadra** (com o preço) e informa nome e WhatsApp.
 - **Pix:** o app gera o QR Code e o "copia e cola" no padrão do Banco Central, direto na **chave Pix da arena** (sem taxa de intermediário).
   O horário fica separado por alguns minutos (configurável) esperando o pagamento; a arena confirma no app quando o dinheiro cai.
@@ -128,10 +146,11 @@ npm install
 npm run dev      # servidor local
 npm test         # testes das regras de negócio
 npm run build    # versão de produção em dist/
-npm run build:teste  # versão de teste num único HTML (com dados de exemplo) em dist-teste/
+npm run build:teste  # versões de teste (app da arena e página de reservas) em dist-teste/
 ```
 
 - React 18 + Vite + `vite-plugin-pwa` (offline / instalável). Ícones: `lucide-react`.
 - Regras de negócio (pagamentos, conflitos de quadra, reposições, mensalidades) em `src/lib/domain.js`, com testes em `src/lib/domain.test.js`.
 - Estado e persistência em `src/store.jsx` (localStorage, chave `arena_volei_v1`) — é o ponto a trocar para usar um banco na nuvem.
 - Telas em `src/screens/`, janelas de cadastro em `src/sheets/`.
+- Página pública em `src/publico/` (entrada `reservar/index.html`), conversando com a arena só por `src/lib/canal-reservas.js` (vitrine e pedidos).

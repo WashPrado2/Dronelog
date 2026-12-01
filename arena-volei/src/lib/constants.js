@@ -1,3 +1,7 @@
+import { PRECO_ALUGUEL_PADRAO, QUADRAS_PADRAO, RESERVA_ONLINE_PADRAO, tipoQuadraLabel } from './quadras.js'
+
+export { tipoQuadraLabel }
+
 // Listas fixas usadas no app (categorias, formas de pagamento, níveis...).
 
 export const CATEGORIAS_ENTRADA = [
@@ -74,19 +78,10 @@ export function motivoReposicaoLabel(id) {
 export const DEFAULT_CONFIG = {
   nomeArena: 'Arena Vôlei',
   tema: 'dark',
-  quadras: [
-    { id: 'q1', nome: 'Quadra 1', tipo: 'interna' },
-    { id: 'q2', nome: 'Quadra 2', tipo: 'interna' },
-    { id: 'q3', nome: 'Quadra 3', tipo: 'externa' },
-    { id: 'q4', nome: 'Quadra 4', tipo: 'externa' }
-  ],
+  quadras: QUADRAS_PADRAO,
   abertura: '06:00',
   fechamento: '23:00',
-  // Preço por hora de aluguel, por tipo de quadra e dia (semana x fim de semana)
-  precoAluguel: {
-    interna: { semana: 120, fimDeSemana: 150 },
-    externa: { semana: 90, fimDeSemana: 120 }
-  },
+  precoAluguel: PRECO_ALUGUEL_PADRAO,
   precoAulaAvulsa: 50,
   precoAulaExperimental: 0,
   planos: [
@@ -96,20 +91,7 @@ export const DEFAULT_CONFIG = {
   ],
   diaVencimentoPadrao: 10,
   contato: { whatsapp: '', endereco: '', instagram: '' },
-  // Página pública onde o cliente reserva e paga a quadra
-  reservaOnline: {
-    ativa: true,
-    antecedenciaMinHoras: 2, // não deixa reservar em cima da hora
-    diasAFrente: 14,
-    duracoes: [60, 90, 120],
-    cobranca: 'total', // 'total' ou 'sinal'
-    sinalPct: 50,
-    prazoPagamentoMin: 15, // tempo que o horário fica segurado esperando o Pix
-    pixChave: '',
-    pixNome: '',
-    pixCidade: '',
-    cartaoAtivo: false // cartão depende de uma conta no Mercado Pago (ou similar)
-  },
+  reservaOnline: RESERVA_ONLINE_PADRAO,
   reposicao: {
     validadeDias: 30,
     gerarAoMarcarFalta: true,

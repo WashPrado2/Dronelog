@@ -2,13 +2,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import qrcode from 'qrcode-generator'
 import { ArrowLeft, CalendarCheck, Check, Clock, Copy, CreditCard, MapPin, MessageCircle, QrCode, ShieldCheck } from 'lucide-react'
-import { useArena } from '../store.jsx'
 import { Alert, Chips, Field } from '../components/ui.jsx'
-import { CourtGlyph } from '../screens/Agenda.jsx'
-import { conflitosQuadra, gerarPixCopiaECola, horariosDisponiveis, valorCobradoOnline } from '../lib/domain.js'
+import { CourtGlyph } from '../components/CourtGlyph.jsx'
+import { tipoQuadraLabel } from '../lib/quadras.js'
+import { gerarPixCopiaECola } from '../lib/pix.js'
+import { CHAVE_PEDIDOS, CHAVE_VITRINE } from '../lib/canal-reservas.js'
 import { addDias, diaDaSemana, DIAS_SEMANA, DIAS_SEMANA_LONGO, fmtBRL, fmtDuracao, hoje, horaParaMin, linkWhatsApp, MESES, minParaHora, parseISODate, soDigitos } from '../lib/utils.js'
-import { voltarParaArena } from '../lib/rotas.js'
-import { tipoQuadraLabel } from '../sheets/Aluguel.jsx'
+import { horariosLivres, valorAgora as calcValorAgora } from './disponibilidade.js'
+import { carregarVitrine, criarPedido, informarPagamento, listarPedidos, modoTeste, simularAprovacao } from './servico.js'
 import logo from '../assets/logo.svg'
 
 const CHAVE_SESSAO = 'arena_reserva_em_andamento'
@@ -75,11 +76,50 @@ function CopiarCodigo({ texto }) {
   )
 }
 
+/** Vitrine e pedidos, atualizados quando a arena muda algo (outra aba) ou a cada 5 segundos. */
+function useDadosPublicos() {
+  const [dados, setDados] = useState(() => ({ vitrine: carregarVitrine(), pedidos: listarPedidos() }))
+  useEffect(() => {
+    const atualizar = () => setDados({ vitrine: carregarVitrine(), pedidos: listarPedidos() })
+    const onStorage = (e) => {
+      if (e.key === CHAVE_VITRINE || e.key === CHAVE_PEDIDOS) atualizar()
+    }
+    window.addEventListener('storage', onStorage)
+    const t = setInterval(atualizar, 5000)
+    return () => {
+      window.removeEventListener('storage', onStorage)
+      clearInterval(t)
+    }
+  }, [])
+  const atualizar = () => setDados({ vitrine: carregarVitrine(), pedidos: listarPedidos() })
+  return { ...dados, atualizar }
+}
+
 export function Reservar() {
-  const { state, criarReservaOnline, clienteInformouPagamento, confirmarPagamentoOnline } = useArena()
-  const { config } = state
-  const r = config.reservaOnline
-  const demo = !!import.meta.env.VITE_MODO_TESTE || !!state.exemplo
+  const { vitrine, pedidos, atualizar } = useDadosPublicos()
+  if (!vitrine) return <Indisponivel />
+  return <PaginaReserva vitrine={vitrine} pedidos={pedidos} atualizar={atualizar} />
+}
+
+function Indisponivel() {
+  return (
+    <div className="pub">
+      <header className="pub-hero">
+        <div className="pub-brand">
+          <img src={logo} alt="" className="brand-logo" />
+        </div>
+        <h1 className="pub-title">Reservas online</h1>
+        <p className="pub-lead">Não foi possível carregar os horários agora. Tente de novo em instantes.</p>
+      </header>
+    </div>
+  )
+}
+
+function PaginaReserva({ vitrine, pedidos, atualizar }) {
+  const arena = vitrine.arena
+  const config = { nomeArena: arena.nome, quadras: arena.quadras, precoAluguel: arena.precoAluguel, abertura: arena.abertura, fechamento: arena.fechamento, contato: arena.contato, reservaOnline: arena.reservas }
+  const r = arena.reservas
+  const demo = modoTeste
   const h = hoje()
 
   const [etapa, setEtapa] = useState('quando')
@@ -103,18 +143,18 @@ export function Reservar() {
     document.title = `Reservar quadra · ${config.nomeArena}`
   }, [config.nomeArena])
 
-  const reserva = reservaId ? state.alugueis.find((a) => a.id === reservaId) : null
+  const reserva = reservaId ? pedidos.find((p) => p.id === reservaId) || null : null
   // voltou para a página no meio de uma reserva
   useEffect(() => {
     if (!reserva) return
-    if (etapa === 'quando' || etapa === 'dados') setEtapa(reserva.status === 'ativo' ? 'pronto' : 'pagar')
+    if (etapa === 'quando' || etapa === 'dados') setEtapa(reserva.status === 'confirmada' ? 'pronto' : 'pagar')
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (reserva?.status === 'ativo' && etapa === 'pagar') setEtapa('pronto')
+    if (reserva?.status === 'confirmada' && etapa === 'pagar') setEtapa('pronto')
   }, [reserva?.status, etapa])
 
   const dias = Array.from({ length: Math.max(1, Number(r.diasAFrente) || 14) }, (_, i) => addDias(h, i))
-  const horarios = useMemo(() => horariosDisponiveis(state, data, duracao, agora), [state, data, duracao, agora])
+  const horarios = useMemo(() => horariosLivres(vitrine, pedidos, data, duracao, agora), [vitrine, pedidos, data, duracao, agora])
   const slot = horarios.find((x) => x.hora === hora) || null
   const quadra = slot?.quadras.find((q) => q.id === quadraId) || null
 
@@ -129,7 +169,7 @@ export function Reservar() {
   const internas = config.quadras.filter((q) => q.tipo === 'interna').length
   const externas = config.quadras.length - internas
   const podePagar = demo || !!r.pixChave
-  const valorAgora = quadra ? valorCobradoOnline(config, quadra.valor) : 0
+  const valorAgora = quadra ? calcValorAgora(arena, quadra.valor) : 0
 
   const escolherHora = (x) => {
     setHora(x.hora)
@@ -142,16 +182,17 @@ export function Reservar() {
     if (soDigitos(telefone).length < 10) e.telefone = 'Informe um WhatsApp com DDD.'
     setErros(e)
     if (Object.keys(e).length) return
-    const ini = horaParaMin(hora)
-    if (conflitosQuadra(state, { quadraId, data, inicio: ini, fim: ini + duracao }).length) {
-      setErros({ geral: 'Esse horário acabou de ser reservado por outra pessoa. Escolha outro, por favor.' })
+    const res = criarPedido({ quadraId, data, hora, duracao, cliente: nome, telefone, metodo })
+    if (res.erro) {
+      setErros({ geral: res.erro })
       setHora(null)
       setQuadraId(null)
+      atualizar()
       return setEtapa('quando')
     }
-    const nova = criarReservaOnline({ quadraId, data, hora, duracao, cliente: nome, telefone, valor: quadra.valor, valorCobrado: valorAgora, metodo })
-    setReservaId(nova.id)
-    gravarSessao(nova.id)
+    atualizar()
+    setReservaId(res.pedido.id)
+    gravarSessao(res.pedido.id)
     setEtapa('pagar')
     window.scrollTo({ top: 0 })
   }
@@ -184,11 +225,6 @@ export function Reservar() {
             <div className="brand-name" style={{ color: 'var(--hero-text)' }}>{config.nomeArena}</div>
             <div className="brand-sub" style={{ color: 'var(--hero-muted)' }}>Vôlei de areia</div>
           </div>
-          {demo && (
-            <button className="btn btn-secondary btn-sm switch-view" onClick={voltarParaArena}>
-              <ArrowLeft size={15} /> Arena
-            </button>
-          )}
         </div>
         <h1 className="pub-title">
           Reserve sua <em>quadra de areia</em>
@@ -325,8 +361,8 @@ export function Reservar() {
                   demo={demo}
                   metodo={metodo}
                   setMetodo={setMetodo}
-                  onInformou={() => clienteInformouPagamento(reserva.id)}
-                  onSimular={(forma) => confirmarPagamentoOnline(reserva.id, forma)}
+                  onInformou={() => { informarPagamento(reserva.id); atualizar() }}
+                  onSimular={() => { simularAprovacao(reserva.id); atualizar() }}
                   onRecomecar={novaReserva}
                 />
               )}
@@ -348,14 +384,14 @@ export function Reservar() {
                     <Linha k="Quando" v={`${dataLonga(reserva.data)}`} />
                     <Linha k="Horário" v={`${reserva.hora} às ${minParaHora(horaParaMin(reserva.hora) + Number(reserva.duracao))}`} />
                     <Linha k="Quadra" v={config.quadras.find((q) => q.id === reserva.quadraId)?.nome} />
-                    <Linha k="Pago" v={fmtBRL(reserva.online?.valorCobrado)} />
-                    {reserva.online?.valorCobrado < reserva.valor && <Linha k="Pagar na arena" v={fmtBRL(reserva.valor - reserva.online.valorCobrado)} />}
-                    <Linha k="Código" v={reserva.online?.txid} />
+                    <Linha k="Pago" v={fmtBRL(reserva.valorCobrado)} />
+                    {reserva.valorCobrado < reserva.valor && <Linha k="Pagar na arena" v={fmtBRL(reserva.valor - reserva.valorCobrado)} />}
+                    <Linha k="Código" v={reserva.txid} />
                   </div>
                   {linkWhatsApp(config.contato?.whatsapp) && (
                     <a
                       className="btn btn-whats"
-                      href={linkWhatsApp(config.contato.whatsapp, `Olá! Reservei a ${config.quadras.find((q) => q.id === reserva.quadraId)?.nome} para ${dataLonga(reserva.data)}, às ${reserva.hora}. Código ${reserva.online?.txid}. Nome: ${reserva.cliente}.`)}
+                      href={linkWhatsApp(config.contato.whatsapp, `Olá! Reservei a ${config.quadras.find((q) => q.id === reserva.quadraId)?.nome} para ${dataLonga(reserva.data)}, às ${reserva.hora}. Código ${reserva.txid}. Nome: ${reserva.cliente}.`)}
                       target="_blank"
                       rel="noreferrer"
                     >
@@ -457,16 +493,16 @@ function Resumo({ data, hora, duracao, quadra, valorAgora, config }) {
 
 function Pagamento({ reserva, config, demo, metodo, setMetodo, onInformou, onSimular, onRecomecar }) {
   const r = config.reservaOnline
-  const expirada = reserva.status === 'cancelado'
+  const expirada = reserva.status === 'cancelada' || reserva.status === 'recusada' || (reserva.status === 'aguardando' && reserva.expiraEm <= Date.now())
   const chave = r.pixChave || 'pix@exemplo.com.br'
-  const codigo = gerarPixCopiaECola({ chave, nome: r.pixNome || config.nomeArena, cidade: r.pixCidade || 'BRASIL', valor: reserva.online?.valorCobrado, txid: reserva.online?.txid })
-  const informou = !!reserva.online?.informouPagamento
+  const codigo = gerarPixCopiaECola({ chave, nome: r.pixNome || config.nomeArena, cidade: r.pixCidade || 'BRASIL', valor: reserva.valorCobrado, txid: reserva.txid })
+  const informou = !!reserva.informouPagamento
 
   if (expirada)
     return (
       <div className="stack" style={{ textAlign: 'center' }}>
-        <div className="empty-title">O tempo para pagar acabou</div>
-        <p className="muted small">O horário foi liberado. Se ainda estiver livre, é só reservar de novo.</p>
+        <div className="empty-title">{reserva.status === 'recusada' ? 'Esse horário não está mais disponível' : 'O tempo para pagar acabou'}</div>
+        <p className="muted small">{reserva.status === 'recusada' ? 'Alguém reservou antes. Escolha outro horário, por favor.' : 'O horário foi liberado. Se ainda estiver livre, é só reservar de novo.'}</p>
         <button className="btn btn-primary" onClick={onRecomecar}>
           Escolher horário
         </button>
@@ -478,11 +514,11 @@ function Pagamento({ reserva, config, demo, metodo, setMetodo, onInformou, onSim
       <div className="row-between">
         <div>
           <div className="card-title">Total a pagar agora</div>
-          <div className="stat-value lg">{fmtBRL(reserva.online?.valorCobrado)}</div>
+          <div className="stat-value lg">{fmtBRL(reserva.valorCobrado)}</div>
         </div>
         <div style={{ textAlign: 'right' }}>
           <div className="card-title">Quadra separada por</div>
-          <Contagem ate={reserva.online?.expiraEm} />
+          <Contagem ate={reserva.expiraEm} />
         </div>
       </div>
 
@@ -520,7 +556,7 @@ function Pagamento({ reserva, config, demo, metodo, setMetodo, onInformou, onSim
             </button>
           )}
           {demo && (
-            <button className="btn btn-ghost" onClick={() => onSimular('pix')}>
+            <button className="btn btn-ghost" onClick={onSimular}>
               Simular pagamento aprovado
             </button>
           )}
@@ -533,7 +569,7 @@ function Pagamento({ reserva, config, demo, metodo, setMetodo, onInformou, onSim
           {demo ? (
             <>
               <Alert tone="info">Demonstração: o cartão ainda não está ligado a uma conta de pagamentos. Toque abaixo para ver o que acontece quando o pagamento é aprovado.</Alert>
-              <button className="btn btn-primary" onClick={() => onSimular('credito')}>
+              <button className="btn btn-primary" onClick={onSimular}>
                 Simular pagamento com cartão
               </button>
             </>

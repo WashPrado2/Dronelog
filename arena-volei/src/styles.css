@@ -734,3 +734,32 @@ table.tbl th:not(:first-child), table.tbl td:not(:first-child) { text-align: rig
 .pub-bar-inner { max-width: 700px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
 .success-mark { width: 84px; height: 84px; border-radius: 50%; margin: 0 auto; display: flex; align-items: center; justify-content: center; background: var(--gold-grad); color: var(--gold-ink); box-shadow: 0 12px 40px rgba(201, 148, 66, 0.45); }
 .switch-view { margin-left: auto; background: rgba(6, 21, 24, 0.35); color: var(--hero-text); border-color: var(--hero-line); }
+
+/* ---------- Senha do proprietário ---------- */
+.lock {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(24px + env(safe-area-inset-top)) max(20px, env(safe-area-inset-left, 0px)) calc(24px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-right, 0px));
+  background: var(--hero-bg);
+  color: var(--hero-text);
+}
+.lock-inner { width: 100%; max-width: 340px; text-align: center; display: flex; flex-direction: column; align-items: center; }
+.lock-logo { width: 64px; height: 64px; border-radius: 20px; box-shadow: 0 0 0 1px var(--gold-line), 0 12px 30px rgba(0, 0, 0, 0.4); }
+.lock-title { font-family: var(--font-display); font-size: 25px; font-weight: 600; letter-spacing: -0.02em; margin-top: 6px; }
+.lock-sub { color: var(--hero-muted); font-size: 14px; margin-top: 8px; max-width: 30ch; }
+.lock-msg { min-height: 20px; margin-top: 10px; font-size: 13px; font-weight: 700; color: #ff9d92; }
+.lock-foot { margin-top: 22px; font-size: 12px; color: var(--hero-muted); display: flex; align-items: center; gap: 6px; }
+.pin-dots { display: flex; gap: 14px; margin-top: 26px; height: 16px; }
+.pin-dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--hero-line); display: block; transition: background 0.15s, border-color 0.15s; }
+.pin-dots i.on { background: var(--gold-grad); border-color: transparent; }
+.pin-dots.erro { animation: shake 0.35s; }
+.pin-dots.erro i { border-color: #ff9d92; }
+@keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+.pin-pad { display: grid; grid-template-columns: repeat(3, 72px); gap: 14px 22px; margin-top: 16px; justify-content: center; }
+.pin-pad > button, .pin-pad > span { width: 72px; height: 72px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.pin-pad > button { border: 1px solid var(--hero-line); background: rgba(246, 241, 231, 0.06); color: var(--hero-text); font-family: var(--font-display); font-size: 24px; font-weight: 500; transition: background 0.12s; }
+.pin-pad > button:active { background: rgba(227, 184, 103, 0.3); }
+.pin-pad > button.pin-del { border-color: transparent; background: transparent; }
+.pin-link { background: none; border: none; color: rgba(240, 203, 130, 0.95); font-weight: 800; font-size: 13px; }

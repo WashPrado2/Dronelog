@@ -5,7 +5,7 @@ import { useUi } from '../app-context.jsx'
 import { Badge, Empty } from '../components/ui.jsx'
 import { alunosDaTurma, aReceberNoMes, mensalidadesAGerar, resumoFinanceiro, sessoesDoDia, situacaoMensalidade, situacaoPagamento, statusReposicao } from '../lib/domain.js'
 import { addDias, competenciaAtual, diaDaSemana, diffDias, DIAS_SEMANA, DIAS_SEMANA_LONGO, fmtBRL, fmtCompetencia, fmtDiaSemanaData, hoje, horaParaMin, MESES, minParaHora, parseISODate, somar } from '../lib/utils.js'
-import { abrirPaginaPublica } from '../lib/rotas.js'
+import { linkPaginaPublica } from '../lib/rotas.js'
 import { AluguelDetalhe, AluguelForm, tipoQuadraLabel } from '../sheets/Aluguel.jsx'
 import { ChamadaSheet, TurmaForm } from '../sheets/Turma.jsx'
 
@@ -256,7 +256,7 @@ export function Inicio() {
       </section>
 
       {/* Reservas online */}
-      <button className="card card-pad row" style={{ textAlign: 'left', gap: 14, width: '100%', borderColor: 'var(--gold-line)' }} onClick={abrirPaginaPublica}>
+      <a className="card card-pad row" style={{ textAlign: 'left', gap: 14, width: '100%', borderColor: 'var(--gold-line)', color: 'inherit', textDecoration: 'none' }} href={linkPaginaPublica()} target="_blank" rel="noreferrer">
         <div className="icon-tile" style={{ background: 'var(--gold-grad)', color: 'var(--gold-ink)' }}>
           <Globe size={20} />
         </div>
@@ -264,11 +264,11 @@ export function Inicio() {
           <div className="bold">Reservas pelo cliente</div>
           <div className="small muted">
             {onlinePend.length ? `${onlinePend.length} aguardando pagamento · ` : ''}
-            {onlineFuturas.length} confirmada(s) a jogar · ver a página do cliente
+            {onlineFuturas.length} confirmada(s) a jogar · abrir o link dos clientes
           </div>
         </div>
         <ChevronRight size={18} className="faint" />
-      </button>
+      </a>
 
       {/* Caixa do mês */}
       <section>

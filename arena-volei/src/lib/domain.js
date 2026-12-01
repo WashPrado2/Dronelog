@@ -425,62 +425,110 @@ export function valorCobradoOnline(config, valor) {
   return centavos(valor)
 }
 
-/**
- * Horários disponíveis para o cliente num dia: para cada início (de 30 em 30 min),
- * as quadras livres durante toda a duração escolhida.
- */
-export function horariosDisponiveis(state, data, duracao, agora = Date.now()) {
+
+
+// ---------------------------------------------------------------------------
+// Vitrine pública e pedidos de reserva (ver lib/canal-reservas.js)
+// ---------------------------------------------------------------------------
+
+/** Só o que o cliente pode ver: arena, quadras, preços, regras e horários ocupados (sem nomes nem valores pagos). */
+export function montarVitrine(state, agora = Date.now()) {
   const { config } = state
   const r = config.reservaOnline
-  const abre = horaParaMin(config.abertura)
-  const fecha = horaParaMin(config.fechamento)
-  const limite = agora + (Number(r.antecedenciaMinHoras) || 0) * 3600000
-  const out = []
-  for (let ini = abre; ini + duracao <= fecha; ini += 30) {
-    const [y, m, d] = data.split('-').map(Number)
-    const quando = new Date(y, m - 1, d, Math.floor(ini / 60), ini % 60).getTime()
-    if (quando < limite) continue
-    const livres = config.quadras.filter((q) => conflitosQuadra(state, { quadraId: q.id, data, inicio: ini, fim: ini + duracao, agora }).length === 0)
-    if (livres.length) out.push({ hora: minParaHora(ini), inicio: ini, quadras: livres.map((q) => ({ ...q, valor: precoSugeridoAluguel(config, q.id, data, duracao) })) })
+  const de = hoje()
+  const dias = Math.max(1, Number(r.diasAFrente) || 14)
+  const ocupados = []
+  for (let i = 0; i <= dias; i++) {
+    const data = addDias(de, i)
+    for (const s of sessoesDoDia(state, data)) {
+      if (!s.cancelamento) ocupados.push({ quadraId: s.turma.quadraId, data, ini: s.inicio, fim: s.fim })
+    }
+    for (const a of state.alugueis) {
+      if (a.data !== data || !aluguelOcupa(a, agora)) continue
+      const ini = horaParaMin(a.hora)
+      ocupados.push({ quadraId: a.quadraId, data, ini, fim: ini + Number(a.duracao) })
+    }
   }
-  return out
-}
-
-// Pix "copia e cola" (BR Code estático, padrão EMV do Banco Central)
-function campo(id, valor) {
-  return id + String(valor.length).padStart(2, '0') + valor
-}
-
-export function crc16(texto) {
-  let crc = 0xffff
-  for (let i = 0; i < texto.length; i++) {
-    crc ^= texto.charCodeAt(i) << 8
-    for (let b = 0; b < 8; b++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff
+  return {
+    versao: 1,
+    atualizadoEm: new Date(agora).toISOString(),
+    arena: {
+      nome: config.nomeArena,
+      abertura: config.abertura,
+      fechamento: config.fechamento,
+      quadras: config.quadras.map(({ id, nome, tipo }) => ({ id, nome, tipo })),
+      precoAluguel: config.precoAluguel,
+      contato: { whatsapp: config.contato?.whatsapp || '', endereco: config.contato?.endereco || '', instagram: config.contato?.instagram || '' },
+      reservas: {
+        ativa: !!r.ativa,
+        antecedenciaMinHoras: r.antecedenciaMinHoras,
+        diasAFrente: r.diasAFrente,
+        duracoes: r.duracoes,
+        cobranca: r.cobranca,
+        sinalPct: r.sinalPct,
+        prazoPagamentoMin: r.prazoPagamentoMin,
+        pixChave: r.pixChave,
+        pixNome: r.pixNome,
+        pixCidade: r.pixCidade,
+        cartaoAtivo: !!r.cartaoAtivo
+      }
+    },
+    ocupados
   }
-  return crc.toString(16).toUpperCase().padStart(4, '0')
 }
 
-const semAcento = (s, max) =>
-  String(s || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^A-Za-z0-9 .-]/g, '')
-    .trim()
-    .slice(0, max)
+/** Situação de um pedido do cliente, vista pelo lado da arena. */
+export function statusDoPedido(aluguel) {
+  if (!aluguel) return null
+  if (aluguel.status === 'ativo') return 'confirmada'
+  if (aluguel.status === 'cancelado') return 'cancelada'
+  return 'aguardando'
+}
 
-export function gerarPixCopiaECola({ chave, nome, cidade, valor, txid }) {
-  const conta = campo('00', 'br.gov.bcb.pix') + campo('01', String(chave).trim())
-  const id = (String(txid || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 25)) || '***'
-  let payload =
-    campo('00', '01') +
-    campo('26', conta) +
-    campo('52', '0000') +
-    campo('53', '986') +
-    (Number(valor) > 0 ? campo('54', Number(valor).toFixed(2)) : '') +
-    campo('58', 'BR') +
-    campo('59', semAcento(nome, 25) || 'ARENA') +
-    campo('60', semAcento(cidade, 15) || 'BRASIL') +
-    campo('62', campo('05', id))
-  payload += '6304'
-  return payload + crc16(payload)
+/**
+ * Traz para a agenda os pedidos feitos na página pública. O preço é recalculado aqui
+ * (não se confia no valor vindo do cliente) e pedidos que batem com outro horário são recusados.
+ */
+export function importarPedidos(state, pedidos, agora = Date.now()) {
+  let alugueis = state.alugueis
+  let mudou = false
+  const respostas = {}
+  for (const p of pedidos || []) {
+    if (!p?.id) continue
+    const existente = alugueis.find((a) => a.id === p.id)
+    if (!existente) {
+      if (p.status !== 'aguardando' || !(p.expiraEm > agora)) continue
+      const dur = Number(p.duracao) || 60
+      const ini = horaParaMin(p.hora)
+      const quadra = state.config.quadras.find((q) => q.id === p.quadraId)
+      if (!quadra || !state.config.reservaOnline.ativa || conflitosQuadra({ ...state, alugueis }, { quadraId: p.quadraId, data: p.data, inicio: ini, fim: ini + dur, agora }).length) {
+        respostas[p.id] = 'recusada'
+        continue
+      }
+      const valor = precoSugeridoAluguel(state.config, p.quadraId, p.data, dur)
+      alugueis = [
+        {
+          id: p.id,
+          quadraId: p.quadraId,
+          data: p.data,
+          hora: p.hora,
+          duracao: dur,
+          cliente: String(p.cliente || '').trim().slice(0, 80) || 'Cliente',
+          telefone: String(p.telefone || '').slice(0, 30),
+          valor,
+          status: 'aguardando',
+          origem: 'online',
+          obs: '',
+          criadoEm: p.criadoEm || new Date(agora).toISOString(),
+          online: { metodo: p.metodo === 'cartao' ? 'cartao' : 'pix', valorCobrado: valorCobradoOnline(state.config, valor), expiraEm: p.expiraEm, txid: p.txid, informouPagamento: !!p.informouPagamento }
+        },
+        ...alugueis
+      ]
+      mudou = true
+    } else if (existente.status === 'aguardando' && p.informouPagamento && !existente.online?.informouPagamento) {
+      alugueis = alugueis.map((a) => (a.id === p.id ? { ...a, online: { ...a.online, informouPagamento: true, expiraEm: Math.max(a.online?.expiraEm || 0, p.expiraEm || 0) } } : a))
+      mudou = true
+    }
+  }
+  return { state: mudou ? { ...state, alugueis } : state, respostas }
 }

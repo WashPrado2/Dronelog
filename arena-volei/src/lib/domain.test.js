@@ -16,7 +16,9 @@ import {
   situacaoPagamento,
   statusReposicao
 } from './domain.js'
-import { aluguelOcupa, crc16, expirarReservasPendentes, gerarPixCopiaECola, horariosDisponiveis, valorCobradoOnline } from './domain.js'
+import { aluguelOcupa, expirarReservasPendentes, importarPedidos, montarVitrine, statusDoPedido, valorCobradoOnline } from './domain.js'
+import { crc16, gerarPixCopiaECola } from './pix.js'
+import { horariosLivres } from '../publico/disponibilidade.js'
 import { dadosDeExemplo } from './demo.js'
 import { addDias, parseValor, vencimentoNaCompetencia } from './utils.js'
 
@@ -186,13 +188,15 @@ describe('reservas online', () => {
     s.config.reservaOnline.antecedenciaMinHoras = 0
     s.alugueis = [{ id: 'x', quadraId: 'q1', data: TERCA, hora: '08:00', duracao: 60, cliente: 'Zé', status: 'ativo' }]
     const agora = new Date(2026, 11, 1, 7, 0).getTime()
-    const lista = horariosDisponiveis(s, TERCA, 60, agora)
+    const vitrine = montarVitrine(s, agora)
+    const lista = horariosLivres(vitrine, [], TERCA, 60, agora)
     expect(lista[0].hora).toBe('07:00')
-    const oito = lista.find((h) => h.hora === '08:00')
-    expect(oito.quadras.map((q) => q.id)).toEqual(['q2', 'q3', 'q4'])
-    const dezenove = lista.find((h) => h.hora === '19:00') // aula da turma t1 na q1
-    expect(dezenove.quadras.some((q) => q.id === 'q1')).toBe(false)
-    expect(horariosDisponiveis(s, TERCA, 60, new Date(2026, 11, 1, 22, 30).getTime())).toEqual([])
+    expect(lista.find((h) => h.hora === '08:00').quadras.map((q) => q.id)).toEqual(['q2', 'q3', 'q4'])
+    expect(lista.find((h) => h.hora === '19:00').quadras.some((q) => q.id === 'q1')).toBe(false) // aula da turma
+    expect(horariosLivres(vitrine, [], TERCA, 60, new Date(2026, 11, 1, 22, 30).getTime())).toEqual([])
+    // pedido de outro cliente ainda no prazo também segura o horário
+    const pedido = { quadraId: 'q2', data: TERCA, hora: '08:00', duracao: 60, status: 'aguardando', expiraEm: agora + 60000 }
+    expect(horariosLivres(vitrine, [pedido], TERCA, 60, agora).find((h) => h.hora === '08:00').quadras.map((q) => q.id)).toEqual(['q3', 'q4'])
   })
 
   it('cobra sinal quando configurado', () => {
@@ -218,5 +222,43 @@ describe('pix copia e cola', () => {
     expect(comValor).toContain('6009Sao Paulo')
     expect(comValor).toContain('62100506RES123')
     expect(comValor.slice(-4)).toBe(crc16(comValor.slice(0, -4)))
+  })
+})
+
+describe('separação entre arena e clientes', () => {
+  it('a vitrine pública não leva nomes, telefones nem dados financeiros', () => {
+    const s = dadosDeExemplo()
+    const texto = JSON.stringify(montarVitrine(s))
+    for (const a of s.alunos) expect(texto).not.toContain(a.nome)
+    for (const a of s.alugueis) {
+      expect(texto).not.toContain(a.cliente)
+      if (a.telefone) expect(texto).not.toContain(a.telefone)
+    }
+    for (const proibido of ['mensalidade', 'lancamento', 'valorMensalidade', 'reposic', 'presenca', 'professor', 'Prof.', 'obs', 'txid']) {
+      expect(texto.toLowerCase()).not.toContain(proibido.toLowerCase())
+    }
+    const v = JSON.parse(texto)
+    expect(Object.keys(v.ocupados[0]).sort()).toEqual(['data', 'fim', 'ini', 'quadraId'])
+  })
+
+  it('importa pedido do cliente recalculando o preço e recusa horário ocupado', () => {
+    const s = base()
+    const agora = new Date(2026, 11, 1, 7, 0).getTime()
+    const pedido = { id: 'p1', quadraId: 'q3', data: SABADO, hora: '08:00', duracao: 60, cliente: 'Ana', telefone: '11999998888', valor: 1, valorCobrado: 1, metodo: 'pix', txid: 'RESX', expiraEm: agora + 600000, status: 'aguardando' }
+    const r1 = importarPedidos(s, [pedido], agora)
+    const a = r1.state.alugueis[0]
+    expect(a).toMatchObject({ id: 'p1', status: 'aguardando', origem: 'online', valor: s.config.precoAluguel.externa.fimDeSemana })
+    expect(a.online.valorCobrado).toBe(s.config.precoAluguel.externa.fimDeSemana) // ignora o valor enviado pelo cliente
+    expect(statusDoPedido(a)).toBe('aguardando')
+    // segundo pedido no mesmo horário e quadra é recusado
+    const outro = { ...pedido, id: 'p2' }
+    const r2 = importarPedidos(r1.state, [pedido, outro], agora)
+    expect(r2.respostas).toEqual({ p2: 'recusada' })
+    expect(r2.state).toBe(r1.state)
+    // pedido vencido não entra
+    expect(importarPedidos(s, [{ ...pedido, expiraEm: agora - 1 }], agora).state).toBe(s)
+    // aviso de pagamento do cliente chega na arena
+    const r3 = importarPedidos(r1.state, [{ ...pedido, informouPagamento: true }], agora)
+    expect(r3.state.alugueis[0].online.informouPagamento).toBe(true)
   })
 })

@@ -1,13 +1,17 @@
-// Junta o build da versão de teste num único arquivo HTML (CSS e JS embutidos).
+// Junta o build de teste de um app num único arquivo HTML (CSS e JS embutidos).
+// Uso: node scripts/montar-teste.mjs <arena|reservar>
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const dir = 'dist-teste/build/assets'
+const pagina = process.argv[2] === 'reservar' ? 'reservar' : 'arena'
+const dir = `dist-teste/build-${pagina}/assets`
 const arquivos = readdirSync(dir)
 const js = arquivos.filter((f) => f.endsWith('.js')).map((f) => readFileSync(join(dir, f), 'utf8')).join('\n')
 const css = arquivos.filter((f) => f.endsWith('.css')).map((f) => readFileSync(join(dir, f), 'utf8')).join('\n')
+const titulo = pagina === 'reservar' ? 'Reservar Quadra' : 'Arena Vôlei'
+const saida = pagina === 'reservar' ? 'dist-teste/reservar-teste.html' : 'dist-teste/arena-volei-teste.html'
 
-const html = `<title>Arena Vôlei</title>
+const html = `<title>${titulo}</title>
 <meta name="theme-color" content="#061518">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,5 +24,5 @@ ${css}
 ${js.replace(/<\/script/gi, '<\\/script')}
 </script>
 `
-writeFileSync('dist-teste/arena-volei-teste.html', html)
-console.log(`dist-teste/arena-volei-teste.html (${Math.round(html.length / 1024)} KB)`)
+writeFileSync(saida, html)
+console.log(`${saida} (${Math.round(html.length / 1024)} KB)`)

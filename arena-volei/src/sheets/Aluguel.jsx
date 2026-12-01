@@ -3,7 +3,7 @@ import { Ban, CalendarClock, Globe, Pencil, Repeat, Trash2, Undo2 } from 'lucide
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
 import { Alert, Badge, Chips, ConfirmSheet, Field, KV, MoneyInput, Sheet, WhatsAppButton } from '../components/ui.jsx'
-import { FORMAS_PAGAMENTO, formaLabel } from '../lib/constants.js'
+import { FORMAS_PAGAMENTO, formaLabel, tipoQuadraLabel } from '../lib/constants.js'
 import { conflitosQuadra, descricaoAluguel, precoSugeridoAluguel, situacaoPagamento } from '../lib/domain.js'
 import { addDias, fmtBRL, fmtData, fmtDiaSemanaData, fmtDuracao, hoje, horaParaMin, minParaHora, newId, primeiroNome } from '../lib/utils.js'
 import { PagamentoSheet } from './Pagamento.jsx'
@@ -22,9 +22,7 @@ export function horariosDoDia(config, passo = 30) {
   return out
 }
 
-export function tipoQuadraLabel(tipo) {
-  return tipo === 'externa' ? 'Externa' : 'Coberta'
-}
+export { tipoQuadraLabel }
 
 export function AluguelForm({ aluguelId, inicial = {} }) {
   const { state, salvarAlugueis, registrarPagamento } = useArena()

@@ -4,7 +4,9 @@ import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
 import { Alert, Chips, ConfirmSheet, CopiarSheet, Field, MoneyInput, Segmented } from '../components/ui.jsx'
 import { baixarArquivo, emMoldura, fmtDuracao, hoje, newId } from '../lib/utils.js'
-import { abrirPaginaPublica, linkPaginaPublica } from '../lib/rotas.js'
+import { linkPaginaPublica } from '../lib/rotas.js'
+import { useAcesso } from '../components/Bloqueio.jsx'
+import { acessoAtual, conferirSenha, criarSenha, definirBloqueioAutomatico } from '../lib/acesso.js'
 import { horariosDoDia } from '../sheets/Aluguel.jsx'
 
 export function Ajustes() {
@@ -119,11 +121,14 @@ export function Ajustes() {
 
       <section className="card card-pad stack" style={{ borderColor: 'var(--gold-line)' }}>
         <div className="card-title">Reservas online (página do cliente)</div>
-        <div className="small muted">Seus clientes escolhem o horário, pagam e a reserva cai direto na agenda.</div>
+        <div className="small muted">
+          É um endereço separado deste app. O cliente vê só as quadras, os preços e os horários livres, e faz o pagamento. Ele não vê nomes de outros clientes, alunos nem nada do caixa.
+        </div>
+        <div className="pix-code" style={{ fontFamily: 'var(--font)' }}>{linkPaginaPublica()}</div>
         <div className="grid-2">
-          <button className="btn btn-primary btn-sm" onClick={abrirPaginaPublica}>
+          <a className="btn btn-primary btn-sm" href={linkPaginaPublica()} target="_blank" rel="noreferrer">
             <Globe size={15} /> Abrir página
-          </button>
+          </a>
           <button
             className="btn btn-secondary btn-sm"
             onClick={() => {
@@ -187,6 +192,8 @@ export function Ajustes() {
           <b>Pix:</b> o cliente paga direto na sua chave e você confirma no app quando o dinheiro cair. <b>Cartão e confirmação automática</b> precisam de uma conta no Mercado Pago (ou similar) ligada ao app.
         </Alert>
       </section>
+
+      <AcessoProprietario />
 
       <section className="card card-pad stack">
         <div className="card-title">Contato (aparece para o cliente)</div>
@@ -389,5 +396,78 @@ function ColarBackup({ onRestaurar }) {
         </button>
       </div>
     </div>
+  )
+}
+
+function AcessoProprietario() {
+  const { bloquear, atualizarAcesso } = useAcesso()
+  const { avisar } = useUi()
+  const [aberto, setAberto] = useState(false)
+  const [atual, setAtual] = useState('')
+  const [nova, setNova] = useState('')
+  const [conf, setConf] = useState('')
+  const [erro, setErro] = useState('')
+  const acesso = acessoAtual()
+  const so = (v) => v.replace(/\D/g, '').slice(0, 6)
+
+  const trocar = async () => {
+    if (!(await conferirSenha(atual))) return setErro('A senha atual está errada.')
+    if (nova.length < 4) return setErro('A nova senha precisa ter de 4 a 6 números.')
+    if (nova !== conf) return setErro('A confirmação não confere.')
+    await criarSenha(nova, acesso?.autoMin ?? 10)
+    atualizarAcesso()
+    setAberto(false)
+    setAtual('')
+    setNova('')
+    setConf('')
+    setErro('')
+    avisar('Senha alterada')
+  }
+
+  return (
+    <section className="card card-pad stack">
+      <div className="card-title">Acesso do proprietário</div>
+      <div className="small muted">Este app (agenda, alunos, caixa e ajustes) só abre com a sua senha.</div>
+      <Field label="Bloquear sozinho depois de">
+        <Chips
+          options={[
+            { id: 5, label: '5 min' },
+            { id: 10, label: '10 min' },
+            { id: 30, label: '30 min' },
+            { id: 0, label: 'Nunca' }
+          ]}
+          value={acesso?.autoMin ?? 10}
+          onChange={(v) => {
+            definirBloqueioAutomatico(v)
+            atualizarAcesso()
+          }}
+        />
+      </Field>
+      {aberto ? (
+        <div className="stack-sm">
+          <input id="senha-atual" className="input num" type="password" inputMode="numeric" placeholder="Senha atual" value={atual} onChange={(e) => setAtual(so(e.target.value))} />
+          <input id="senha-nova" className="input num" type="password" inputMode="numeric" placeholder="Nova senha (4 a 6 números)" value={nova} onChange={(e) => setNova(so(e.target.value))} />
+          <input id="senha-conf" className="input num" type="password" inputMode="numeric" placeholder="Repita a nova senha" value={conf} onChange={(e) => setConf(so(e.target.value))} />
+          {erro && <div className="field-error">{erro}</div>}
+          <div className="row">
+            <button className="btn btn-secondary btn-sm" onClick={() => setAberto(false)}>
+              Cancelar
+            </button>
+            <button className="btn btn-primary btn-sm" onClick={trocar}>
+              Salvar nova senha
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="grid-2">
+          <button className="btn btn-secondary btn-sm" onClick={() => setAberto(true)}>
+            Trocar senha
+          </button>
+          <button className="btn btn-secondary btn-sm" onClick={bloquear}>
+            Bloquear agora
+          </button>
+        </div>
+      )}
+    </section>
   )
 }

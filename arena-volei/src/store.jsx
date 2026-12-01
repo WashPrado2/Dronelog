@@ -5,6 +5,9 @@ import {
   aplicarPresenca,
   descricaoAluguel,
   expirarReservasPendentes,
+  importarPedidos,
+  montarVitrine,
+  statusDoPedido,
   desfazerCancelamentoAula,
   estadoInicial,
   indicePagamentos,
@@ -14,6 +17,7 @@ import {
 } from './lib/domain.js'
 import { centavos, hoje, newId } from './lib/utils.js'
 import { dadosDeExemplo } from './lib/demo.js'
+import { CHAVE_PEDIDOS, CHAVE_VITRINE, gravarJSON, lerJSON } from './lib/canal-reservas.js'
 
 const STORAGE_KEY = 'arena_volei_v2'
 const CHAVE_ANTIGA = 'arena_volei_v1'
@@ -233,6 +237,45 @@ export function ArenaProvider({ children }) {
     const t = setInterval(tick, 30000)
     return () => clearInterval(t)
   }, [])
+
+  // Publica a vitrine (só horários ocupados, preços e regras) para a página de reservas
+  useEffect(() => {
+    gravarJSON(CHAVE_VITRINE, montarVitrine(state))
+  }, [state.alugueis, state.turmas, state.cancelamentos, state.config])
+
+  // Traz os pedidos feitos pelos clientes e devolve a eles a situação de cada um
+  useEffect(() => {
+    const sincronizar = () => {
+      const pedidos = lerJSON(CHAVE_PEDIDOS, [])
+      if (!Array.isArray(pedidos) || !pedidos.length) return
+      const { respostas } = importarPedidos(ref.current, pedidos)
+      setState((s) => importarPedidos(s, pedidos).state)
+      if (Object.keys(respostas).length) gravarJSON(CHAVE_PEDIDOS, pedidos.map((p) => (respostas[p.id] ? { ...p, status: respostas[p.id] } : p)))
+    }
+    sincronizar()
+    const t = setInterval(sincronizar, 5000)
+    const onStorage = (e) => e.key === CHAVE_PEDIDOS && sincronizar()
+    window.addEventListener('storage', onStorage)
+    return () => {
+      clearInterval(t)
+      window.removeEventListener('storage', onStorage)
+    }
+  }, [])
+
+  useEffect(() => {
+    const pedidos = lerJSON(CHAVE_PEDIDOS, [])
+    if (!Array.isArray(pedidos) || !pedidos.length) return
+    let mudou = false
+    const novos = pedidos.map((p) => {
+      const st = statusDoPedido(state.alugueis.find((a) => a.id === p.id))
+      if (st && st !== p.status && p.status !== 'recusada') {
+        mudou = true
+        return { ...p, status: st }
+      }
+      return p
+    })
+    if (mudou) gravarJSON(CHAVE_PEDIDOS, novos)
+  }, [state.alugueis])
 
   // Mantém abas/janelas do mesmo navegador sincronizadas (ex.: página de reserva aberta noutra aba)
   useEffect(() => {
