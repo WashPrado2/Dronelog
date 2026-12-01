@@ -1,4 +1,4 @@
-# 🏐 Arena Vôlei — Gestão de arena de vôlei de areia
+# 🏐 Arena Vôlei — Gestão e reservas para arena de vôlei de areia
 
 App para celular (funciona offline e pode ser instalado na tela inicial) para administrar uma arena de vôlei de areia:
 aulas dos mensalistas, reposições, aulas experimentais e avulsas, aluguel das quadras e o financeiro.
@@ -56,6 +56,15 @@ Já vem configurado com **4 quadras de areia — 2 cobertas e 2 externas**. Nome
 - Lista do que ainda falta receber (inclusive atrasados de meses anteriores).
 - Exporta os lançamentos do mês em planilha (CSV, abre no Excel / Google Planilhas).
 
+### Reserva online pelo cliente
+- Página pública no endereço do app com **`#reservar`** no final (ex.: `https://sua-arena.vercel.app/#reservar`). Copie o link em *Ajustes → Reservas online* e coloque no Instagram e no WhatsApp.
+- O cliente escolhe o **dia**, a **duração**, vê só os **horários livres**, escolhe a **quadra** (com o preço) e informa nome e WhatsApp.
+- **Pix:** o app gera o QR Code e o "copia e cola" no padrão do Banco Central, direto na **chave Pix da arena** (sem taxa de intermediário).
+  O horário fica separado por alguns minutos (configurável) esperando o pagamento; a arena confirma no app quando o dinheiro cai.
+- Pode cobrar o **valor total** ou só um **sinal** (%), com antecedência mínima e limite de dias à frente.
+- A reserva aparece na agenda da arena como "Pix pendente" e, depois de confirmada, entra no caixa automaticamente.
+- **Cartão e confirmação automática do Pix** dependem de uma conta num serviço de pagamentos (ex.: Mercado Pago) ligada a um servidor — ver abaixo.
+
 ### Tela inicial
 - O que acontece hoje na arena, resumo do mês e alertas: mensalidades atrasadas, aluguéis jogados e não pagos,
   reposições para agendar, experimentais para dar retorno e reservas do próximo fim de semana.
@@ -75,6 +84,15 @@ Se mais de uma pessoa precisar lançar ao mesmo tempo, o próximo passo é ligar
 (por exemplo Supabase ou Firebase, que têm plano gratuito). O código já está organizado para essa troca.
 
 ---
+
+## 💳 Para ativar cartão e confirmação automática
+
+Hoje o Pix cai direto na chave da arena e a confirmação é feita no app. Para o cliente pagar com **cartão** e a reserva
+se confirmar **sozinha** quando o pagamento for aprovado, faltam duas peças:
+
+1. **Banco de dados na nuvem** (ex.: Supabase, plano gratuito): para a reserva feita no celular do cliente aparecer na hora no celular da arena.
+2. **Conta num serviço de pagamentos** (ex.: Mercado Pago, Asaas, Pagar.me) em nome da arena (CPF ou CNPJ). O app abre o checkout seguro
+   deles para cartão, e eles avisam o servidor quando o pagamento é aprovado. Cada serviço cobra uma taxa por transação.
 
 ## 🚀 Como publicar online (grátis)
 

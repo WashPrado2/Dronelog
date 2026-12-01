@@ -3,6 +3,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import {
   aplicarCancelamentoAula,
   aplicarPresenca,
+  descricaoAluguel,
+  expirarReservasPendentes,
   desfazerCancelamentoAula,
   estadoInicial,
   indicePagamentos,
@@ -13,13 +15,22 @@ import {
 import { centavos, hoje, newId } from './lib/utils.js'
 import { dadosDeExemplo } from './lib/demo.js'
 
-const STORAGE_KEY = 'arena_volei_v1'
+const STORAGE_KEY = 'arena_volei_v2'
+const CHAVE_ANTIGA = 'arena_volei_v1'
 const ArenaCtx = createContext(null)
 
 function carregar() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) return normalizarEstado(JSON.parse(raw))
+    // dados da versão anterior: mantém tudo e passa a usar o visual novo
+    const antigo = localStorage.getItem(CHAVE_ANTIGA)
+    if (antigo) {
+      const obj = JSON.parse(antigo)
+      if (obj.exemplo) return { ...dadosDeExemplo(), exemplo: true }
+      if (obj.config?.tema === 'auto') obj.config.tema = 'dark'
+      return normalizarEstado(obj)
+    }
   } catch {
     /* armazenamento indisponível: segue sem dados salvos */
   }
@@ -112,6 +123,57 @@ function criarAcoes(setState, getState) {
     excluirAluguel: (id) =>
       set((s) => ({ ...s, alugueis: s.alugueis.filter((a) => a.id !== id), lancamentos: s.lancamentos.filter((l) => l.ref?.id !== id) })),
 
+    // Reservas feitas pelo cliente na página pública ---------------------------
+    criarReservaOnline: ({ quadraId, data, hora, duracao, cliente, telefone, valor, valorCobrado, metodo }) => {
+      const s0 = getState()
+      const id = newId()
+      const prazo = Number(s0.config.reservaOnline.prazoPagamentoMin) || 15
+      const item = {
+        id,
+        quadraId,
+        data,
+        hora,
+        duracao,
+        cliente: cliente.trim(),
+        telefone,
+        valor: centavos(valor),
+        status: 'aguardando',
+        origem: 'online',
+        obs: '',
+        criadoEm: new Date().toISOString(),
+        online: { metodo, valorCobrado: centavos(valorCobrado), expiraEm: Date.now() + prazo * 60000, txid: 'RES' + id.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(-12) }
+      }
+      set((s) => ({ ...s, alugueis: [item, ...s.alugueis] }))
+      return item
+    },
+    /** Cliente disse que já pagou o Pix: segura o horário por mais 2h até a arena conferir. */
+    clienteInformouPagamento: (id) =>
+      set((s) => ({
+        ...s,
+        alugueis: s.alugueis.map((a) => (a.id === id && a.status === 'aguardando' ? { ...a, online: { ...a.online, informouPagamento: true, expiraEm: Date.now() + 2 * 3600000 } } : a))
+      })),
+    confirmarPagamentoOnline: (id, forma) =>
+      set((s) => {
+        const a = s.alugueis.find((x) => x.id === id)
+        if (!a || a.status !== 'aguardando') return s
+        const lanc = {
+          id: newId(),
+          tipo: 'entrada',
+          categoria: 'aluguel',
+          valor: centavos(a.online?.valorCobrado ?? a.valor),
+          forma: forma || a.online?.metodo || 'pix',
+          data: hoje(),
+          descricao: descricaoAluguel(a, s.config) + ' (online)',
+          ref: { tipo: 'aluguel', id: a.id },
+          criadoEm: new Date().toISOString()
+        }
+        return {
+          ...s,
+          lancamentos: [lanc, ...s.lancamentos],
+          alugueis: s.alugueis.map((x) => (x.id === id ? { ...x, status: 'ativo', online: { ...x.online, pagoEm: new Date().toISOString() } } : x))
+        }
+      }),
+
     // Aulas experimentais e avulsas -------------------------------------------
     salvarExtra: (e) => {
       const item = { status: 'agendada', ...e, id: e.id || newId(), valor: centavos(e.valor) }
@@ -163,6 +225,28 @@ export function ArenaProvider({ children }) {
   }, [state])
 
   const acoes = useMemo(() => criarAcoes(setState, () => ref.current), [])
+
+  // Libera horários de reservas online que não foram pagas no prazo
+  useEffect(() => {
+    const tick = () => setState((s) => expirarReservasPendentes(s))
+    tick()
+    const t = setInterval(tick, 30000)
+    return () => clearInterval(t)
+  }, [])
+
+  // Mantém abas/janelas do mesmo navegador sincronizadas (ex.: página de reserva aberta noutra aba)
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key !== STORAGE_KEY || !e.newValue) return
+      try {
+        setState(normalizarEstado(JSON.parse(e.newValue)))
+      } catch {
+        /* ignora */
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
   const idx = useMemo(() => indicePagamentos(state.lancamentos), [state.lancamentos])
   const value = useMemo(() => ({ state, idx, erroSalvar, ...acoes }), [state, idx, erroSalvar, acoes])
 

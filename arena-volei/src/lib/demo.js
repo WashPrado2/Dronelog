@@ -1,7 +1,7 @@
 // Dados de exemplo, montados em volta da data de hoje, para conhecer o app.
 import { DEFAULT_CONFIG } from './constants.js'
-import { aplicarPresenca, descricaoAluguel, descricaoExtra, descricaoMensalidade, estadoInicial, mensalidadesAGerar, precoSugeridoAluguel, proximasDatasDaTurma } from './domain.js'
-import { addDias, addMeses, competenciaAtual, diaDaSemana, hoje, newId } from './utils.js'
+import { aplicarPresenca, conflitosQuadra, descricaoAluguel, descricaoExtra, descricaoMensalidade, estadoInicial, mensalidadesAGerar, precoSugeridoAluguel, proximasDatasDaTurma } from './domain.js'
+import { addDias, addMeses, competenciaAtual, diaDaSemana, hoje, horaParaMin, newId } from './utils.js'
 
 export function dadosDeExemplo() {
   const h = hoje()
@@ -9,6 +9,8 @@ export function dadosDeExemplo() {
   let s = estadoInicial()
   s.config = structuredClone(DEFAULT_CONFIG)
   s.config.nomeArena = 'Arena Pé na Areia'
+  s.config.contato = { whatsapp: '11999990000', endereco: 'Rua das Gaivotas, 120 · São Paulo', instagram: '@arenapenaareia' }
+  s.config.reservaOnline = { ...s.config.reservaOnline, pixNome: 'Arena Pe na Areia', pixCidade: 'Sao Paulo' }
 
   const turmas = [
     { id: 't1', nome: 'Iniciante manhã', nivel: 'iniciante', professor: 'Prof. Carla', quadraId: 'q1', dias: [2, 4], hora: '07:00', duracao: 60, capacidade: 12, ativa: true },
@@ -92,6 +94,24 @@ export function dadosDeExemplo() {
       if (data < h) pagar({ tipo: 'aluguel', id: a.id }, 'aluguel', a.valor, data, descricaoAluguel(a, s.config), j % 2 ? 'dinheiro' : 'pix')
       else if (j % 2 === 0) pagar({ tipo: 'aluguel', id: a.id }, 'aluguel', Math.round(a.valor / 2), addDias(h, -1), descricaoAluguel(a, s.config) + ' (sinal)')
     })
+  }
+
+  // Reservas feitas pelos clientes na página pública
+  const sab = addDias(h, ((6 - diaDaSemana(h)) % 7) || 7)
+  const online = [
+    { cliente: 'Beatriz Antunes', telefone: '11981112222', data: sab, hora: '12:00', quadraId: 'q4', pago: true },
+    { cliente: 'Pedro Lacerda', telefone: '11983334444', data: addDias(sab, 1), hora: '11:00', quadraId: 'q2', pago: false }
+  ]
+  for (const o of online) {
+    const valor = precoSugeridoAluguel(s.config, o.quadraId, o.data, 60)
+    const a = {
+      id: newId(), quadraId: o.quadraId, data: o.data, hora: o.hora, duracao: 60, cliente: o.cliente, telefone: o.telefone, valor,
+      status: o.pago ? 'ativo' : 'aguardando', origem: 'online', obs: '', criadoEm: new Date().toISOString(),
+      online: { metodo: 'pix', valorCobrado: valor, expiraEm: Date.now() + 2 * 3600000, txid: 'RES' + newId().toUpperCase().slice(-10), informouPagamento: !o.pago }
+    }
+    if (conflitosQuadra(s, { quadraId: a.quadraId, data: a.data, inicio: horaParaMin(a.hora), fim: horaParaMin(a.hora) + 60 }).length) continue
+    s.alugueis.push(a)
+    if (o.pago) pagar({ tipo: 'aluguel', id: a.id }, 'aluguel', valor, h, descricaoAluguel(a, s.config) + ' (online)', 'pix')
   }
 
   // Aulas experimentais e avulsas

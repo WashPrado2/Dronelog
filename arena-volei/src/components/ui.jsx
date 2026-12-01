@@ -98,6 +98,34 @@ export function Segmented({ options, value, onChange }) {
   )
 }
 
+/** Abas da página (texto com sublinhado dourado). */
+export function Tabs({ options, value, onChange }) {
+  return (
+    <div className="tabs" role="tablist">
+      {options.map((o) => (
+        <button type="button" key={o.id} role="tab" aria-selected={value === o.id} className={`tab ${value === o.id ? 'on' : ''}`} onClick={() => onChange(o.id)}>
+          {o.label}
+          {o.count ? <span className="count">{o.count}</span> : null}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Cabeçalho das telas: sobretítulo, título grande e ações à direita. */
+export function PageHead({ eyebrow, title, sub, children }) {
+  return (
+    <div className="page-head">
+      <div className="grow">
+        {eyebrow && <div className="eyebrow">{eyebrow}</div>}
+        <h1 className="page-title">{title}</h1>
+        {sub && <div className="page-sub">{sub}</div>}
+      </div>
+      {children}
+    </div>
+  )
+}
+
 export function Badge({ tone = 'neutral', children, icon: Icon }) {
   return (
     <span className={`badge badge-${tone}`}>
@@ -165,7 +193,12 @@ export function Avatar({ nome, tone }) {
     .map((p) => p[0])
     .join('')
     .toUpperCase()
-  const style = tone === 'accent' ? { background: 'var(--accent-soft)', color: 'var(--accent)' } : tone === 'info' ? { background: 'var(--info-soft)', color: 'var(--info)' } : undefined
+  const style =
+    tone === 'accent'
+      ? { background: 'var(--gold-soft)', color: 'var(--gold-text)', boxShadow: 'inset 0 0 0 1px var(--gold-line)' }
+      : tone === 'info'
+        ? { background: 'var(--info-soft)', color: 'var(--info)', boxShadow: 'inset 0 0 0 1px var(--info-soft)' }
+        : undefined
   return (
     <div className="avatar" style={style} aria-hidden="true">
       {ini}

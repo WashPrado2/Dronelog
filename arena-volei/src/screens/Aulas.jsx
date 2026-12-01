@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ChevronRight, Plus, RotateCcw, Sparkles, Users } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
-import { Avatar, Badge, Chips, Empty, Segmented } from '../components/ui.jsx'
+import { Avatar, Badge, Chips, Empty, PageHead, Segmented, Tabs } from '../components/ui.jsx'
 import { nivelLabel } from '../lib/constants.js'
 import { alunosDaTurma, ocupacaoSessao, sessoesDoDia, situacaoPagamento, statusReposicao } from '../lib/domain.js'
 import { competenciaAtual, competenciaDe, diffDias, fmtDataCurta, fmtDiaSemanaData, hoje, minParaHora } from '../lib/utils.js'
@@ -14,6 +14,8 @@ import { ChamadaSheet, TurmaDetalhe, TurmaForm } from '../sheets/Turma.jsx'
 
 export function Aulas() {
   const { rota } = useUi()
+  const { state } = useArena()
+  const pendentes = state.reposicoes.filter((r) => statusReposicao(r, hoje()) === 'pendente').length
   const [aba, setAba] = useState(rota.params.aba || 'turmas')
   useEffect(() => {
     if (rota.params.aba) setAba(rota.params.aba)
@@ -21,12 +23,12 @@ export function Aulas() {
 
   return (
     <div className="stack">
-      <div className="page-title">Aulas</div>
-      <Segmented
+      <PageHead eyebrow="Mensalistas e convidados" title="Aulas" />
+      <Tabs
         options={[
           { id: 'turmas', label: 'Turmas' },
-          { id: 'reposicoes', label: 'Reposições' },
-          { id: 'extras', label: 'Experim. e avulsas' }
+          { id: 'reposicoes', label: 'Reposições', count: pendentes },
+          { id: 'extras', label: 'Experimentais e avulsas' }
         ]}
         value={aba}
         onChange={setAba}

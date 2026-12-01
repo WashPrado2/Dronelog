@@ -73,7 +73,7 @@ export function motivoReposicaoLabel(id) {
 
 export const DEFAULT_CONFIG = {
   nomeArena: 'Arena Vôlei',
-  tema: 'auto',
+  tema: 'dark',
   quadras: [
     { id: 'q1', nome: 'Quadra 1', tipo: 'interna' },
     { id: 'q2', nome: 'Quadra 2', tipo: 'interna' },
@@ -95,6 +95,21 @@ export const DEFAULT_CONFIG = {
     { id: 'p3', nome: '3x por semana', aulasSemana: 3, valor: 360 }
   ],
   diaVencimentoPadrao: 10,
+  contato: { whatsapp: '', endereco: '', instagram: '' },
+  // Página pública onde o cliente reserva e paga a quadra
+  reservaOnline: {
+    ativa: true,
+    antecedenciaMinHoras: 2, // não deixa reservar em cima da hora
+    diasAFrente: 14,
+    duracoes: [60, 90, 120],
+    cobranca: 'total', // 'total' ou 'sinal'
+    sinalPct: 50,
+    prazoPagamentoMin: 15, // tempo que o horário fica segurado esperando o Pix
+    pixChave: '',
+    pixNome: '',
+    pixCidade: '',
+    cartaoAtivo: false // cartão depende de uma conta no Mercado Pago (ou similar)
+  },
   reposicao: {
     validadeDias: 30,
     gerarAoMarcarFalta: true,

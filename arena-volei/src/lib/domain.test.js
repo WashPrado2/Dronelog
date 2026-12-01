@@ -16,6 +16,7 @@ import {
   situacaoPagamento,
   statusReposicao
 } from './domain.js'
+import { aluguelOcupa, crc16, expirarReservasPendentes, gerarPixCopiaECola, horariosDisponiveis, valorCobradoOnline } from './domain.js'
 import { dadosDeExemplo } from './demo.js'
 import { addDias, parseValor, vencimentoNaCompetencia } from './utils.js'
 
@@ -166,5 +167,56 @@ describe('dados de exemplo', () => {
       const ini = hh * 60 + mm
       expect(conflitosQuadra(s, { quadraId: a.quadraId, data: a.data, inicio: ini, fim: ini + a.duracao, ignorarAluguelId: a.id })).toEqual([])
     }
+  })
+})
+
+describe('reservas online', () => {
+  it('reserva aguardando pagamento segura a quadra só até o prazo', () => {
+    const a = { status: 'aguardando', online: { expiraEm: 1000 } }
+    expect(aluguelOcupa(a, 999)).toBe(true)
+    expect(aluguelOcupa(a, 1000)).toBe(false)
+    const s = { ...base(), alugueis: [{ id: 'r', ...a, quadraId: 'q1', data: SABADO, hora: '08:00', duracao: 60, cliente: 'X' }] }
+    const exp = expirarReservasPendentes(s, 2000)
+    expect(exp.alugueis[0].status).toBe('cancelado')
+    expect(expirarReservasPendentes(s, 10)).toBe(s) // nada mudou
+  })
+
+  it('lista horários livres respeitando aulas, aluguéis e antecedência', () => {
+    const s = base()
+    s.config.reservaOnline.antecedenciaMinHoras = 0
+    s.alugueis = [{ id: 'x', quadraId: 'q1', data: TERCA, hora: '08:00', duracao: 60, cliente: 'Zé', status: 'ativo' }]
+    const agora = new Date(2026, 11, 1, 7, 0).getTime()
+    const lista = horariosDisponiveis(s, TERCA, 60, agora)
+    expect(lista[0].hora).toBe('07:00')
+    const oito = lista.find((h) => h.hora === '08:00')
+    expect(oito.quadras.map((q) => q.id)).toEqual(['q2', 'q3', 'q4'])
+    const dezenove = lista.find((h) => h.hora === '19:00') // aula da turma t1 na q1
+    expect(dezenove.quadras.some((q) => q.id === 'q1')).toBe(false)
+    expect(horariosDisponiveis(s, TERCA, 60, new Date(2026, 11, 1, 22, 30).getTime())).toEqual([])
+  })
+
+  it('cobra sinal quando configurado', () => {
+    const { config } = base()
+    expect(valorCobradoOnline(config, 150)).toBe(150)
+    config.reservaOnline.cobranca = 'sinal'
+    config.reservaOnline.sinalPct = 50
+    expect(valorCobradoOnline(config, 150)).toBe(75)
+  })
+})
+
+describe('pix copia e cola', () => {
+  it('CRC16 confere com o valor de referência', () => {
+    expect(crc16('123456789')).toBe('29B1')
+  })
+
+  it('gera o BR Code no formato do Banco Central', () => {
+    const codigo = gerarPixCopiaECola({ chave: '123e4567-e12b-12d1-a456-426655440000', nome: 'Fulano de Tal', cidade: 'BRASILIA', valor: 0 })
+    expect(codigo).toBe('00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865802BR5913Fulano de Tal6008BRASILIA62070503***63041D3D')
+    const comValor = gerarPixCopiaECola({ chave: 'arena@exemplo.com', nome: 'Arena Pé na Areia', cidade: 'São Paulo', valor: 150, txid: 'RES-123' })
+    expect(comValor).toContain('5406150.00')
+    expect(comValor).toContain('5917Arena Pe na Areia')
+    expect(comValor).toContain('6009Sao Paulo')
+    expect(comValor).toContain('62100506RES123')
+    expect(comValor.slice(-4)).toBe(crc16(comValor.slice(0, -4)))
   })
 })

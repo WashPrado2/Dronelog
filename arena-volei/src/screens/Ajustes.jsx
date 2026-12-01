@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
-import { ArrowLeft, Database, Download, Plus, Trash2, Upload } from 'lucide-react'
+import { ArrowLeft, Copy, Database, Download, Globe, Plus, Trash2, Upload } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
-import { Alert, ConfirmSheet, CopiarSheet, Field, MoneyInput, Segmented } from '../components/ui.jsx'
-import { baixarArquivo, emMoldura, hoje, newId } from '../lib/utils.js'
+import { Alert, Chips, ConfirmSheet, CopiarSheet, Field, MoneyInput, Segmented } from '../components/ui.jsx'
+import { baixarArquivo, emMoldura, fmtDuracao, hoje, newId } from '../lib/utils.js'
+import { abrirPaginaPublica, linkPaginaPublica } from '../lib/rotas.js'
 import { horariosDoDia } from '../sheets/Aluguel.jsx'
 
 export function Ajustes() {
@@ -17,6 +18,9 @@ export function Ajustes() {
   const setPlano = (id, patch) => salvarConfig({ planos: config.planos.map((p) => (p.id === id ? { ...p, ...patch } : p)) })
   const setPreco = (tipo, dia, v) => salvarConfig({ precoAluguel: { ...config.precoAluguel, [tipo]: { ...config.precoAluguel[tipo], [dia]: v } } })
   const setRepo = (patch) => salvarConfig({ reposicao: { ...config.reposicao, ...patch } })
+  const ro = config.reservaOnline
+  const setRo = (patch) => salvarConfig({ reservaOnline: { ...config.reservaOnline, ...patch } })
+  const setContato = (patch) => salvarConfig({ contato: { ...config.contato, ...patch } })
 
   const exportar = () => {
     const json = JSON.stringify(state, null, 2)
@@ -73,7 +77,10 @@ export function Ajustes() {
         <button className="icon-btn" onClick={() => navegar('inicio')} aria-label="Voltar">
           <ArrowLeft size={18} />
         </button>
-        <div className="page-title">Ajustes</div>
+        <div>
+          <div className="eyebrow">Configurações</div>
+          <div className="page-title">Ajustes</div>
+        </div>
       </div>
 
       <section className="card card-pad stack">
@@ -107,6 +114,92 @@ export function Ajustes() {
             value={config.tema || 'auto'}
             onChange={(v) => salvarConfig({ tema: v })}
           />
+        </Field>
+      </section>
+
+      <section className="card card-pad stack" style={{ borderColor: 'var(--gold-line)' }}>
+        <div className="card-title">Reservas online (página do cliente)</div>
+        <div className="small muted">Seus clientes escolhem o horário, pagam e a reserva cai direto na agenda.</div>
+        <div className="grid-2">
+          <button className="btn btn-primary btn-sm" onClick={abrirPaginaPublica}>
+            <Globe size={15} /> Abrir página
+          </button>
+          <button
+            className="btn btn-secondary btn-sm"
+            onClick={() => {
+              const link = linkPaginaPublica()
+              try {
+                navigator.clipboard.writeText(link).then(() => avisar('Link copiado'), () => abrirSheet(() => <CopiarSheet title="Link de reservas" texto={link} />))
+              } catch {
+                abrirSheet(() => <CopiarSheet title="Link de reservas" texto={link} />)
+              }
+            }}
+          >
+            <Copy size={15} /> Copiar link
+          </button>
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={ro.ativa} onChange={(e) => setRo({ ativa: e.target.checked })} />
+          <span>Aceitar reservas pela página</span>
+        </label>
+        <div className="grid-2">
+          <Field label="Chave Pix da arena">
+            <input className="input" value={ro.pixChave} onChange={(e) => setRo({ pixChave: e.target.value })} placeholder="CNPJ, e-mail, celular..." />
+          </Field>
+          <Field label="Nome do recebedor">
+            <input className="input" value={ro.pixNome} onChange={(e) => setRo({ pixNome: e.target.value })} placeholder={config.nomeArena} />
+          </Field>
+        </div>
+        <Field label="Cidade (aparece no Pix)">
+          <input className="input" value={ro.pixCidade} onChange={(e) => setRo({ pixCidade: e.target.value })} placeholder="São Paulo" />
+        </Field>
+        {!ro.pixChave && <Alert>Sem chave Pix cadastrada, a página não aceita reservas (fica só o botão do WhatsApp).</Alert>}
+        <Field label="O cliente paga na reserva">
+          <Segmented
+            options={[
+              { id: 'total', label: 'Valor total' },
+              { id: 'sinal', label: 'Só o sinal' }
+            ]}
+            value={ro.cobranca}
+            onChange={(v) => setRo({ cobranca: v })}
+          />
+        </Field>
+        <div className="grid-2">
+          {ro.cobranca === 'sinal' && (
+            <Field label="Sinal (%)">
+              <input className="input num" type="number" min={10} max={100} inputMode="numeric" value={ro.sinalPct} onChange={(e) => setRo({ sinalPct: Number(e.target.value) })} />
+            </Field>
+          )}
+          <Field label="Prazo para pagar (min)">
+            <input className="input num" type="number" min={5} inputMode="numeric" value={ro.prazoPagamentoMin} onChange={(e) => setRo({ prazoPagamentoMin: Number(e.target.value) })} />
+          </Field>
+          <Field label="Antecedência mínima (h)">
+            <input className="input num" type="number" min={0} inputMode="numeric" value={ro.antecedenciaMinHoras} onChange={(e) => setRo({ antecedenciaMinHoras: Number(e.target.value) })} />
+          </Field>
+          <Field label="Reservar até (dias)">
+            <input className="input num" type="number" min={1} inputMode="numeric" value={ro.diasAFrente} onChange={(e) => setRo({ diasAFrente: Number(e.target.value) })} />
+          </Field>
+        </div>
+        <Field label="Durações oferecidas">
+          <Chips multiple options={[60, 90, 120, 180].map((m) => ({ id: m, label: fmtDuracao(m) }))} value={ro.duracoes} onChange={(v) => v.length && setRo({ duracoes: [...v].sort((a, b) => a - b) })} />
+        </Field>
+        <Alert tone="info">
+          <b>Pix:</b> o cliente paga direto na sua chave e você confirma no app quando o dinheiro cair. <b>Cartão e confirmação automática</b> precisam de uma conta no Mercado Pago (ou similar) ligada ao app.
+        </Alert>
+      </section>
+
+      <section className="card card-pad stack">
+        <div className="card-title">Contato (aparece para o cliente)</div>
+        <div className="grid-2">
+          <Field label="WhatsApp da arena">
+            <input className="input" inputMode="tel" value={config.contato?.whatsapp || ''} onChange={(e) => setContato({ whatsapp: e.target.value })} placeholder="(11) 99999-9999" />
+          </Field>
+          <Field label="Instagram">
+            <input className="input" value={config.contato?.instagram || ''} onChange={(e) => setContato({ instagram: e.target.value })} placeholder="@suaarena" />
+          </Field>
+        </div>
+        <Field label="Endereço">
+          <input className="input" value={config.contato?.endereco || ''} onChange={(e) => setContato({ endereco: e.target.value })} placeholder="Rua, número, bairro, cidade" />
         </Field>
       </section>
 

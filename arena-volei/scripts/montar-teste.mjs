@@ -8,7 +8,10 @@ const js = arquivos.filter((f) => f.endsWith('.js')).map((f) => readFileSync(joi
 const css = arquivos.filter((f) => f.endsWith('.css')).map((f) => readFileSync(join(dir, f), 'utf8')).join('\n')
 
 const html = `<title>Arena Vôlei</title>
-<meta name="theme-color" content="#0E7C86">
+<meta name="theme-color" content="#061518">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@400;500;600;700&display=swap">
 <style>
 ${css}
 </style>

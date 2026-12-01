@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Download, Link2, Minus, Plus, Wallet } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
-import { Badge, Chips, CopiarSheet, Empty, MonthNav, Segmented, WhatsAppButton } from '../components/ui.jsx'
+import { Badge, Chips, CopiarSheet, Empty, MonthNav, PageHead, Tabs, WhatsAppButton } from '../components/ui.jsx'
 import { BarrasHorizontais, EntradasSaidasMensal } from '../components/charts.jsx'
 import { categoriaLabel, formaLabel } from '../lib/constants.js'
 import { descricaoAluguel, descricaoExtra, lancamentosDoMes, mensalidadesAGerar, resumoFinanceiro, situacaoMensalidade, situacaoPagamento } from '../lib/domain.js'
@@ -24,11 +24,10 @@ export function Financeiro() {
 
   return (
     <div className="stack">
-      <div className="row-between wrap">
-        <div className="page-title">Financeiro</div>
+      <PageHead eyebrow="Financeiro" title="Caixa">
         <MonthNav value={comp} onChange={setComp} />
-      </div>
-      <Segmented
+      </PageHead>
+      <Tabs
         options={[
           { id: 'resumo', label: 'Resumo' },
           { id: 'mensalidades', label: 'Mensalidades' },

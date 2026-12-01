@@ -45,7 +45,9 @@ export function normalizarEstado(raw) {
     ...base.config,
     ...(raw.config || {}),
     precoAluguel: { ...base.config.precoAluguel, ...(raw.config?.precoAluguel || {}) },
-    reposicao: { ...base.config.reposicao, ...(raw.config?.reposicao || {}) }
+    reposicao: { ...base.config.reposicao, ...(raw.config?.reposicao || {}) },
+    contato: { ...base.config.contato, ...(raw.config?.contato || {}) },
+    reservaOnline: { ...base.config.reservaOnline, ...(raw.config?.reservaOnline || {}) }
   }
   for (const k of ['turmas', 'alunos', 'mensalidades', 'alugueis', 'extras', 'reposicoes', 'cancelamentos', 'lancamentos']) {
     if (!Array.isArray(out[k])) out[k] = []
@@ -270,11 +272,18 @@ export function sobrepoe(aIni, aFim, bIni, bFim) {
   return aIni < bFim && bIni < aFim
 }
 
+/** Aluguel que segura a quadra: ativo, ou reserva online esperando pagamento dentro do prazo. */
+export function aluguelOcupa(a, agora = Date.now()) {
+  if (a.status === 'cancelado') return false
+  if (a.status === 'aguardando' && a.online?.expiraEm && a.online.expiraEm <= agora) return false
+  return true
+}
+
 /** Lista o que já ocupa a quadra no intervalo (aluguéis ativos e aulas não canceladas). */
-export function conflitosQuadra(state, { quadraId, data, inicio, fim, ignorarAluguelId }) {
+export function conflitosQuadra(state, { quadraId, data, inicio, fim, ignorarAluguelId, agora }) {
   const out = []
   for (const a of state.alugueis) {
-    if (a.status === 'cancelado' || a.id === ignorarAluguelId || a.quadraId !== quadraId || a.data !== data) continue
+    if (!aluguelOcupa(a, agora) || a.id === ignorarAluguelId || a.quadraId !== quadraId || a.data !== data) continue
     const ai = horaParaMin(a.hora)
     if (sobrepoe(inicio, fim, ai, ai + Number(a.duracao))) out.push({ tipo: 'aluguel', item: a, texto: `Aluguel ${a.hora}–${minParaHora(ai + Number(a.duracao))} (${a.cliente})` })
   }
@@ -363,7 +372,7 @@ export function aReceberNoMes(state, comp, idx, hojeISO) {
     .map((m) => ({ m, s: situacaoMensalidade(m, idx, hojeISO) }))
     .filter(({ s }) => s.restante > 0)
   const alug = state.alugueis
-    .filter((a) => a.status !== 'cancelado' && competenciaDe(a.data) === comp)
+    .filter((a) => a.status === 'ativo' && competenciaDe(a.data) === comp)
     .map((a) => ({ a, s: situacaoPagamento(a.valor, idx.get(a.id) || 0) }))
     .filter(({ s }) => s.restante > 0)
   const ext = state.extras
@@ -390,4 +399,88 @@ export function descricaoAluguel(a, config) {
 
 export function descricaoExtra(e) {
   return `Aula ${e.tipo === 'experimental' ? 'experimental' : 'avulsa'} ${fmtDataCurta(e.data)} — ${e.nome}`
+}
+
+// ---------------------------------------------------------------------------
+// Reservas online (página pública)
+// ---------------------------------------------------------------------------
+
+/** Marca como canceladas as reservas online cujo prazo de pagamento acabou. */
+export function expirarReservasPendentes(state, agora = Date.now()) {
+  let mudou = false
+  const alugueis = state.alugueis.map((a) => {
+    if (a.status === 'aguardando' && a.online?.expiraEm && a.online.expiraEm <= agora) {
+      mudou = true
+      return { ...a, status: 'cancelado', obs: [a.obs, 'Pagamento online não concluído no prazo'].filter(Boolean).join(' · ') }
+    }
+    return a
+  })
+  return mudou ? { ...state, alugueis } : state
+}
+
+/** Quanto o cliente paga na hora de reservar (total ou sinal). */
+export function valorCobradoOnline(config, valor) {
+  const r = config.reservaOnline
+  if (r.cobranca === 'sinal') return centavos((Number(valor) * (Number(r.sinalPct) || 0)) / 100)
+  return centavos(valor)
+}
+
+/**
+ * Horários disponíveis para o cliente num dia: para cada início (de 30 em 30 min),
+ * as quadras livres durante toda a duração escolhida.
+ */
+export function horariosDisponiveis(state, data, duracao, agora = Date.now()) {
+  const { config } = state
+  const r = config.reservaOnline
+  const abre = horaParaMin(config.abertura)
+  const fecha = horaParaMin(config.fechamento)
+  const limite = agora + (Number(r.antecedenciaMinHoras) || 0) * 3600000
+  const out = []
+  for (let ini = abre; ini + duracao <= fecha; ini += 30) {
+    const [y, m, d] = data.split('-').map(Number)
+    const quando = new Date(y, m - 1, d, Math.floor(ini / 60), ini % 60).getTime()
+    if (quando < limite) continue
+    const livres = config.quadras.filter((q) => conflitosQuadra(state, { quadraId: q.id, data, inicio: ini, fim: ini + duracao, agora }).length === 0)
+    if (livres.length) out.push({ hora: minParaHora(ini), inicio: ini, quadras: livres.map((q) => ({ ...q, valor: precoSugeridoAluguel(config, q.id, data, duracao) })) })
+  }
+  return out
+}
+
+// Pix "copia e cola" (BR Code estático, padrão EMV do Banco Central)
+function campo(id, valor) {
+  return id + String(valor.length).padStart(2, '0') + valor
+}
+
+export function crc16(texto) {
+  let crc = 0xffff
+  for (let i = 0; i < texto.length; i++) {
+    crc ^= texto.charCodeAt(i) << 8
+    for (let b = 0; b < 8; b++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff
+  }
+  return crc.toString(16).toUpperCase().padStart(4, '0')
+}
+
+const semAcento = (s, max) =>
+  String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9 .-]/g, '')
+    .trim()
+    .slice(0, max)
+
+export function gerarPixCopiaECola({ chave, nome, cidade, valor, txid }) {
+  const conta = campo('00', 'br.gov.bcb.pix') + campo('01', String(chave).trim())
+  const id = (String(txid || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 25)) || '***'
+  let payload =
+    campo('00', '01') +
+    campo('26', conta) +
+    campo('52', '0000') +
+    campo('53', '986') +
+    (Number(valor) > 0 ? campo('54', Number(valor).toFixed(2)) : '') +
+    campo('58', 'BR') +
+    campo('59', semAcento(nome, 25) || 'ARENA') +
+    campo('60', semAcento(cidade, 15) || 'BRASIL') +
+    campo('62', campo('05', id))
+  payload += '6304'
+  return payload + crc16(payload)
 }

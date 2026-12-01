@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Ban, CalendarClock, Pencil, Repeat, Trash2, Undo2 } from 'lucide-react'
+import { Ban, CalendarClock, Globe, Pencil, Repeat, Trash2, Undo2 } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
 import { Alert, Badge, Chips, ConfirmSheet, Field, KV, MoneyInput, Sheet, WhatsAppButton } from '../components/ui.jsx'
@@ -211,7 +211,7 @@ export function AluguelForm({ aluguelId, inicial = {} }) {
 }
 
 export function AluguelDetalhe({ id }) {
-  const { state, idx, cancelarAluguel, reativarAluguel, excluirAluguel } = useArena()
+  const { state, idx, cancelarAluguel, reativarAluguel, excluirAluguel, confirmarPagamentoOnline } = useArena()
   const { abrirSheet, fecharSheet, avisar } = useUi()
   const a = state.alugueis.find((x) => x.id === id)
   if (!a) return <Sheet title="Reserva" onClose={() => fecharSheet()}><p className="muted">Reserva não encontrada.</p></Sheet>
@@ -222,6 +222,7 @@ export function AluguelDetalhe({ id }) {
   const pagamentos = state.lancamentos.filter((l) => l.ref?.id === a.id)
   const fim = minParaHora(horaParaMin(a.hora) + Number(a.duracao))
   const cancelado = a.status === 'cancelado'
+  const aguardando = a.status === 'aguardando'
   const doGrupo = a.grupoId ? state.alugueis.filter((x) => x.grupoId === a.grupoId && x.status !== 'cancelado' && x.data >= a.data) : []
 
   const msg =
@@ -235,7 +236,17 @@ export function AluguelDetalhe({ id }) {
       subtitle={`${quadra?.nome || 'Quadra'} · ${fmtDiaSemanaData(a.data)} · ${a.hora}–${fim}`}
       onClose={() => fecharSheet()}
       footer={
-        !cancelado && sit.restante > 0 ? (
+        aguardando ? (
+          <button
+            className="btn btn-success"
+            onClick={() => {
+              confirmarPagamentoOnline(a.id, a.online?.metodo === 'cartao' ? 'credito' : 'pix')
+              avisar('Pagamento confirmado · reserva garantida')
+            }}
+          >
+            Confirmar Pix de {fmtBRL(a.online?.valorCobrado)}
+          </button>
+        ) : !cancelado && sit.restante > 0 ? (
           <button
             className="btn btn-success"
             onClick={() =>
@@ -259,10 +270,18 @@ export function AluguelDetalhe({ id }) {
     >
       <div className="stack">
         <div className="row wrap">
-          {cancelado ? <Badge tone="neutral">Cancelada</Badge> : <BadgePagamento status={sit.status} />}
+          {a.origem === 'online' && <Badge tone="accent" icon={Globe}>Reserva online</Badge>}
+          {aguardando ? <Badge tone="warning">Aguardando Pix</Badge> : cancelado ? <Badge tone="neutral">Cancelada</Badge> : <BadgePagamento status={sit.status} />}
           {a.grupoId && <Badge tone="info" icon={Repeat}>Horário fixo</Badge>}
           {a.data < hoje() && !cancelado && <Badge tone="neutral">Já aconteceu</Badge>}
         </div>
+        {aguardando && (
+          <Alert tone={a.online?.informouPagamento ? 'success' : 'warning'}>
+            {a.online?.informouPagamento
+              ? `O cliente avisou que já pagou ${fmtBRL(a.online?.valorCobrado)} por Pix. Confira no extrato do banco (código ${a.online?.txid}) e confirme.`
+              : `Reserva feita pelo cliente na página. O horário fica separado até ${new Date(a.online?.expiraEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} esperando o Pix de ${fmtBRL(a.online?.valorCobrado)}.`}
+          </Alert>
+        )}
         <div className="card card-pad">
           <KV k="Quadra" v={`${quadra?.nome || '—'} (${tipoQuadraLabel(quadra?.tipo)})`} />
           <KV k="Data" v={`${fmtDiaSemanaData(a.data)}/${a.data.slice(0, 4)}`} />

@@ -1,13 +1,33 @@
-import { useEffect, useState } from 'react'
-import { CalendarPlus, ChevronLeft, ChevronRight } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { CalendarPlus } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
+import { PageHead } from '../components/ui.jsx'
 import { ocupacaoSessao, sessoesDoDia, situacaoPagamento } from '../lib/domain.js'
-import { addDias, diaDaSemana, DIAS_SEMANA, fmtBRL, hoje, horaParaMin, minParaHora, MESES_LONGO, parseISODate, somar } from '../lib/utils.js'
+import { addDias, diaDaSemana, diffDias, DIAS_SEMANA, DIAS_SEMANA_LONGO, fmtBRL, hoje, horaParaMin, minParaHora, MESES_LONGO, parseISODate, somar } from '../lib/utils.js'
 import { AluguelDetalhe, AluguelForm, tipoQuadraLabel } from '../sheets/Aluguel.jsx'
 import { ChamadaSheet } from '../sheets/Turma.jsx'
 
 const PX_POR_MIN = 0.9 // 54px por hora
+
+function fmtDiaLongo(data, h) {
+  if (data === h) return 'Hoje'
+  if (data === addDias(h, 1)) return 'Amanhã'
+  const d = parseISODate(data)
+  return `${DIAS_SEMANA_LONGO[d.getDay()]}, ${d.getDate()}`
+}
+
+/** Desenho de quadra (vista de cima, com a rede no meio). */
+export function CourtGlyph({ tipo, size = 30 }) {
+  const cor = tipo === 'externa' ? 'var(--gold)' : 'var(--sea)'
+  return (
+    <svg width={size} height={size * 0.62} viewBox="0 0 50 31" aria-hidden="true">
+      <rect x="1.5" y="1.5" width="47" height="28" rx="3" fill={tipo === 'externa' ? 'var(--gold-soft)' : 'var(--sea-soft)'} stroke={cor} strokeWidth="1.5" />
+      <line x1="25" y1="0" x2="25" y2="31" stroke={cor} strokeWidth="2.2" />
+      {tipo !== 'externa' && <path d="M4 1.5 L25 -4 L46 1.5" fill="none" stroke={cor} strokeWidth="1.2" opacity=".7" />}
+    </svg>
+  )
+}
 
 export function Agenda() {
   const { state, idx } = useArena()
@@ -24,10 +44,13 @@ export function Agenda() {
   const altura = (fecha - abre) * PX_POR_MIN
   const d = parseISODate(data)
 
-  // semana de segunda a domingo
-  const dow = diaDaSemana(data)
-  const segunda = addDias(data, dow === 0 ? -6 : 1 - dow)
-  const semana = Array.from({ length: 7 }, (_, i) => addDias(segunda, i))
+  // faixa de dias: uma semana antes do dia escolhido até 5 semanas depois
+  const inicioFaixa = addDias(data < h ? data : h, -7)
+  const dias = Array.from({ length: Math.max(42, diffDias(inicioFaixa, data) + 28) }, (_, i) => addDias(inicioFaixa, i))
+  const tiras = useRef(null)
+  useEffect(() => {
+    tiras.current?.querySelector(`[data-dia="${data}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
+  }, [data])
   const qtdAlugueis = (dia) => state.alugueis.filter((a) => a.data === dia && a.status !== 'cancelado').length
 
   const sessoes = sessoesDoDia(state, data)
@@ -51,36 +74,26 @@ export function Agenda() {
 
   return (
     <div className="stack">
-      <div className="row-between">
-        <div>
-          <div className="page-title">Agenda</div>
-          <div className="small muted">
-            {MESES_LONGO[d.getMonth()]} {d.getFullYear()}
-          </div>
-        </div>
-        <div className="row" style={{ gap: 4 }}>
-          <button className="icon-btn" onClick={() => setData(addDias(data, -7))} aria-label="Semana anterior">
-            <ChevronLeft size={18} />
-          </button>
-          <button className="btn btn-secondary btn-sm" onClick={() => setData(h)} disabled={data === h}>
-            Hoje
-          </button>
-          <button className="icon-btn" onClick={() => setData(addDias(data, 7))} aria-label="Próxima semana">
-            <ChevronRight size={18} />
-          </button>
-          <label className="icon-btn" aria-label="Escolher data" style={{ position: 'relative', overflow: 'hidden' }}>
+      <PageHead eyebrow={`${MESES_LONGO[d.getMonth()]} ${d.getFullYear()}`} title={fmtDiaLongo(data, h)}>
+        <div className="row" style={{ gap: 6 }}>
+          {data !== h && (
+            <button className="btn btn-secondary btn-sm" onClick={() => setData(h)}>
+              Hoje
+            </button>
+          )}
+          <label className="icon-btn" aria-label="Escolher data" title="Escolher data" style={{ position: 'relative', overflow: 'hidden' }}>
             <CalendarPlus size={18} />
             <input type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer' }} />
           </label>
         </div>
-      </div>
+      </PageHead>
 
-      <div className="daystrip">
-        {semana.map((dia) => {
+      <div className="tickets" ref={tiras}>
+        {dias.map((dia) => {
           const n = qtdAlugueis(dia)
           const w = diaDaSemana(dia)
           return (
-            <button key={dia} className={`daybtn ${dia === data ? 'on' : ''} ${dia === h ? 'today' : ''} ${w === 0 || w === 6 ? 'weekend' : ''}`} onClick={() => setData(dia)}>
+            <button key={dia} data-dia={dia} className={`ticket ${dia === data ? 'on' : ''} ${dia === h ? 'today' : ''} ${w === 0 || w === 6 ? 'weekend' : ''}`} onClick={() => setData(dia)}>
               <span className="dw">{DIAS_SEMANA[w]}</span>
               <span className="dn">{parseISODate(dia).getDate()}</span>
               <span className="dots" aria-label={`${n} aluguéis`}>
@@ -102,9 +115,9 @@ export function Agenda() {
       </div>
 
       <div className="legend">
-        <span><i style={{ background: 'var(--primary-soft)', borderLeft: '3px solid var(--primary)' }} />Aula</span>
-        <span><i style={{ background: 'var(--accent-soft)', borderLeft: '3px solid var(--accent-border)' }} />Aluguel pago</span>
-        <span><i className="lg-pend" />Aluguel a receber</span>
+        <span><i className="lg-aula" />Aula</span>
+        <span><i className="lg-pago" />Aluguel pago</span>
+        <span><i className="lg-pend" />A receber / Pix pendente</span>
         <span className="faint">Toque num horário vazio para alugar</span>
       </div>
 
@@ -113,8 +126,9 @@ export function Agenda() {
           <div />
           {config.quadras.map((q) => (
             <div key={q.id}>
-              <div className="ellipsis">{q.nome}</div>
-              <div className="qt">{tipoQuadraLabel(q.tipo)}</div>
+              <CourtGlyph tipo={q.tipo} />
+              <div className="ellipsis" style={{ maxWidth: '100%' }}>{q.nome}</div>
+              <div className={`qt ${q.tipo}`}>{tipoQuadraLabel(q.tipo)}</div>
             </div>
           ))}
         </div>
@@ -129,7 +143,7 @@ export function Agenda() {
               ))}
           </div>
           {config.quadras.map((q) => (
-            <div key={q.id} className="sched-col" style={{ height: altura }} onClick={(e) => cliqueVazio(e, q.id)}>
+            <div key={q.id} className={`sched-col ${q.tipo}`} style={{ height: altura }} onClick={(e) => cliqueVazio(e, q.id)}>
               {linhas.map((m) => (
                 <div key={m} className={`sched-line ${m % 60 ? 'half' : ''}`} style={{ top: (m - abre) * PX_POR_MIN }} />
               ))}
@@ -165,7 +179,7 @@ export function Agenda() {
                   return (
                     <button
                       key={a.id}
-                      className={`ev ev-aluguel ${sit.restante > 0 ? 'pend' : ''}`}
+                      className={`ev ev-aluguel ${a.status === 'aguardando' ? 'online-pend' : sit.restante > 0 ? 'pend' : ''}`}
                       style={{ top: (ini - abre) * PX_POR_MIN + 1, height: Number(a.duracao) * PX_POR_MIN - 2 }}
                       onClick={(e) => {
                         e.stopPropagation()
@@ -176,7 +190,7 @@ export function Agenda() {
                       <div className="ev-sub">
                         {a.hora}–{minParaHora(ini + Number(a.duracao))}
                       </div>
-                      {Number(a.duracao) >= 90 && <div className="ev-sub">{sit.restante > 0 ? `falta ${fmtBRL(sit.restante)}` : 'pago'}</div>}
+                      {a.status === 'aguardando' ? <div className="ev-sub">Pix pendente</div> : Number(a.duracao) >= 90 && <div className="ev-sub">{a.origem === 'online' ? 'online · ' : ''}{sit.restante > 0 ? `falta ${fmtBRL(sit.restante)}` : 'pago'}</div>}
                     </button>
                   )
                 })}

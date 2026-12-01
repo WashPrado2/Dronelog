@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Plus, Search, Users } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
-import { Avatar, Badge, Chips, Empty } from '../components/ui.jsx'
+import { Avatar, Badge, Chips, Empty, PageHead } from '../components/ui.jsx'
 import { situacaoMensalidade, statusReposicao } from '../lib/domain.js'
 import { competenciaAtual, fmtBRL, hoje, normalizar, soDigitos } from '../lib/utils.js'
 import { AlunoDetalhe, AlunoForm, BadgeMensalidade } from '../sheets/Aluno.jsx'
@@ -43,21 +43,15 @@ export function Alunos() {
 
   return (
     <div className="stack">
-      <div className="row-between">
-        <div>
-          <div className="page-title">Alunos</div>
-          <div className="small muted">
-            {ativos.length} mensalista(s) ativo(s) · {fmtBRL(receitaPrevista)}/mês
-          </div>
-        </div>
+      <PageHead eyebrow="Mensalistas" title="Alunos" sub={`${ativos.length} ativo(s) · ${fmtBRL(receitaPrevista)} por mês`}>
         <button className="btn btn-primary btn-sm" onClick={() => abrirSheet(() => <AlunoForm />)}>
           <Plus size={16} /> Novo
         </button>
-      </div>
+      </PageHead>
 
       <div style={{ position: 'relative' }}>
-        <Search size={18} className="faint" style={{ position: 'absolute', left: 12, top: 13 }} />
-        <input className="input" style={{ paddingLeft: 38 }} placeholder="Buscar por nome ou telefone" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <Search size={18} className="faint" style={{ position: 'absolute', left: 14, top: 15 }} />
+        <input className="input" style={{ paddingLeft: 42, borderRadius: 999 }} placeholder="Buscar por nome ou telefone" value={busca} onChange={(e) => setBusca(e.target.value)} />
       </div>
       <Chips
         scroll
