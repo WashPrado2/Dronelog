@@ -34,6 +34,7 @@
   --radius: 14px;
   --radius-sm: 10px;
   --nav-h: 64px;
+  --topbar-h: calc(62px + env(safe-area-inset-top));
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
@@ -158,6 +159,7 @@ h1, h2, h3, h4, p { margin: 0; }
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+  height: var(--topbar-h);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -543,15 +545,16 @@ textarea.input { resize: vertical; min-height: 64px; }
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  overflow: hidden;
 }
 .sched-head {
   display: grid;
   border-bottom: 1px solid var(--border);
   position: sticky;
-  top: 0;
+  top: var(--topbar-h); /* fica visível logo abaixo do topo ao rolar a agenda */
   background: var(--surface);
+  border-radius: var(--radius) var(--radius) 0 0;
   z-index: 3;
+  box-shadow: 0 1px 0 var(--border);
 }
 .sched-head > div { padding: 8px 4px; text-align: center; font-size: 12px; font-weight: 700; border-left: 1px solid var(--border); }
 .sched-head > div:first-child { border-left: none; }
