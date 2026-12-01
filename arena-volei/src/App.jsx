@@ -9,6 +9,11 @@ import { Alunos } from './screens/Alunos.jsx'
 import { Financeiro } from './screens/Financeiro.jsx'
 import { Ajustes } from './screens/Ajustes.jsx'
 import { NovoRapido } from './sheets/NovoRapido.jsx'
+import logo from './assets/logo.svg'
+import { emMoldura } from './lib/utils.js'
+
+// tema definido por quem hospeda a página (link de teste), para restaurar no modo automático
+const temaInicial = document.documentElement.getAttribute('data-theme')
 
 const NAV = [
   { id: 'inicio', label: 'Início', icon: House },
@@ -21,13 +26,14 @@ const NAV = [
 const TELAS = { inicio: Inicio, agenda: Agenda, aulas: Aulas, alunos: Alunos, financeiro: Financeiro, ajustes: Ajustes }
 
 function Shell() {
-  const { state, erroSalvar } = useArena()
+  const { state, erroSalvar, resetar } = useArena()
   const { rota, navegar, sheets, fecharSheet, abrirSheet, toast } = useUi()
   const Tela = TELAS[rota.tela] || Inicio
 
   useEffect(() => {
     const tema = state.config.tema
     if (tema === 'light' || tema === 'dark') document.documentElement.setAttribute('data-theme', tema)
+    else if (temaInicial) document.documentElement.setAttribute('data-theme', temaInicial)
     else document.documentElement.removeAttribute('data-theme')
   }, [state.config.tema])
 
@@ -39,7 +45,7 @@ function Shell() {
     <div className="app">
       <header className="topbar">
         <button className="brand" style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left' }} onClick={() => navegar('inicio')}>
-          <img src="/icon.svg" alt="" className="brand-logo" />
+          <img src={logo} alt="" className="brand-logo" />
           <div style={{ minWidth: 0 }}>
             <div className="brand-name ellipsis">{state.config.nomeArena}</div>
             <div className="brand-sub">Gestão da arena</div>
@@ -57,7 +63,26 @@ function Shell() {
 
       {erroSalvar && (
         <div className="alert alert-danger" style={{ margin: '0 16px 8px' }}>
-          Não foi possível salvar os dados neste aparelho (memória cheia ou navegação privada). Faça um backup em Ajustes.
+          {emMoldura
+            ? 'Este navegador não está guardando os dados: o que você lançar some ao recarregar a página.'
+            : 'Não foi possível salvar os dados neste aparelho (memória cheia ou navegação privada). Faça um backup em Ajustes.'}
+        </div>
+      )}
+
+      {state.exemplo && rota.tela !== 'ajustes' && (
+        <div className="alert alert-info" style={{ margin: '0 16px 12px', alignItems: 'center' }}>
+          <div className="grow">
+            <b>Dados de exemplo.</b> Alunos, aulas e valores são fictícios. Mexa à vontade.
+          </div>
+          <button
+            className="btn btn-secondary btn-sm"
+            onClick={() => {
+              resetar()
+              navegar('inicio')
+            }}
+          >
+            Começar do zero
+          </button>
         </div>
       )}
 

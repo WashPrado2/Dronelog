@@ -19,11 +19,13 @@ const ArenaCtx = createContext(null)
 function carregar() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? normalizarEstado(JSON.parse(raw)) : estadoInicial()
+    if (raw) return normalizarEstado(JSON.parse(raw))
   } catch {
-    return estadoInicial()
+    /* armazenamento indisponível: segue sem dados salvos */
   }
+  return import.meta.env.VITE_MODO_TESTE ? { ...dadosDeExemplo(), exemplo: true } : estadoInicial()
 }
+
 
 const upsert = (lista, item) => (lista.some((x) => x.id === item.id) ? lista.map((x) => (x.id === item.id ? { ...x, ...item } : x)) : [item, ...lista])
 
@@ -140,7 +142,7 @@ function criarAcoes(setState, getState) {
     carregarExemplo: () =>
       setState((s) => {
         const demo = dadosDeExemplo()
-        return normalizarEstado({ ...demo, config: { ...demo.config, tema: s.config.tema } })
+        return normalizarEstado({ ...demo, exemplo: true, config: { ...demo.config, tema: s.config.tema } })
       })
   }
 }

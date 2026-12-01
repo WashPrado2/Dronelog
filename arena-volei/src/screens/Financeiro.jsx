@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { Download, Link2, Minus, Plus, Wallet } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
-import { Badge, Chips, Empty, MonthNav, Segmented, WhatsAppButton } from '../components/ui.jsx'
+import { Badge, Chips, CopiarSheet, Empty, MonthNav, Segmented, WhatsAppButton } from '../components/ui.jsx'
 import { BarrasHorizontais, EntradasSaidasMensal } from '../components/charts.jsx'
 import { categoriaLabel, formaLabel } from '../lib/constants.js'
 import { descricaoAluguel, descricaoExtra, lancamentosDoMes, mensalidadesAGerar, resumoFinanceiro, situacaoMensalidade, situacaoPagamento } from '../lib/domain.js'
-import { addMeses, competenciaAtual, diasNoMes, fmtBRL, fmtCompetencia, fmtCompetenciaCurta, fmtData, fmtDataCurta, fmtDiaSemanaData, hoje, somar } from '../lib/utils.js'
+import { addMeses, baixarArquivo, competenciaAtual, diasNoMes, fmtBRL, fmtCompetencia, fmtCompetenciaCurta, fmtData, fmtDataCurta, fmtDiaSemanaData, hoje, somar } from '../lib/utils.js'
 import { AluguelDetalhe } from '../sheets/Aluguel.jsx'
 import { abrirReceberMensalidade, BadgeMensalidade, MensalidadeForm, textoCobranca } from '../sheets/Aluno.jsx'
 import { ExtraDetalhe } from '../sheets/Extra.jsx'
@@ -353,20 +353,13 @@ function AReceber({ comp }) {
   )
 }
 
-function exportarCSV(lancamentos, comp, nomeArena) {
+function gerarCSV(lancamentos) {
   const linhas = [['Data', 'Tipo', 'Categoria', 'Descrição', 'Forma', 'Valor']]
   for (const l of [...lancamentos].sort((a, b) => a.data.localeCompare(b.data))) {
     const valor = (l.tipo === 'saida' ? -1 : 1) * Number(l.valor)
     linhas.push([fmtData(l.data), l.tipo === 'saida' ? 'Saída' : 'Entrada', categoriaLabel(l.categoria), l.descricao || '', formaLabel(l.forma), valor.toFixed(2).replace('.', ',')])
   }
-  const csv = linhas.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n')
-  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `${nomeArena.replace(/\W+/g, '-').toLowerCase()}-lancamentos-${comp}.csv`
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return linhas.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n')
 }
 
 function Lancamentos({ comp }) {
@@ -375,6 +368,11 @@ function Lancamentos({ comp }) {
   const [filtro, setFiltro] = useState('todos')
   const doMes = lancamentosDoMes(state.lancamentos, comp)
   const lista = doMes.filter((l) => filtro === 'todos' || l.tipo === filtro).sort((a, b) => b.data.localeCompare(a.data) || (b.criadoEm || '').localeCompare(a.criadoEm || ''))
+  const exportar = () => {
+    const csv = gerarCSV(doMes)
+    if (baixarArquivo(`${state.config.nomeArena.replace(/\W+/g, '-').toLowerCase()}-lancamentos-${comp}.csv`, '\ufeff' + csv, 'text/csv;charset=utf-8')) return
+    abrirSheet(() => <CopiarSheet title="Lançamentos do mês" texto={csv} dica="Nesta versão de teste não dá para baixar arquivos. Copie e cole numa planilha (Excel ou Google Planilhas)." />)
+  }
   const porDia = []
   for (const l of lista) {
     const g = porDia.find((x) => x.data === l.data)
@@ -403,7 +401,7 @@ function Lancamentos({ comp }) {
           onChange={setFiltro}
         />
         {doMes.length > 0 && (
-          <button className="icon-btn" onClick={() => exportarCSV(doMes, comp, state.config.nomeArena)} aria-label="Exportar planilha (CSV)" title="Exportar planilha (CSV)">
+          <button className="icon-btn" onClick={exportar} aria-label="Exportar planilha (CSV)" title="Exportar planilha (CSV)">
             <Download size={18} />
           </button>
         )}

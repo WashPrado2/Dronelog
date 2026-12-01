@@ -182,6 +182,45 @@ export function KV({ k, v }) {
   )
 }
 
+/** Quando o navegador não deixa baixar arquivos, mostra o conteúdo para copiar. */
+export function CopiarSheet({ title, texto, dica }) {
+  const { fecharSheet } = useUi()
+  const ref = useRef(null)
+  const [copiado, setCopiado] = useState(false)
+  const copiar = () => {
+    const selecionar = () => {
+      ref.current?.focus()
+      ref.current?.select()
+    }
+    try {
+      navigator.clipboard.writeText(texto).then(() => setCopiado(true), selecionar)
+    } catch {
+      selecionar()
+    }
+  }
+  return (
+    <Sheet
+      title={title}
+      onClose={() => fecharSheet()}
+      footer={
+        <>
+          <button className="btn btn-secondary" onClick={() => fecharSheet()}>
+            Fechar
+          </button>
+          <button className="btn btn-primary" onClick={copiar}>
+            {copiado ? 'Copiado' : 'Copiar'}
+          </button>
+        </>
+      }
+    >
+      <div className="stack">
+        {dica && <Alert tone="info">{dica}</Alert>}
+        <textarea ref={ref} id="copiar-conteudo" className="input num" rows={10} readOnly value={texto} style={{ fontSize: 12 }} onFocus={(e) => e.target.select()} />
+      </div>
+    </Sheet>
+  )
+}
+
 /** Confirmação. `fechar` = quantas janelas fechar ao confirmar (2 fecha também a de trás). */
 export function ConfirmSheet({ title, message, confirmLabel = 'Confirmar', danger, onConfirm, fechar = 1 }) {
   const { fecharSheet } = useUi()

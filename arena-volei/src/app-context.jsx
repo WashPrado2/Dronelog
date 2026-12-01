@@ -1,5 +1,9 @@
 // Contexto da interface: navegação entre telas, janelas (sheets) e avisos (toast).
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { emMoldura } from './lib/utils.js'
+
+// Dentro de outra página (link de teste) o histórico do navegador não é do app.
+const usarHistorico = !emMoldura
 
 const UiCtx = createContext(null)
 
@@ -22,14 +26,20 @@ export function UiProvider({ children }) {
   const fecharSheet = useCallback((n = 1) => {
     const qtd = Math.min(n, sheetsRef.current.length)
     if (!qtd) return
-    if (window.history.state?.sheet) window.history.go(-qtd)
+    if (usarHistorico && window.history.state?.sheet) window.history.go(-qtd)
     else setSheets((s) => s.slice(0, -qtd))
   }, [])
 
   const abrirSheet = useCallback((render) => {
     const id = Math.random().toString(36).slice(2)
     setSheets((s) => [...s, { id, render }])
-    window.history.pushState({ sheet: id }, '')
+    if (usarHistorico) {
+      try {
+        window.history.pushState({ sheet: id }, '')
+      } catch {
+        /* sem histórico: as janelas fecham só pelo X */
+      }
+    }
   }, [])
 
   // Substitui a janela de cima por outra (ex.: menu "+" abrindo um formulário)

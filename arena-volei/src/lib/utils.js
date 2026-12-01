@@ -168,6 +168,27 @@ export function normalizar(s) {
     .toLowerCase()
 }
 
+/** true quando o app roda dentro de outra página (ex.: link de teste no claude.ai). */
+export const emMoldura = (() => {
+  try {
+    return window.self !== window.top
+  } catch {
+    return true
+  }
+})()
+
+/** Baixa um arquivo. Retorna false quando o navegador não permite (aí o app oferece copiar o conteúdo). */
+export function baixarArquivo(nome, conteudo, tipo) {
+  if (emMoldura) return false
+  const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = nome
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return true
+}
+
 export function somar(lista, fn = (x) => x) {
   return centavos(lista.reduce((s, x) => s + (Number(fn(x)) || 0), 0))
 }

@@ -1,9 +1,9 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { ArrowLeft, Database, Download, Plus, Trash2, Upload } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
-import { Alert, ConfirmSheet, Field, MoneyInput, Segmented } from '../components/ui.jsx'
-import { hoje, newId } from '../lib/utils.js'
+import { Alert, ConfirmSheet, CopiarSheet, Field, MoneyInput, Segmented } from '../components/ui.jsx'
+import { baixarArquivo, emMoldura, hoje, newId } from '../lib/utils.js'
 import { horariosDoDia } from '../sheets/Aluguel.jsx'
 
 export function Ajustes() {
@@ -19,14 +19,24 @@ export function Ajustes() {
   const setRepo = (patch) => salvarConfig({ reposicao: { ...config.reposicao, ...patch } })
 
   const exportar = () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `backup-${config.nomeArena.replace(/\W+/g, '-').toLowerCase()}-${hoje()}.json`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-    avisar('Backup baixado')
+    const json = JSON.stringify(state, null, 2)
+    if (baixarArquivo(`backup-${config.nomeArena.replace(/\W+/g, '-').toLowerCase()}-${hoje()}.json`, json, 'application/json')) return avisar('Backup baixado')
+    abrirSheet(() => (
+      <CopiarSheet title="Backup dos dados" texto={json} dica="Nesta versão de teste não dá para baixar arquivos. Copie o texto abaixo e guarde (por exemplo, numa conversa sua no WhatsApp). Para restaurar, cole o texto num arquivo .json." />
+    ))
+  }
+
+  const restaurarDeTexto = (texto) => {
+    try {
+      const obj = JSON.parse(texto)
+      if (!obj || typeof obj !== 'object' || !obj.config) throw new Error('formato')
+      importar(obj)
+      avisar('Backup restaurado')
+      return true
+    } catch {
+      avisar('Texto inválido. Cole o backup completo gerado pelo app.', 'erro')
+      return false
+    }
   }
 
   const lerArquivo = (e) => {
@@ -198,6 +208,7 @@ export function Ajustes() {
       <section className="card card-pad stack">
         <div className="card-title">Dados e backup</div>
         <Alert tone="info">
+          {emMoldura && <><b>Versão de teste:</b> o que você lançar aqui fica só neste navegador e pode se perder. </>}
           Os dados ficam salvos <b>neste aparelho</b>. Faça backup com frequência e guarde o arquivo (Google Drive, e-mail, WhatsApp). Para usar em outro celular, restaure o backup lá.
         </Alert>
         <div className="grid-2">
@@ -209,6 +220,7 @@ export function Ajustes() {
           </button>
         </div>
         <input ref={arquivo} type="file" accept="application/json,.json" style={{ display: 'none' }} onChange={lerArquivo} />
+        {emMoldura && <ColarBackup onRestaurar={restaurarDeTexto} />}
         <button
           className="btn btn-ghost"
           onClick={() =>
@@ -250,6 +262,39 @@ export function Ajustes() {
         </button>
       </section>
       <div className="tiny faint center">Arena Vôlei · versão 1.0</div>
+    </div>
+  )
+}
+
+function ColarBackup({ onRestaurar }) {
+  const [aberto, setAberto] = useState(false)
+  const [texto, setTexto] = useState('')
+  if (!aberto)
+    return (
+      <button className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setAberto(true)}>
+        Colar um backup copiado
+      </button>
+    )
+  return (
+    <div className="stack-sm">
+      <textarea id="colar-backup" className="input" rows={5} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Cole aqui o texto do backup" />
+      <div className="row">
+        <button className="btn btn-secondary btn-sm" onClick={() => setAberto(false)}>
+          Cancelar
+        </button>
+        <button
+          className="btn btn-primary btn-sm"
+          disabled={!texto.trim()}
+          onClick={() => {
+            if (onRestaurar(texto)) {
+              setTexto('')
+              setAberto(false)
+            }
+          }}
+        >
+          Restaurar este backup
+        </button>
+      </div>
     </div>
   )
 }

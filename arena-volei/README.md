@@ -110,6 +110,7 @@ npm install
 npm run dev      # servidor local
 npm test         # testes das regras de negócio
 npm run build    # versão de produção em dist/
+npm run build:teste  # versão de teste num único HTML (com dados de exemplo) em dist-teste/
 ```
 
 - React 18 + Vite + `vite-plugin-pwa` (offline / instalável). Ícones: `lucide-react`.
