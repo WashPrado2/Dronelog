@@ -1,0 +1,172 @@
+// Estado do app + ações. Os dados ficam salvos no próprio aparelho (localStorage).
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  aplicarCancelamentoAula,
+  aplicarPresenca,
+  desfazerCancelamentoAula,
+  estadoInicial,
+  indicePagamentos,
+  mensalidadesAGerar,
+  normalizarEstado,
+  novaReposicao
+} from './lib/domain.js'
+import { centavos, hoje, newId } from './lib/utils.js'
+import { dadosDeExemplo } from './lib/demo.js'
+
+const STORAGE_KEY = 'arena_volei_v1'
+const ArenaCtx = createContext(null)
+
+function carregar() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    return raw ? normalizarEstado(JSON.parse(raw)) : estadoInicial()
+  } catch {
+    return estadoInicial()
+  }
+}
+
+const upsert = (lista, item) => (lista.some((x) => x.id === item.id) ? lista.map((x) => (x.id === item.id ? { ...x, ...item } : x)) : [item, ...lista])
+
+function criarAcoes(setState, getState) {
+  const set = (fn) => setState((s) => fn(s))
+
+  return {
+    salvarConfig: (patch) => set((s) => ({ ...s, config: { ...s.config, ...patch } })),
+
+    // Turmas -----------------------------------------------------------------
+    salvarTurma: (t) => {
+      const item = { ativa: true, ...t, id: t.id || newId() }
+      set((s) => ({ ...s, turmas: upsert(s.turmas, item) }))
+      return item.id
+    },
+    excluirTurma: (id) =>
+      set((s) => ({
+        ...s,
+        turmas: s.turmas.filter((t) => t.id !== id),
+        alunos: s.alunos.map((a) => ({ ...a, turmaIds: (a.turmaIds || []).filter((x) => x !== id) }))
+      })),
+
+    // Alunos -----------------------------------------------------------------
+    salvarAluno: (a, { gerarMensalidadeComp } = {}) => {
+      const item = { status: 'ativo', turmaIds: [], ...a, id: a.id || newId(), valorMensalidade: centavos(a.valorMensalidade) }
+      if (!a.id) item.criadoEm = new Date().toISOString()
+      set((s) => {
+        let next = { ...s, alunos: upsert(s.alunos, item) }
+        if (gerarMensalidadeComp) {
+          const novas = mensalidadesAGerar(next, gerarMensalidadeComp).filter((m) => m.alunoId === item.id)
+          next = { ...next, mensalidades: [...novas, ...next.mensalidades] }
+        }
+        return next
+      })
+      return item.id
+    },
+    excluirAluno: (id) =>
+      set((s) => ({
+        ...s,
+        alunos: s.alunos.filter((a) => a.id !== id),
+        mensalidades: s.mensalidades.filter((m) => m.alunoId !== id),
+        reposicoes: s.reposicoes.filter((r) => r.alunoId !== id)
+      })),
+
+    // Mensalidades -----------------------------------------------------------
+    gerarMensalidades: (comp) => {
+      const novas = mensalidadesAGerar(getState(), comp)
+      if (novas.length) set((s) => ({ ...s, mensalidades: [...novas, ...s.mensalidades] }))
+      return novas.length
+    },
+    salvarMensalidade: (m) => set((s) => ({ ...s, mensalidades: upsert(s.mensalidades, { ...m, id: m.id || newId(), valor: centavos(m.valor) }) })),
+    excluirMensalidade: (id) =>
+      set((s) => ({ ...s, mensalidades: s.mensalidades.filter((m) => m.id !== id), lancamentos: s.lancamentos.filter((l) => l.ref?.id !== id) })),
+
+    // Financeiro -------------------------------------------------------------
+    registrarPagamento: ({ ref, valor, forma, data, categoria, descricao }) =>
+      set((s) => ({
+        ...s,
+        lancamentos: [
+          { id: newId(), tipo: 'entrada', categoria, valor: centavos(valor), forma, data: data || hoje(), descricao, ref, criadoEm: new Date().toISOString() },
+          ...s.lancamentos
+        ]
+      })),
+    salvarLancamento: (l) => {
+      const item = { ...l, id: l.id || newId(), valor: centavos(l.valor) }
+      if (!l.id) item.criadoEm = new Date().toISOString()
+      set((s) => ({ ...s, lancamentos: upsert(s.lancamentos, item) }))
+    },
+    excluirLancamento: (id) => set((s) => ({ ...s, lancamentos: s.lancamentos.filter((l) => l.id !== id) })),
+
+    // Aluguéis ---------------------------------------------------------------
+    salvarAlugueis: (lista) =>
+      set((s) => {
+        let alugueis = s.alugueis
+        for (const a of lista) {
+          const item = { status: 'ativo', ...a, id: a.id || newId(), valor: centavos(a.valor) }
+          if (!a.id) item.criadoEm = new Date().toISOString()
+          alugueis = upsert(alugueis, item)
+        }
+        return { ...s, alugueis }
+      }),
+    cancelarAluguel: (id) => set((s) => ({ ...s, alugueis: s.alugueis.map((a) => (a.id === id ? { ...a, status: 'cancelado' } : a)) })),
+    reativarAluguel: (id) => set((s) => ({ ...s, alugueis: s.alugueis.map((a) => (a.id === id ? { ...a, status: 'ativo' } : a)) })),
+    excluirAluguel: (id) =>
+      set((s) => ({ ...s, alugueis: s.alugueis.filter((a) => a.id !== id), lancamentos: s.lancamentos.filter((l) => l.ref?.id !== id) })),
+
+    // Aulas experimentais e avulsas -------------------------------------------
+    salvarExtra: (e) => {
+      const item = { status: 'agendada', ...e, id: e.id || newId(), valor: centavos(e.valor) }
+      if (!e.id) item.criadoEm = new Date().toISOString()
+      set((s) => ({ ...s, extras: upsert(s.extras, item) }))
+      return item.id
+    },
+    excluirExtra: (id) => set((s) => ({ ...s, extras: s.extras.filter((e) => e.id !== id), lancamentos: s.lancamentos.filter((l) => l.ref?.id !== id) })),
+
+    // Presença e reposições ---------------------------------------------------
+    marcarPresenca: (turmaId, data, alunoId, status) => set((s) => aplicarPresenca(s, turmaId, data, alunoId, status)),
+    criarReposicao: (dados) => set((s) => ({ ...s, reposicoes: [novaReposicao(s.config, dados), ...s.reposicoes] })),
+    salvarReposicao: (r) => set((s) => ({ ...s, reposicoes: upsert(s.reposicoes, r) })),
+    agendarReposicao: (id, turmaId, data) =>
+      set((s) => ({ ...s, reposicoes: s.reposicoes.map((r) => (r.id === id ? { ...r, status: 'agendada', reposTurmaId: turmaId, reposData: data } : r)) })),
+    desagendarReposicao: (id) =>
+      set((s) => ({ ...s, reposicoes: s.reposicoes.map((r) => (r.id === id ? { ...r, status: 'pendente', reposTurmaId: null, reposData: null } : r)) })),
+    statusReposicao: (id, status) => set((s) => ({ ...s, reposicoes: s.reposicoes.map((r) => (r.id === id ? { ...r, status } : r)) })),
+    excluirReposicao: (id) => set((s) => ({ ...s, reposicoes: s.reposicoes.filter((r) => r.id !== id) })),
+
+    // Cancelamento de aula ------------------------------------------------------
+    cancelarAula: (turmaId, data, motivo, gerarReposicao) => set((s) => aplicarCancelamentoAula(s, turmaId, data, motivo, gerarReposicao)),
+    reativarAula: (cancelamentoId) => set((s) => desfazerCancelamentoAula(s, cancelamentoId)),
+
+    // Dados ----------------------------------------------------------------------
+    importar: (obj) => setState(normalizarEstado(obj)),
+    resetar: () => setState(estadoInicial()),
+    carregarExemplo: () =>
+      setState((s) => {
+        const demo = dadosDeExemplo()
+        return normalizarEstado({ ...demo, config: { ...demo.config, tema: s.config.tema } })
+      })
+  }
+}
+
+export function ArenaProvider({ children }) {
+  const [state, setState] = useState(carregar)
+  const [erroSalvar, setErroSalvar] = useState(false)
+  const ref = useRef(state)
+  ref.current = state
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+      setErroSalvar(false)
+    } catch {
+      setErroSalvar(true)
+    }
+  }, [state])
+
+  const acoes = useMemo(() => criarAcoes(setState, () => ref.current), [])
+  const idx = useMemo(() => indicePagamentos(state.lancamentos), [state.lancamentos])
+  const value = useMemo(() => ({ state, idx, erroSalvar, ...acoes }), [state, idx, erroSalvar, acoes])
+
+  return <ArenaCtx.Provider value={value}>{children}</ArenaCtx.Provider>
+}
+
+export function useArena() {
+  return useContext(ArenaCtx)
+}

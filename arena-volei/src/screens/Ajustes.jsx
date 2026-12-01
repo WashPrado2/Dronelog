@@ -1,0 +1,255 @@
+import { useRef } from 'react'
+import { ArrowLeft, Database, Download, Plus, Trash2, Upload } from 'lucide-react'
+import { useArena } from '../store.jsx'
+import { useUi } from '../app-context.jsx'
+import { Alert, ConfirmSheet, Field, MoneyInput, Segmented } from '../components/ui.jsx'
+import { hoje, newId } from '../lib/utils.js'
+import { horariosDoDia } from '../sheets/Aluguel.jsx'
+
+export function Ajustes() {
+  const { state, salvarConfig, importar, resetar, carregarExemplo } = useArena()
+  const { navegar, abrirSheet, avisar } = useUi()
+  const { config } = state
+  const arquivo = useRef(null)
+  const todasHoras = horariosDoDia({ abertura: '00:00', fechamento: '23:59' }, 60)
+
+  const setQuadra = (id, patch) => salvarConfig({ quadras: config.quadras.map((q) => (q.id === id ? { ...q, ...patch } : q)) })
+  const setPlano = (id, patch) => salvarConfig({ planos: config.planos.map((p) => (p.id === id ? { ...p, ...patch } : p)) })
+  const setPreco = (tipo, dia, v) => salvarConfig({ precoAluguel: { ...config.precoAluguel, [tipo]: { ...config.precoAluguel[tipo], [dia]: v } } })
+  const setRepo = (patch) => salvarConfig({ reposicao: { ...config.reposicao, ...patch } })
+
+  const exportar = () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `backup-${config.nomeArena.replace(/\W+/g, '-').toLowerCase()}-${hoje()}.json`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    avisar('Backup baixado')
+  }
+
+  const lerArquivo = (e) => {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      try {
+        const obj = JSON.parse(reader.result)
+        if (!obj || typeof obj !== 'object' || !obj.config) throw new Error('formato')
+        abrirSheet(() => (
+          <ConfirmSheet
+            title="Restaurar backup?"
+            message={`Os dados atuais deste aparelho serão substituídos pelo backup (${(obj.alunos || []).length} alunos, ${(obj.alugueis || []).length} aluguéis, ${(obj.lancamentos || []).length} lançamentos).`}
+            confirmLabel="Restaurar"
+            danger
+            onConfirm={() => {
+              importar(obj)
+              avisar('Backup restaurado')
+            }}
+          />
+        ))
+      } catch {
+        avisar('Arquivo inválido. Escolha um backup .json gerado pelo app.', 'erro')
+      }
+    }
+    reader.readAsText(f)
+  }
+
+  return (
+    <div className="stack-lg">
+      <div className="row">
+        <button className="icon-btn" onClick={() => navegar('inicio')} aria-label="Voltar">
+          <ArrowLeft size={18} />
+        </button>
+        <div className="page-title">Ajustes</div>
+      </div>
+
+      <section className="card card-pad stack">
+        <div className="card-title">Arena</div>
+        <Field label="Nome da arena">
+          <input className="input" value={config.nomeArena} onChange={(e) => salvarConfig({ nomeArena: e.target.value })} />
+        </Field>
+        <div className="grid-2">
+          <Field label="Abre às">
+            <select className="input" value={config.abertura} onChange={(e) => salvarConfig({ abertura: e.target.value })}>
+              {todasHoras.map((h) => (
+                <option key={h}>{h}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Fecha às">
+            <select className="input" value={config.fechamento} onChange={(e) => salvarConfig({ fechamento: e.target.value })}>
+              {[...todasHoras.slice(1), '23:59'].map((h) => (
+                <option key={h}>{h}</option>
+              ))}
+            </select>
+          </Field>
+        </div>
+        <Field label="Aparência">
+          <Segmented
+            options={[
+              { id: 'auto', label: 'Automático' },
+              { id: 'light', label: 'Claro' },
+              { id: 'dark', label: 'Escuro' }
+            ]}
+            value={config.tema || 'auto'}
+            onChange={(v) => salvarConfig({ tema: v })}
+          />
+        </Field>
+      </section>
+
+      <section className="card card-pad stack">
+        <div className="card-title">Quadras</div>
+        {config.quadras.map((q) => (
+          <div key={q.id} className="row">
+            <input className="input grow" value={q.nome} onChange={(e) => setQuadra(q.id, { nome: e.target.value })} aria-label="Nome da quadra" />
+            <div style={{ width: 170 }}>
+              <Segmented
+                options={[
+                  { id: 'interna', label: 'Coberta' },
+                  { id: 'externa', label: 'Externa' }
+                ]}
+                value={q.tipo}
+                onChange={(v) => setQuadra(q.id, { tipo: v })}
+              />
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section className="card card-pad stack">
+        <div className="card-title">Preço do aluguel (por hora)</div>
+        <div className="grid-2">
+          <Field label="Coberta · seg a sex">
+            <MoneyInput value={config.precoAluguel.interna.semana} onChange={(v) => setPreco('interna', 'semana', v)} />
+          </Field>
+          <Field label="Coberta · sáb e dom">
+            <MoneyInput value={config.precoAluguel.interna.fimDeSemana} onChange={(v) => setPreco('interna', 'fimDeSemana', v)} />
+          </Field>
+          <Field label="Externa · seg a sex">
+            <MoneyInput value={config.precoAluguel.externa.semana} onChange={(v) => setPreco('externa', 'semana', v)} />
+          </Field>
+          <Field label="Externa · sáb e dom">
+            <MoneyInput value={config.precoAluguel.externa.fimDeSemana} onChange={(v) => setPreco('externa', 'fimDeSemana', v)} />
+          </Field>
+        </div>
+        <div className="small muted">O valor é sugerido ao reservar e pode ser alterado em cada aluguel.</div>
+      </section>
+
+      <section className="card card-pad stack">
+        <div className="card-title">Planos de mensalidade</div>
+        {config.planos.map((p) => (
+          <div key={p.id} className="stack-sm" style={{ paddingBottom: 10, borderBottom: '1px solid var(--border)' }}>
+            <div className="row">
+              <input className="input grow" value={p.nome} onChange={(e) => setPlano(p.id, { nome: e.target.value })} aria-label="Nome do plano" />
+              <button className="icon-btn plain" aria-label="Remover plano" onClick={() => salvarConfig({ planos: config.planos.filter((x) => x.id !== p.id) })}>
+                <Trash2 size={17} />
+              </button>
+            </div>
+            <div className="grid-2">
+              <Field label="Aulas por semana">
+                <input className="input num" type="number" min={1} max={7} inputMode="numeric" value={p.aulasSemana} onChange={(e) => setPlano(p.id, { aulasSemana: Number(e.target.value) })} />
+              </Field>
+              <Field label="Valor mensal">
+                <MoneyInput value={p.valor} onChange={(v) => setPlano(p.id, { valor: v })} />
+              </Field>
+            </div>
+          </div>
+        ))}
+        <button className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => salvarConfig({ planos: [...config.planos, { id: newId(), nome: 'Novo plano', aulasSemana: 1, valor: 0 }] })}>
+          <Plus size={15} /> Adicionar plano
+        </button>
+        <Field label="Dia de vencimento padrão">
+          <input className="input num" type="number" min={1} max={31} inputMode="numeric" value={config.diaVencimentoPadrao} onChange={(e) => salvarConfig({ diaVencimentoPadrao: Number(e.target.value) })} />
+        </Field>
+        <div className="small muted">Mudar o valor do plano não altera a mensalidade de quem já é aluno.</div>
+      </section>
+
+      <section className="card card-pad stack">
+        <div className="card-title">Aulas avulsa e experimental</div>
+        <div className="grid-2">
+          <Field label="Aula avulsa">
+            <MoneyInput value={config.precoAulaAvulsa} onChange={(v) => salvarConfig({ precoAulaAvulsa: v })} />
+          </Field>
+          <Field label="Aula experimental" hint="0 = gratuita">
+            <MoneyInput value={config.precoAulaExperimental} onChange={(v) => salvarConfig({ precoAulaExperimental: v })} />
+          </Field>
+        </div>
+      </section>
+
+      <section className="card card-pad stack">
+        <div className="card-title">Regras de reposição</div>
+        <label className="check">
+          <input type="checkbox" checked={config.reposicao.gerarAoMarcarFalta} onChange={(e) => setRepo({ gerarAoMarcarFalta: e.target.checked })} />
+          <span>Gerar crédito de reposição automaticamente quando marcar falta na chamada</span>
+        </label>
+        <div className="grid-2">
+          <Field label="Validade (dias)">
+            <input className="input num" type="number" min={1} inputMode="numeric" value={config.reposicao.validadeDias} onChange={(e) => setRepo({ validadeDias: Number(e.target.value) })} />
+          </Field>
+          <Field label="Limite por mês" hint="0 = sem limite">
+            <input className="input num" type="number" min={0} inputMode="numeric" value={config.reposicao.limitePorMes} onChange={(e) => setRepo({ limitePorMes: Number(e.target.value) })} />
+          </Field>
+        </div>
+      </section>
+
+      <section className="card card-pad stack">
+        <div className="card-title">Dados e backup</div>
+        <Alert tone="info">
+          Os dados ficam salvos <b>neste aparelho</b>. Faça backup com frequência e guarde o arquivo (Google Drive, e-mail, WhatsApp). Para usar em outro celular, restaure o backup lá.
+        </Alert>
+        <div className="grid-2">
+          <button className="btn btn-secondary" onClick={exportar}>
+            <Download size={16} /> Fazer backup
+          </button>
+          <button className="btn btn-secondary" onClick={() => arquivo.current?.click()}>
+            <Upload size={16} /> Restaurar
+          </button>
+        </div>
+        <input ref={arquivo} type="file" accept="application/json,.json" style={{ display: 'none' }} onChange={lerArquivo} />
+        <button
+          className="btn btn-ghost"
+          onClick={() =>
+            abrirSheet(() => (
+              <ConfirmSheet
+                title="Carregar dados de exemplo?"
+                message="Substitui TODOS os dados deste aparelho por alunos, turmas e aluguéis fictícios. Faça backup antes se já tiver dados reais."
+                confirmLabel="Carregar exemplo"
+                danger
+                onConfirm={() => {
+                  carregarExemplo()
+                  avisar('Dados de exemplo carregados')
+                }}
+              />
+            ))
+          }
+        >
+          <Database size={16} /> Carregar dados de exemplo
+        </button>
+        <button
+          className="btn btn-danger-ghost"
+          onClick={() =>
+            abrirSheet(() => (
+              <ConfirmSheet
+                title="Apagar tudo?"
+                message="Remove alunos, turmas, aluguéis, reposições e lançamentos deste aparelho e volta as configurações ao padrão. Não dá para desfazer."
+                confirmLabel="Apagar tudo"
+                danger
+                onConfirm={() => {
+                  resetar()
+                  avisar('Dados apagados')
+                  navegar('inicio')
+                }}
+              />
+            ))
+          }
+        >
+          <Trash2 size={16} /> Apagar todos os dados
+        </button>
+      </section>
+      <div className="tiny faint center">Arena Vôlei · versão 1.0</div>
+    </div>
+  )
+}

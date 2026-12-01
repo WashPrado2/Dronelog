@@ -1,0 +1,73 @@
+// Contexto da interface: navegação entre telas, janelas (sheets) e avisos (toast).
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+
+const UiCtx = createContext(null)
+
+export function UiProvider({ children }) {
+  const [rota, setRota] = useState({ tela: 'inicio', params: {} })
+  const [sheets, setSheets] = useState([])
+  const [toast, setToast] = useState(null)
+  const timer = useRef(null)
+  const sheetsRef = useRef(sheets)
+  sheetsRef.current = sheets
+
+  const avisar = useCallback((msg, tipo = 'ok') => {
+    clearTimeout(timer.current)
+    setToast({ msg, tipo, id: Date.now() })
+    timer.current = setTimeout(() => setToast(null), 2600)
+  }, [])
+
+  // As janelas acompanham o histórico do navegador, para o botão "voltar" do
+  // celular fechar a janela de cima em vez de sair do app.
+  const fecharSheet = useCallback((n = 1) => {
+    const qtd = Math.min(n, sheetsRef.current.length)
+    if (!qtd) return
+    if (window.history.state?.sheet) window.history.go(-qtd)
+    else setSheets((s) => s.slice(0, -qtd))
+  }, [])
+
+  const abrirSheet = useCallback((render) => {
+    const id = Math.random().toString(36).slice(2)
+    setSheets((s) => [...s, { id, render }])
+    window.history.pushState({ sheet: id }, '')
+  }, [])
+
+  // Substitui a janela de cima por outra (ex.: menu "+" abrindo um formulário)
+  const trocarSheet = useCallback((render) => {
+    setSheets((s) => (s.length ? [...s.slice(0, -1), { ...s[s.length - 1], render, v: (s[s.length - 1].v || 0) + 1 }] : s))
+  }, [])
+
+  const fecharTodas = useCallback(() => fecharSheet(sheetsRef.current.length), [fecharSheet])
+
+  useEffect(() => {
+    const onPop = (e) => {
+      const topo = e.state?.sheet
+      setSheets((s) => {
+        if (!topo) return []
+        const i = s.findIndex((x) => x.id === topo)
+        return i >= 0 ? s.slice(0, i + 1) : []
+      })
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+
+  useEffect(() => {
+    document.body.style.overflow = sheets.length ? 'hidden' : ''
+  }, [sheets.length])
+
+  const navegar = useCallback((tela, params = {}) => {
+    setRota({ tela, params })
+    window.scrollTo({ top: 0 })
+  }, [])
+
+  const value = useMemo(
+    () => ({ rota, navegar, abrirSheet, trocarSheet, fecharSheet, fecharTodas, avisar, sheets, toast }),
+    [rota, navegar, abrirSheet, trocarSheet, fecharSheet, fecharTodas, avisar, sheets, toast]
+  )
+  return <UiCtx.Provider value={value}>{children}</UiCtx.Provider>
+}
+
+export function useUi() {
+  return useContext(UiCtx)
+}
