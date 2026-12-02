@@ -6,33 +6,33 @@ import {
   centavos,
   competenciaDe,
   diaDaSemana,
-  diasNoMes,
   diffDias,
-  fmtCompetenciaCurta,
   fmtDataCurta,
   hoje,
   horaParaMin,
   isFimDeSemana,
-  minParaHora,
   newId,
   somar,
   vencimentoNaCompetencia
 } from './utils.js'
 import { DEFAULT_CONFIG } from './constants.js'
 
+export const VERSAO_DADOS = 3
+
 export function estadoInicial() {
   return {
-    versao: 1,
+    versao: VERSAO_DADOS,
     config: structuredClone(DEFAULT_CONFIG),
     turmas: [],
     alunos: [],
-    mensalidades: [],
     alugueis: [],
     extras: [],
     reposicoes: [],
     presencas: {},
     cancelamentos: [],
-    lancamentos: []
+    lancamentos: [],
+    contas: [],
+    seqRecibo: 1
   }
 }
 
@@ -40,26 +40,51 @@ export function estadoInicial() {
 export function normalizarEstado(raw) {
   const base = estadoInicial()
   if (!raw || typeof raw !== 'object') return base
+  if ((raw.versao || 1) < VERSAO_DADOS) raw = migrarEstado(raw)
   const out = { ...base, ...raw }
+  const cfg = { ...(raw.config || {}) }
+  delete cfg.contato
+  delete cfg.reservaOnline
+  delete cfg.diaVencimentoPadrao
   out.config = {
     ...base.config,
-    ...(raw.config || {}),
-    precoAluguel: { ...base.config.precoAluguel, ...(raw.config?.precoAluguel || {}) },
-    reposicao: { ...base.config.reposicao, ...(raw.config?.reposicao || {}) },
-    contato: { ...base.config.contato, ...(raw.config?.contato || {}) },
-    reservaOnline: { ...base.config.reservaOnline, ...(raw.config?.reservaOnline || {}) }
+    ...cfg,
+    precoAluguel: { ...base.config.precoAluguel, ...(cfg.precoAluguel || {}) },
+    reposicao: { ...base.config.reposicao, ...(cfg.reposicao || {}) },
+    mensalidade: { ...base.config.mensalidade, ...(cfg.mensalidade || {}) },
+    taxas: { ...base.config.taxas, ...(cfg.taxas || {}) }
   }
-  for (const k of ['turmas', 'alunos', 'mensalidades', 'alugueis', 'extras', 'reposicoes', 'cancelamentos', 'lancamentos']) {
+  for (const k of ['turmas', 'alunos', 'alugueis', 'extras', 'reposicoes', 'cancelamentos', 'lancamentos', 'contas']) {
     if (!Array.isArray(out[k])) out[k] = []
   }
   if (!out.presencas || typeof out.presencas !== 'object') out.presencas = {}
+  if (!(Number(out.seqRecibo) >= 1)) out.seqRecibo = out.lancamentos.reduce((m, l) => Math.max(m, Number(l.recibo) || 0), 0) + 1
+  out.versao = VERSAO_DADOS
+  return out
+}
+
+/**
+ * Converte dados das versões anteriores: mensalidades por mês do calendário viram
+ * pagamentos de ciclo (30 dias) e reservas online deixam de existir.
+ */
+export function migrarEstado(raw) {
+  const out = { ...raw }
+  const antigas = Array.isArray(raw.mensalidades) ? raw.mensalidades : []
+  out.lancamentos = (raw.lancamentos || []).map((l) => {
+    if (l.ref?.tipo !== 'mensalidade' || l.ref.alunoId) return l
+    const m = antigas.find((x) => x.id === l.ref.id)
+    if (!m) return { ...l, ref: null }
+    return { ...l, ref: { tipo: 'mensalidade', alunoId: m.alunoId, de: m.vencimento, ate: addDias(m.vencimento, 30), meses: 1 } }
+  })
+  out.alugueis = (raw.alugueis || []).filter((a) => a.status !== 'aguardando').map(({ online, origem, grupoId, ...a }) => a)
+  delete out.mensalidades
+  out.versao = VERSAO_DADOS
   return out
 }
 
 // ---------------------------------------------------------------------------
-// Pagamentos: todo dinheiro recebido vira um lançamento no financeiro.
-// Mensalidades, aluguéis e aulas avulsas/experimentais apontam para os
-// lançamentos via `ref`, e o "quanto já foi pago" é sempre a soma deles.
+// Pagamentos de aluguéis e aulas avulsas: o "quanto já foi pago" é sempre a
+// soma dos lançamentos que apontam para eles (ref.id).
 // ---------------------------------------------------------------------------
 
 export function indicePagamentos(lancamentos) {
@@ -82,12 +107,102 @@ export function situacaoPagamento(valor, pago) {
   return { valor: v, pago: p, restante, status }
 }
 
-export function situacaoMensalidade(m, idx, hojeISO) {
-  const s = situacaoPagamento(m.valor, idx.get(m.id) || 0)
-  let status = s.status === 'pago' || s.status === 'isento' ? 'paga' : s.status === 'parcial' ? 'parcial' : 'aberta'
-  if (status !== 'paga' && m.vencimento < hojeISO) status = 'atrasada'
-  return { ...s, status }
+// ---------------------------------------------------------------------------
+// Mensalidades por ciclo: cada pagamento vale 30 dias (configurável).
+// O vencimento do aluno é o fim do último período pago.
+// ---------------------------------------------------------------------------
+
+export function pagamentosDoAluno(lancamentos, alunoId) {
+  return lancamentos
+    .filter((l) => l.tipo === 'entrada' && l.ref?.tipo === 'mensalidade' && l.ref.alunoId === alunoId)
+    .sort((a, b) => (b.ref.ate || '').localeCompare(a.ref.ate || '') || (b.data || '').localeCompare(a.data || ''))
 }
+
+export function vencimentoDoAluno(aluno, lancamentos) {
+  let venc = aluno.pagoAte || aluno.dataInicio || hoje()
+  for (const p of pagamentosDoAluno(lancamentos, aluno.id)) if (p.ref.ate > venc) venc = p.ref.ate
+  return venc
+}
+
+/**
+ * Período coberto por um pagamento. Pagou em dia ou adiantado: o novo período começa no
+ * vencimento atual (ninguém perde dias). Pagou atrasado: começa no dia do pagamento
+ * (ou mantém o ciclo original, se a arena preferir).
+ */
+export function periodoDoPagamento(config, vencAtual, dataPagamento, meses = 1) {
+  const ciclo = Number(config.mensalidade?.cicloDias) || 30
+  const atrasado = dataPagamento > vencAtual
+  const de = atrasado && config.mensalidade?.regraAtraso !== 'manter' ? dataPagamento : vencAtual
+  return { de, ate: addDias(de, ciclo * Math.max(1, Number(meses) || 1)) }
+}
+
+/** Situação da mensalidade de um aluno: em_dia, breve (vence em poucos dias), hoje, vencida ou inativo. */
+export function situacaoAluno(aluno, lancamentos, config, hojeISO = hoje()) {
+  const vencimento = vencimentoDoAluno(aluno, lancamentos)
+  const dias = diffDias(hojeISO, vencimento)
+  const ciclo = Number(config.mensalidade?.cicloDias) || 30
+  const aviso = Number(config.mensalidade?.avisoDias ?? 5)
+  let status = 'em_dia'
+  if (aluno.status !== 'ativo') status = 'inativo'
+  else if (dias < 0) status = 'vencida'
+  else if (dias === 0) status = 'hoje'
+  else if (dias <= aviso) status = 'breve'
+  const atraso = Math.max(0, -dias)
+  let mesesEmAberto = 0
+  if (status === 'vencida' || status === 'hoje') mesesEmAberto = config.mensalidade?.regraAtraso === 'manter' ? Math.floor(atraso / ciclo) + 1 : 1
+  const pagamentos = pagamentosDoAluno(lancamentos, aluno.id)
+  return {
+    vencimento,
+    dias,
+    atraso,
+    status,
+    mesesEmAberto,
+    valorEmAberto: centavos(mesesEmAberto * Number(aluno.valorMensalidade || 0)),
+    ultimoPagamento: pagamentos[0] || null,
+    pagamentos
+  }
+}
+
+export function descricaoMensalidade(aluno, de, ate) {
+  return `Mensalidade ${fmtDataCurta(de)} a ${fmtDataCurta(addDias(ate, -1))} — ${aluno?.nome || 'aluno'}`
+}
+
+// ---------------------------------------------------------------------------
+// Contas a pagar (despesas fixas com vencimento)
+// ---------------------------------------------------------------------------
+
+export function vencimentoDaConta(conta, comp) {
+  if (conta.recorrente) return vencimentoNaCompetencia(comp, conta.diaVencimento || 10)
+  return conta.vencimento && competenciaDe(conta.vencimento) === comp ? conta.vencimento : null
+}
+
+export function pagamentoDaConta(lancamentos, contaId, comp) {
+  return lancamentos.find((l) => l.tipo === 'saida' && l.ref?.tipo === 'conta' && l.ref.id === contaId && l.ref.competencia === comp) || null
+}
+
+/** Contas do mês com a situação de cada uma (paga, vencida, vence hoje, vence logo, aberta). */
+export function contasDoMes(state, comp, hojeISO = hoje(), avisoDias = 5) {
+  const out = []
+  for (const conta of state.contas) {
+    if (!conta.ativa) continue
+    if (conta.recorrente && conta.inicio && conta.inicio > comp) continue
+    const vencimento = vencimentoDaConta(conta, comp)
+    if (!vencimento) continue
+    const pagamento = pagamentoDaConta(state.lancamentos, conta.id, comp)
+    const dias = diffDias(hojeISO, vencimento)
+    let status = 'aberta'
+    if (pagamento) status = 'paga'
+    else if (dias < 0) status = 'vencida'
+    else if (dias === 0) status = 'hoje'
+    else if (dias <= avisoDias) status = 'breve'
+    out.push({ conta, competencia: comp, vencimento, pagamento, dias, status })
+  }
+  return out.sort((a, b) => a.vencimento.localeCompare(b.vencimento))
+}
+
+// ---------------------------------------------------------------------------
+// Aulas, presença, reposições e cancelamentos
+// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // Turmas, aulas e presença
@@ -264,34 +379,9 @@ export function desfazerCancelamentoAula(state, cancelamentoId) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Quadras: conflitos de horário e preço sugerido
-// ---------------------------------------------------------------------------
 
 export function sobrepoe(aIni, aFim, bIni, bFim) {
   return aIni < bFim && bIni < aFim
-}
-
-/** Aluguel que segura a quadra: ativo, ou reserva online esperando pagamento dentro do prazo. */
-export function aluguelOcupa(a, agora = Date.now()) {
-  if (a.status === 'cancelado') return false
-  if (a.status === 'aguardando' && a.online?.expiraEm && a.online.expiraEm <= agora) return false
-  return true
-}
-
-/** Lista o que já ocupa a quadra no intervalo (aluguéis ativos e aulas não canceladas). */
-export function conflitosQuadra(state, { quadraId, data, inicio, fim, ignorarAluguelId, agora }) {
-  const out = []
-  for (const a of state.alugueis) {
-    if (!aluguelOcupa(a, agora) || a.id === ignorarAluguelId || a.quadraId !== quadraId || a.data !== data) continue
-    const ai = horaParaMin(a.hora)
-    if (sobrepoe(inicio, fim, ai, ai + Number(a.duracao))) out.push({ tipo: 'aluguel', item: a, texto: `Aluguel ${a.hora}–${minParaHora(ai + Number(a.duracao))} (${a.cliente})` })
-  }
-  for (const s of sessoesDoDia(state, data)) {
-    if (s.cancelamento || s.turma.quadraId !== quadraId) continue
-    if (sobrepoe(inicio, fim, s.inicio, s.fim)) out.push({ tipo: 'aula', item: s.turma, texto: `Aula ${s.turma.nome} ${minParaHora(s.inicio)}–${minParaHora(s.fim)}` })
-  }
-  return out
 }
 
 /** Outras turmas na mesma quadra, em dia comum e horário sobreposto. */
@@ -314,24 +404,13 @@ export function precoSugeridoAluguel(config, quadraId, data, duracaoMin) {
   return centavos((Number(porHora) || 0) * (Number(duracaoMin) || 60) / 60)
 }
 
-// ---------------------------------------------------------------------------
-// Mensalidades
-// ---------------------------------------------------------------------------
+export function descricaoAluguel(a, config) {
+  const q = config.quadras.find((x) => x.id === a.quadraId)
+  return `Aluguel ${q?.nome || 'quadra'} ${fmtDataCurta(a.data)}${a.hora ? ' ' + a.hora : ''} — ${a.cliente || 'cliente'}`
+}
 
-/** Mensalidades que faltam ser geradas na competência para alunos ativos. */
-export function mensalidadesAGerar(state, comp) {
-  const fimDoMes = `${comp}-${String(diasNoMes(comp)).padStart(2, '0')}`
-  return state.alunos
-    .filter((a) => a.status === 'ativo' && (!a.dataInicio || a.dataInicio <= fimDoMes))
-    .filter((a) => !state.mensalidades.some((m) => m.alunoId === a.id && m.competencia === comp))
-    .map((a) => ({
-      id: newId(),
-      alunoId: a.id,
-      competencia: comp,
-      valor: centavos(a.valorMensalidade),
-      vencimento: vencimentoNaCompetencia(comp, a.diaVencimento || state.config.diaVencimentoPadrao),
-      obs: ''
-    }))
+export function descricaoExtra(e) {
+  return `Aula ${e.tipo === 'experimental' ? 'experimental' : 'avulsa'} ${fmtDataCurta(e.data)} — ${e.nome}`
 }
 
 // ---------------------------------------------------------------------------
@@ -348,187 +427,65 @@ function agrupar(lista, chave) {
   return [...m.entries()].map(([id, total]) => ({ id, total })).sort((a, b) => b.total - a.total)
 }
 
-export function resumoFinanceiro(lancamentos, comp) {
-  const doMes = lancamentosDoMes(lancamentos, comp)
-  const ent = doMes.filter((l) => l.tipo === 'entrada')
-  const sai = doMes.filter((l) => l.tipo === 'saida')
+/** Taxa estimada da maquininha/banco sobre uma entrada. */
+export function taxaDe(config, forma, valor) {
+  const pct = Number(config.taxas?.[forma]) || 0
+  return centavos((Number(valor) * pct) / 100)
+}
+
+export function resumoLancamentos(lista, config) {
+  const ent = lista.filter((l) => l.tipo === 'entrada')
+  const sai = lista.filter((l) => l.tipo === 'saida')
   const entradas = somar(ent, (l) => l.valor)
   const saidas = somar(sai, (l) => l.valor)
+  const taxas = config ? somar(ent, (l) => taxaDe(config, l.forma, l.valor)) : 0
+  const porForma = agrupar(ent, 'forma').map((f) => ({ ...f, taxa: config ? somar(ent.filter((l) => l.forma === f.id), (l) => taxaDe(config, l.forma, l.valor)) : 0 }))
   return {
     entradas,
     saidas,
     saldo: centavos(entradas - saidas),
+    taxas,
+    liquido: centavos(entradas - taxas),
+    resultado: centavos(entradas - taxas - saidas),
     porCategoriaEntrada: agrupar(ent, 'categoria'),
     porCategoriaSaida: agrupar(sai, 'categoria'),
-    porForma: agrupar(ent, 'forma'),
-    quantidade: doMes.length
+    porForma,
+    porFormaSaida: agrupar(sai, 'forma'),
+    quantidade: lista.length
   }
 }
 
-/** Valores ainda não recebidos, referentes a coisas da competência. */
-export function aReceberNoMes(state, comp, idx, hojeISO) {
-  const mens = state.mensalidades
-    .filter((m) => m.competencia === comp)
-    .map((m) => ({ m, s: situacaoMensalidade(m, idx, hojeISO) }))
-    .filter(({ s }) => s.restante > 0)
-  const alug = state.alugueis
-    .filter((a) => a.status === 'ativo' && competenciaDe(a.data) === comp)
+export function resumoFinanceiro(lancamentos, comp, config) {
+  return resumoLancamentos(lancamentosDoMes(lancamentos, comp), config)
+}
+
+/** Fechamento do caixa de um dia: o que entrou e saiu, por forma de pagamento. */
+export function fechamentoDoDia(lancamentos, data, config) {
+  const lista = lancamentos.filter((l) => l.data === data)
+  return { ...resumoLancamentos(lista, config), lista }
+}
+
+/** Tudo que está em aberto hoje: mensalidades vencidas, aluguéis e aulas não pagos. */
+export function aReceber(state, idx, hojeISO = hoje()) {
+  const mensalidades = state.alunos
+    .map((a) => ({ aluno: a, s: situacaoAluno(a, state.lancamentos, state.config, hojeISO) }))
+    .filter((x) => x.s.valorEmAberto > 0)
+    .sort((a, b) => b.s.atraso - a.s.atraso)
+  const alugueis = state.alugueis
+    .filter((a) => a.status !== 'cancelado')
     .map((a) => ({ a, s: situacaoPagamento(a.valor, idx.get(a.id) || 0) }))
-    .filter(({ s }) => s.restante > 0)
-  const ext = state.extras
-    .filter((e) => e.status !== 'cancelada' && competenciaDe(e.data) === comp)
+    .filter((x) => x.s.restante > 0)
+    .sort((x, y) => x.a.data.localeCompare(y.a.data))
+  const extras = state.extras
+    .filter((e) => e.status !== 'cancelada' && e.data <= hojeISO)
     .map((e) => ({ e, s: situacaoPagamento(e.valor, idx.get(e.id) || 0) }))
-    .filter(({ s }) => s.restante > 0)
-  return {
-    mensalidades: { qtd: mens.length, total: somar(mens, (x) => x.s.restante), atrasadas: mens.filter((x) => x.s.status === 'atrasada').length },
-    alugueis: { qtd: alug.length, total: somar(alug, (x) => x.s.restante) },
-    extras: { qtd: ext.length, total: somar(ext, (x) => x.s.restante) },
-    total: centavos(somar(mens, (x) => x.s.restante) + somar(alug, (x) => x.s.restante) + somar(ext, (x) => x.s.restante))
-  }
+    .filter((x) => x.s.restante > 0)
+  const total = centavos(somar(mensalidades, (x) => x.s.valorEmAberto) + somar(alugueis, (x) => x.s.restante) + somar(extras, (x) => x.s.restante))
+  return { mensalidades, alugueis, extras, total }
 }
 
-// Descrições automáticas dos lançamentos ligados a algo
-export function descricaoMensalidade(m, aluno) {
-  return `Mensalidade ${fmtCompetenciaCurta(m.competencia)} — ${aluno?.nome || 'aluno'}`
-}
-
-export function descricaoAluguel(a, config) {
-  const q = config.quadras.find((x) => x.id === a.quadraId)
-  return `Aluguel ${q?.nome || 'quadra'} ${fmtDataCurta(a.data)} ${a.hora} — ${a.cliente}`
-}
-
-export function descricaoExtra(e) {
-  return `Aula ${e.tipo === 'experimental' ? 'experimental' : 'avulsa'} ${fmtDataCurta(e.data)} — ${e.nome}`
-}
-
-// ---------------------------------------------------------------------------
-// Reservas online (página pública)
-// ---------------------------------------------------------------------------
-
-/** Marca como canceladas as reservas online cujo prazo de pagamento acabou. */
-export function expirarReservasPendentes(state, agora = Date.now()) {
-  let mudou = false
-  const alugueis = state.alugueis.map((a) => {
-    if (a.status === 'aguardando' && a.online?.expiraEm && a.online.expiraEm <= agora) {
-      mudou = true
-      return { ...a, status: 'cancelado', obs: [a.obs, 'Pagamento online não concluído no prazo'].filter(Boolean).join(' · ') }
-    }
-    return a
-  })
-  return mudou ? { ...state, alugueis } : state
-}
-
-/** Quanto o cliente paga na hora de reservar (total ou sinal). */
-export function valorCobradoOnline(config, valor) {
-  const r = config.reservaOnline
-  if (r.cobranca === 'sinal') return centavos((Number(valor) * (Number(r.sinalPct) || 0)) / 100)
-  return centavos(valor)
-}
-
-
-
-// ---------------------------------------------------------------------------
-// Vitrine pública e pedidos de reserva (ver lib/canal-reservas.js)
-// ---------------------------------------------------------------------------
-
-/** Só o que o cliente pode ver: arena, quadras, preços, regras e horários ocupados (sem nomes nem valores pagos). */
-export function montarVitrine(state, agora = Date.now()) {
-  const { config } = state
-  const r = config.reservaOnline
-  const de = hoje()
-  const dias = Math.max(1, Number(r.diasAFrente) || 14)
-  const ocupados = []
-  for (let i = 0; i <= dias; i++) {
-    const data = addDias(de, i)
-    for (const s of sessoesDoDia(state, data)) {
-      if (!s.cancelamento) ocupados.push({ quadraId: s.turma.quadraId, data, ini: s.inicio, fim: s.fim })
-    }
-    for (const a of state.alugueis) {
-      if (a.data !== data || !aluguelOcupa(a, agora)) continue
-      const ini = horaParaMin(a.hora)
-      ocupados.push({ quadraId: a.quadraId, data, ini, fim: ini + Number(a.duracao) })
-    }
-  }
-  return {
-    versao: 1,
-    atualizadoEm: new Date(agora).toISOString(),
-    arena: {
-      nome: config.nomeArena,
-      abertura: config.abertura,
-      fechamento: config.fechamento,
-      quadras: config.quadras.map(({ id, nome, tipo }) => ({ id, nome, tipo })),
-      precoAluguel: config.precoAluguel,
-      contato: { whatsapp: config.contato?.whatsapp || '', endereco: config.contato?.endereco || '', instagram: config.contato?.instagram || '' },
-      reservas: {
-        ativa: !!r.ativa,
-        antecedenciaMinHoras: r.antecedenciaMinHoras,
-        diasAFrente: r.diasAFrente,
-        duracoes: r.duracoes,
-        cobranca: r.cobranca,
-        sinalPct: r.sinalPct,
-        prazoPagamentoMin: r.prazoPagamentoMin,
-        pixChave: r.pixChave,
-        pixNome: r.pixNome,
-        pixCidade: r.pixCidade,
-        cartaoAtivo: !!r.cartaoAtivo
-      }
-    },
-    ocupados
-  }
-}
-
-/** Situação de um pedido do cliente, vista pelo lado da arena. */
-export function statusDoPedido(aluguel) {
-  if (!aluguel) return null
-  if (aluguel.status === 'ativo') return 'confirmada'
-  if (aluguel.status === 'cancelado') return 'cancelada'
-  return 'aguardando'
-}
-
-/**
- * Traz para a agenda os pedidos feitos na página pública. O preço é recalculado aqui
- * (não se confia no valor vindo do cliente) e pedidos que batem com outro horário são recusados.
- */
-export function importarPedidos(state, pedidos, agora = Date.now()) {
-  let alugueis = state.alugueis
-  let mudou = false
-  const respostas = {}
-  for (const p of pedidos || []) {
-    if (!p?.id) continue
-    const existente = alugueis.find((a) => a.id === p.id)
-    if (!existente) {
-      if (p.status !== 'aguardando' || !(p.expiraEm > agora)) continue
-      const dur = Number(p.duracao) || 60
-      const ini = horaParaMin(p.hora)
-      const quadra = state.config.quadras.find((q) => q.id === p.quadraId)
-      if (!quadra || !state.config.reservaOnline.ativa || conflitosQuadra({ ...state, alugueis }, { quadraId: p.quadraId, data: p.data, inicio: ini, fim: ini + dur, agora }).length) {
-        respostas[p.id] = 'recusada'
-        continue
-      }
-      const valor = precoSugeridoAluguel(state.config, p.quadraId, p.data, dur)
-      alugueis = [
-        {
-          id: p.id,
-          quadraId: p.quadraId,
-          data: p.data,
-          hora: p.hora,
-          duracao: dur,
-          cliente: String(p.cliente || '').trim().slice(0, 80) || 'Cliente',
-          telefone: String(p.telefone || '').slice(0, 30),
-          valor,
-          status: 'aguardando',
-          origem: 'online',
-          obs: '',
-          criadoEm: p.criadoEm || new Date(agora).toISOString(),
-          online: { metodo: p.metodo === 'cartao' ? 'cartao' : 'pix', valorCobrado: valorCobradoOnline(state.config, valor), expiraEm: p.expiraEm, txid: p.txid, informouPagamento: !!p.informouPagamento }
-        },
-        ...alugueis
-      ]
-      mudou = true
-    } else if (existente.status === 'aguardando' && p.informouPagamento && !existente.online?.informouPagamento) {
-      alugueis = alugueis.map((a) => (a.id === p.id ? { ...a, online: { ...a.online, informouPagamento: true, expiraEm: Math.max(a.online?.expiraEm || 0, p.expiraEm || 0) } } : a))
-      mudou = true
-    }
-  }
-  return { state: mudou ? { ...state, alugueis } : state, respostas }
+/** Receita mensal esperada com as mensalidades dos alunos ativos. */
+export function receitaMensalPrevista(state) {
+  const ciclo = Number(state.config.mensalidade?.cicloDias) || 30
+  return centavos(somar(state.alunos.filter((a) => a.status === 'ativo'), (a) => (Number(a.valorMensalidade) || 0) * (30 / ciclo)))
 }

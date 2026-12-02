@@ -2,26 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
-// A página pública não deve oferecer "instalar" o app da arena
-const semPwaNaPaginaPublica = {
-  name: 'sem-pwa-na-pagina-publica',
-  enforce: 'post',
-  transformIndexHtml: {
-    order: 'post',
-    handler(html, ctx) {
-      if (!ctx.path.includes('reservar')) return html
-      return html.replace(/<link rel="manifest"[^>]*>/g, '').replace(/<script id="vite-plugin-pwa:register-sw"[^>]*><\/script>/g, '')
-    }
-  }
-}
-
 export default defineConfig({
-  // dois apps: o da arena (/) e a página pública de reservas (/reservar/)
-  build: {
-    rollupOptions: {
-      input: { arena: 'index.html', reservar: 'reservar/index.html' }
-    }
-  },
   plugins: [
     react(),
     VitePWA({
@@ -30,7 +11,7 @@ export default defineConfig({
       manifest: {
         name: 'Arena Vôlei - Gestão',
         short_name: 'Arena Vôlei',
-        description: 'Gestão de arena de vôlei de areia: aulas, reposições, aluguel de quadras e financeiro',
+        description: 'Gestão de arena de vôlei de areia: mensalidades, caixa, aulas e reposições',
         lang: 'pt-BR',
         theme_color: '#061518',
         background_color: '#061518',
@@ -46,8 +27,6 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-        globIgnores: ['reservar/**', '**/reservar-*.js'],
-        navigateFallbackDenylist: [/^\/reservar/],
         // guarda as fontes para o app continuar bonito sem internet
         runtimeCaching: [
           {
@@ -57,8 +36,7 @@ export default defineConfig({
           }
         ]
       }
-    }),
-    semPwaNaPaginaPublica
+    })
   ],
   test: {
     environment: 'node'

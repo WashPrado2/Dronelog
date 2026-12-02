@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Link2, Trash2 } from 'lucide-react'
+import { Link2, Receipt, Trash2 } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
 import { Alert, Chips, ConfirmSheet, Field, MoneyInput, Segmented, Sheet } from '../components/ui.jsx'
 import { CATEGORIAS_ENTRADA, CATEGORIAS_SAIDA, FORMAS_PAGAMENTO } from '../lib/constants.js'
 import { hoje } from '../lib/utils.js'
+import { ReciboSheet } from './Mensalidade.jsx'
 
 /** Entrada ou saída de dinheiro avulsa (ex.: conta de luz, venda no bar). */
 export function LancamentoForm({ lancamentoId, tipo: tipoInicial = 'saida' }) {
@@ -45,7 +46,15 @@ export function LancamentoForm({ lancamentoId, tipo: tipoInicial = 'saida' }) {
                 abrirSheet(() => (
                   <ConfirmSheet
                     title="Excluir lançamento?"
-                    message={ligado ? 'Este pagamento será removido e o item volta a aparecer como "a receber".' : 'Esta ação não pode ser desfeita.'}
+                    message={
+                      !ligado
+                        ? 'Esta ação não pode ser desfeita.'
+                        : existente.ref.tipo === 'mensalidade'
+                          ? 'O pagamento sai do caixa e o vencimento do aluno volta para a data anterior.'
+                          : existente.ref.tipo === 'conta'
+                            ? 'A conta volta a aparecer como não paga.'
+                            : 'O pagamento sai do caixa e o valor volta a aparecer como "a receber".'
+                    }
                     confirmLabel="Excluir"
                     danger
                     fechar={2}
@@ -81,10 +90,15 @@ export function LancamentoForm({ lancamentoId, tipo: tipoInicial = 'saida' }) {
             onChange={(t) => setF((p) => ({ ...p, tipo: t, categoria: t === 'saida' ? 'outra_saida' : 'outra_entrada' }))}
           />
         )}
+        {existente?.tipo === 'entrada' && (
+          <button className="btn btn-secondary btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => abrirSheet(() => <ReciboSheet lancamentoId={existente.id} />)}>
+            <Receipt size={15} /> Ver recibo nº {String(existente.recibo || '').padStart(5, '0')}
+          </button>
+        )}
         {ligado && (
           <Alert tone="info">
             <span className="row">
-              <Link2 size={14} /> Pagamento ligado a {existente.ref.tipo === 'mensalidade' ? 'uma mensalidade' : existente.ref.tipo === 'aluguel' ? 'um aluguel de quadra' : 'uma aula'}.
+              <Link2 size={14} /> {existente.ref.tipo === 'conta' ? 'Pagamento de uma conta a pagar.' : `Pagamento ligado a ${existente.ref.tipo === 'mensalidade' ? 'uma mensalidade (o vencimento do aluno depende dele)' : existente.ref.tipo === 'aluguel' ? 'um aluguel de quadra' : 'uma aula'}.`}
             </span>
           </Alert>
         )}

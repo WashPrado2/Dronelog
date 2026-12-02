@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { CalendarPlus, Pencil, RotateCcw, Trash2, UserCheck, UserX } from 'lucide-react'
+import { CalendarPlus, Pencil, Receipt, RotateCcw, Trash2, UserCheck, UserX, Wallet } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
-import { Alert, Avatar, Badge, Chips, ConfirmSheet, Field, KV, MoneyInput, Sheet, WhatsAppButton } from '../components/ui.jsx'
-import { aulasPorSemana, descricaoMensalidade, ocupacaoSessao, situacaoMensalidade, statusReposicao } from '../lib/domain.js'
-import { nivelLabel } from '../lib/constants.js'
-import { addDias, competenciaAtual, DIAS_SEMANA, fmtBRL, fmtCompetencia, fmtCompetenciaCurta, fmtData, fmtDataCurta, fmtTelefone, hoje, primeiroNome } from '../lib/utils.js'
-import { PagamentoSheet } from './Pagamento.jsx'
+import { Alert, Badge, Chips, ConfirmSheet, Field, KV, MoneyInput, Sheet } from '../components/ui.jsx'
+import { aulasPorSemana, ocupacaoSessao, situacaoAluno, statusReposicao } from '../lib/domain.js'
+import { FORMAS_PAGAMENTO, formaLabel, nivelLabel } from '../lib/constants.js'
+import { addDias, DIAS_SEMANA, fmtBRL, fmtData, fmtDataCurta, fmtTelefone, hoje } from '../lib/utils.js'
+import { BadgeSituacao, BotaoLembrete, ReceberMensalidade, ReciboSheet } from './Mensalidade.jsx'
 import { AgendarReposicao, BadgeReposicao, ReposicaoForm } from './Reposicao.jsx'
 
 export function descricaoTurma(t) {
@@ -15,7 +15,7 @@ export function descricaoTurma(t) {
 }
 
 export function AlunoForm({ alunoId, inicial = {}, onSalvo }) {
-  const { state, salvarAluno } = useArena()
+  const { state, salvarAluno, receberMensalidade } = useArena()
   const { fecharSheet, avisar } = useUi()
   const { config } = state
   const existente = alunoId ? state.alunos.find((a) => a.id === alunoId) : null
@@ -29,16 +29,17 @@ export function AlunoForm({ alunoId, inicial = {}, onSalvo }) {
           planoId: config.planos[0]?.id || '',
           turmaIds: inicial.turmaId ? [inicial.turmaId] : [],
           valorMensalidade: config.planos[0]?.valor || 0,
-          diaVencimento: config.diaVencimentoPadrao,
           dataInicio: hoje(),
           status: 'ativo',
           obs: ''
         }
   )
-  const [gerar, setGerar] = useState(true)
+  // primeira mensalidade (só no cadastro)
+  const [primeira, setPrimeira] = useState('agora')
+  const [forma, setForma] = useState('pix')
+  const [pagoAte, setPagoAte] = useState(addDias(hoje(), 30))
   const [erros, setErros] = useState({})
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }))
-  const comp = competenciaAtual()
 
   const turmasAtivas = state.turmas.filter((t) => t.ativa || f.turmaIds.includes(t.id))
   const plano = config.planos.find((p) => p.id === f.planoId)
@@ -52,12 +53,16 @@ export function AlunoForm({ alunoId, inicial = {}, onSalvo }) {
   const salvar = () => {
     const e = {}
     if (!f.nome.trim()) e.nome = 'Informe o nome do aluno.'
-    const dia = Number(f.diaVencimento)
-    if (!(dia >= 1 && dia <= 31)) e.dia = 'Dia entre 1 e 31.'
+    if (!f.dataInicio) e.inicio = 'Informe quando começou.'
     setErros(e)
     if (Object.keys(e).length) return
-    const id = salvarAluno({ ...f, nome: f.nome.trim(), diaVencimento: dia }, { gerarMensalidadeComp: !existente && gerar ? comp : null })
-    avisar(existente ? 'Aluno atualizado' : 'Aluno cadastrado')
+    const dados = { ...f, nome: f.nome.trim() }
+    if (!existente && primeira === 'pago_ate') dados.pagoAte = pagoAte
+    const id = salvarAluno(dados)
+    if (!existente && primeira === 'agora' && Number(f.valorMensalidade) > 0) {
+      receberMensalidade({ alunoId: id, valor: f.valorMensalidade, forma, data: hoje() })
+    }
+    avisar(existente ? 'Aluno atualizado' : primeira === 'agora' ? 'Aluno cadastrado e primeira mensalidade recebida' : 'Aluno cadastrado')
     onSalvo?.(id)
     fecharSheet()
   }
@@ -79,16 +84,57 @@ export function AlunoForm({ alunoId, inicial = {}, onSalvo }) {
     >
       <div className="stack">
         <Field label="Nome *" error={erros.nome}>
-          <input className={`input ${erros.nome ? 'invalid' : ''}`} value={f.nome} onChange={(e) => set('nome', e.target.value)} placeholder="Nome completo" />
+          <input id="aluno-nome" className={`input ${erros.nome ? 'invalid' : ''}`} value={f.nome} onChange={(e) => set('nome', e.target.value)} placeholder="Nome completo" />
         </Field>
         <div className="grid-2">
           <Field label="Telefone / WhatsApp">
-            <input className="input" inputMode="tel" value={f.telefone} onChange={(e) => set('telefone', e.target.value)} placeholder="(11) 99999-9999" />
+            <input id="aluno-tel" className="input" inputMode="tel" value={f.telefone} onChange={(e) => set('telefone', e.target.value)} placeholder="(11) 99999-9999" />
           </Field>
           <Field label="Nascimento">
-            <input type="date" className="input" value={f.nascimento || ''} onChange={(e) => set('nascimento', e.target.value)} />
+            <input id="aluno-nasc" type="date" className="input" value={f.nascimento || ''} onChange={(e) => set('nascimento', e.target.value)} />
           </Field>
         </div>
+        <Field label="Plano">
+          <Chips options={[...config.planos.map((p) => ({ id: p.id, label: `${p.nome} · ${fmtBRL(p.valor)}` })), { id: '', label: 'Personalizado' }]} value={f.planoId || ''} onChange={escolherPlano} />
+        </Field>
+        <div className="grid-2">
+          <Field label="Mensalidade" hint="Altere para dar desconto">
+            <MoneyInput value={f.valorMensalidade} onChange={(v) => set('valorMensalidade', v)} />
+          </Field>
+          <Field label="Começou em" error={erros.inicio}>
+            <input id="aluno-inicio" type="date" className="input" value={f.dataInicio || ''} onChange={(e) => set('dataInicio', e.target.value)} />
+          </Field>
+        </div>
+
+        {!existente && (
+          <div className="card card-pad stack-sm">
+            <div className="card-title">Primeira mensalidade</div>
+            <Chips
+              options={[
+                { id: 'agora', label: 'Receber agora' },
+                { id: 'pago_ate', label: 'Já está paga' },
+                { id: 'depois', label: 'Ainda não pagou' }
+              ]}
+              value={primeira}
+              onChange={setPrimeira}
+            />
+            {primeira === 'agora' && (
+              <>
+                <Chips options={FORMAS_PAGAMENTO} value={forma} onChange={setForma} />
+                <div className="small muted">
+                  Recebe {fmtBRL(f.valorMensalidade)} hoje. Próximo vencimento em {fmtData(addDias(hoje(), Number(config.mensalidade.cicloDias) || 30))}.
+                </div>
+              </>
+            )}
+            {primeira === 'pago_ate' && (
+              <Field label="Próximo vencimento" hint="Para quem já pagou fora do app (ex.: aluno antigo).">
+                <input id="aluno-pago-ate" type="date" className="input" value={pagoAte} onChange={(e) => setPagoAte(e.target.value)} />
+              </Field>
+            )}
+            {primeira === 'depois' && <div className="small muted">A mensalidade fica vencendo em {fmtData(f.dataInicio)} até você registrar o pagamento.</div>}
+          </div>
+        )}
+
         <Field label="Turmas" hint={state.turmas.length ? `${aulasSem} aula(s) por semana${plano ? ` · plano ${plano.nome}` : ''}` : 'Cadastre as turmas em Aulas → Turmas.'}>
           {turmasAtivas.length ? (
             <div className="stack-sm">
@@ -119,141 +165,32 @@ export function AlunoForm({ alunoId, inicial = {}, onSalvo }) {
             As turmas marcadas somam {aulasSem} aula(s) por semana, mas o plano é de {plano.aulasSemana}.
           </Alert>
         )}
-        <Field label="Plano">
-          <Chips options={[...config.planos.map((p) => ({ id: p.id, label: `${p.nome} · ${fmtBRL(p.valor)}` })), { id: '', label: 'Personalizado' }]} value={f.planoId || ''} onChange={escolherPlano} />
-        </Field>
-        <div className="grid-2">
-          <Field label="Mensalidade" hint="Altere para dar desconto">
-            <MoneyInput value={f.valorMensalidade} onChange={(v) => set('valorMensalidade', v)} />
+        {existente && (
+          <Field label="Vencimento base" hint="Use só para corrigir o vencimento de quem pagou fora do app. Pagamentos registrados aqui sempre valem mais.">
+            <input id="aluno-pago-ate-edit" type="date" className="input" value={f.pagoAte || ''} onChange={(e) => set('pagoAte', e.target.value)} />
           </Field>
-          <Field label="Dia do vencimento" error={erros.dia}>
-            <input className="input num" type="number" min={1} max={31} inputMode="numeric" value={f.diaVencimento} onChange={(e) => set('diaVencimento', e.target.value)} />
-          </Field>
-        </div>
-        <Field label="Começou em">
-          <input type="date" className="input" value={f.dataInicio || ''} onChange={(e) => set('dataInicio', e.target.value)} />
-        </Field>
-        {!existente && (
-          <label className="check">
-            <input type="checkbox" checked={gerar} onChange={(e) => setGerar(e.target.checked)} />
-            <span>Gerar a mensalidade de {fmtCompetencia(comp)}</span>
-          </label>
         )}
         <Field label="Observações">
-          <textarea className="input" rows={2} value={f.obs} onChange={(e) => set('obs', e.target.value)} placeholder="Ex.: desconto de irmão, restrição médica..." />
+          <textarea id="aluno-obs" className="input" rows={2} value={f.obs} onChange={(e) => set('obs', e.target.value)} placeholder="Ex.: desconto de irmão, restrição médica..." />
         </Field>
       </div>
     </Sheet>
-  )
-}
-
-export function MensalidadeForm({ id }) {
-  const { state, salvarMensalidade, excluirMensalidade } = useArena()
-  const { fecharSheet, abrirSheet, avisar } = useUi()
-  const m = state.mensalidades.find((x) => x.id === id)
-  const [f, setF] = useState(() => ({ ...m }))
-  if (!m) return null
-  const aluno = state.alunos.find((a) => a.id === m.alunoId)
-  return (
-    <Sheet
-      title="Editar mensalidade"
-      subtitle={`${aluno?.nome || 'Aluno'} · ${fmtCompetencia(m.competencia)}`}
-      onClose={() => fecharSheet()}
-      footer={
-        <>
-          <button
-            className="btn btn-danger-ghost"
-            onClick={() =>
-              abrirSheet(() => (
-                <ConfirmSheet
-                  title="Excluir mensalidade?"
-                  message="Os pagamentos registrados nela também serão apagados do financeiro."
-                  confirmLabel="Excluir"
-                  danger
-                  fechar={2}
-                  onConfirm={() => {
-                    excluirMensalidade(m.id)
-                    avisar('Mensalidade excluída')
-                  }}
-                />
-              ))
-            }
-          >
-            <Trash2 size={16} /> Excluir
-          </button>
-          <button
-            className="btn btn-primary"
-            onClick={() => {
-              salvarMensalidade(f)
-              avisar('Mensalidade atualizada')
-              fecharSheet()
-            }}
-          >
-            Salvar
-          </button>
-        </>
-      }
-    >
-      <div className="stack">
-        <Field label="Valor">
-          <MoneyInput value={f.valor} onChange={(v) => setF((p) => ({ ...p, valor: v }))} />
-        </Field>
-        <Field label="Vencimento">
-          <input type="date" className="input" value={f.vencimento} onChange={(e) => setF((p) => ({ ...p, vencimento: e.target.value }))} />
-        </Field>
-        <Field label="Observações">
-          <input className="input" value={f.obs || ''} onChange={(e) => setF((p) => ({ ...p, obs: e.target.value }))} placeholder="Ex.: desconto por férias" />
-        </Field>
-      </div>
-    </Sheet>
-  )
-}
-
-export function BadgeMensalidade({ status }) {
-  if (status === 'paga') return <Badge tone="success">Paga</Badge>
-  if (status === 'parcial') return <Badge tone="warning">Parcial</Badge>
-  if (status === 'atrasada') return <Badge tone="danger">Atrasada</Badge>
-  return <Badge tone="neutral">Em aberto</Badge>
-}
-
-export function abrirReceberMensalidade(abrirSheet, m, aluno, s) {
-  abrirSheet(() => (
-    <PagamentoSheet
-      titulo="Receber mensalidade"
-      subtitulo={`${aluno?.nome || 'Aluno'} · ${fmtCompetencia(m.competencia)}`}
-      valorSugerido={s.restante}
-      restante={s.restante}
-      refItem={{ tipo: 'mensalidade', id: m.id }}
-      categoria="mensalidade"
-      descricao={descricaoMensalidade(m, aluno)}
-    />
-  ))
-}
-
-export function textoCobranca(config, aluno, m, s) {
-  return (
-    `Olá ${primeiroNome(aluno.nome)}! Tudo bem? Passando para lembrar da mensalidade de ${fmtCompetencia(m.competencia)} ` +
-    `na ${config.nomeArena}, no valor de ${fmtBRL(s.restante)}, com vencimento em ${fmtData(m.vencimento)}. ` +
-    `Se já pagou, desconsidere. Obrigado! 🏐`
   )
 }
 
 export function AlunoDetalhe({ id }) {
-  const { state, idx, salvarAluno, excluirAluno } = useArena()
+  const { state, salvarAluno, excluirAluno, excluirLancamento } = useArena()
   const { abrirSheet, fecharSheet, avisar } = useUi()
   const a = state.alunos.find((x) => x.id === id)
   if (!a) return <Sheet title="Aluno" onClose={() => fecharSheet()}><p className="muted">Aluno não encontrado.</p></Sheet>
 
   const h = hoje()
+  const s = situacaoAluno(a, state.lancamentos, state.config, h)
   const plano = state.config.planos.find((p) => p.id === a.planoId)
   const turmas = (a.turmaIds || []).map((tid) => state.turmas.find((t) => t.id === tid)).filter(Boolean)
-  const mensalidades = state.mensalidades
-    .filter((m) => m.alunoId === a.id)
-    .sort((x, y) => y.competencia.localeCompare(x.competencia))
-    .map((m) => ({ m, s: situacaoMensalidade(m, idx, h) }))
-  const emAberto = mensalidades.filter((x) => x.s.restante > 0)
   const reposicoes = state.reposicoes.filter((r) => r.alunoId === a.id).sort((x, y) => (y.faltaData || '').localeCompare(x.faltaData || ''))
   const ativas = reposicoes.filter((r) => ['pendente', 'agendada'].includes(statusReposicao(r, h)))
+  const totalPago = s.pagamentos.reduce((t, p) => t + Number(p.valor), 0)
 
   // Frequência nos últimos 30 dias
   const desde = addDias(h, -30)
@@ -267,21 +204,82 @@ export function AlunoDetalhe({ id }) {
   }
 
   return (
-    <Sheet title={a.nome} subtitle={plano ? `${plano.nome} · ${fmtBRL(a.valorMensalidade)}/mês` : `${fmtBRL(a.valorMensalidade)}/mês`} onClose={() => fecharSheet()}>
+    <Sheet title={a.nome} subtitle={plano ? `${plano.nome} · ${fmtBRL(a.valorMensalidade)}` : fmtBRL(a.valorMensalidade)} onClose={() => fecharSheet()}>
       <div className="stack">
-        <div className="row wrap">
-          {a.status === 'ativo' ? <Badge tone="success">Ativo</Badge> : <Badge tone="neutral">Inativo</Badge>}
-          {emAberto.some((x) => x.s.status === 'atrasada') && <Badge tone="danger">Mensalidade atrasada</Badge>}
-          {ativas.length > 0 && <Badge tone="info">{ativas.length} reposição(ões)</Badge>}
+        {/* situação da mensalidade */}
+        <div className={`venc-card ${s.status}`}>
+          <div className="row-between" style={{ alignItems: 'flex-start' }}>
+            <div>
+              <div className="stat-label">{s.status === 'vencida' ? 'Venceu em' : 'Próximo vencimento'}</div>
+              <div className="stat-value lg">{fmtData(s.vencimento)}</div>
+            </div>
+            <BadgeSituacao s={s} />
+          </div>
+          <div className="small muted" style={{ marginTop: 6 }}>
+            {s.ultimoPagamento
+              ? `Último pagamento: ${fmtData(s.ultimoPagamento.data)} · ${formaLabel(s.ultimoPagamento.forma)} · ${fmtBRL(s.ultimoPagamento.valor)}`
+              : 'Nenhum pagamento registrado ainda.'}
+            {a.ultimoLembrete && ` · Lembrete enviado em ${fmtDataCurta(a.ultimoLembrete)}`}
+          </div>
+          {a.status === 'ativo' && (
+            <div className="row wrap" style={{ marginTop: 12 }}>
+              <button className="btn btn-success btn-sm" onClick={() => abrirSheet(() => <ReceberMensalidade alunoId={a.id} />)}>
+                <Wallet size={15} /> Receber {s.valorEmAberto > 0 ? fmtBRL(s.valorEmAberto) : 'mensalidade'}
+              </button>
+              {a.telefone && s.status !== 'em_dia' && <BotaoLembrete aluno={a} s={s} />}
+            </div>
+          )}
         </div>
 
         <div className="card card-pad">
           {a.telefone && <KV k="Telefone" v={fmtTelefone(a.telefone)} />}
-          <KV k="Vencimento" v={`Todo dia ${a.diaVencimento}`} />
           {a.dataInicio && <KV k="Aluno desde" v={fmtData(a.dataInicio)} />}
           {a.nascimento && <KV k="Nascimento" v={fmtData(a.nascimento)} />}
           <KV k="Frequência (30 dias)" v={`${presentes} presença(s) · ${faltas} falta(s)`} />
+          <KV k="Total já pago" v={fmtBRL(totalPago)} />
           {a.obs && <KV k="Obs." v={a.obs} />}
+        </div>
+
+        <div>
+          <div className="section-title">Pagamentos</div>
+          <div className="card list">
+            {s.pagamentos.length === 0 && <div className="list-item small muted">Nenhum pagamento registrado</div>}
+            {s.pagamentos.slice(0, 12).map((p) => (
+              <div key={p.id} className="list-item">
+                <button className="grow" style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', minWidth: 0 }} onClick={() => abrirSheet(() => <ReciboSheet lancamentoId={p.id} />)}>
+                  <div className="bold num">
+                    {fmtDataCurta(p.ref.de)} a {fmtDataCurta(addDias(p.ref.ate, -1))}
+                    {p.ref.meses > 1 ? ` · ${p.ref.meses} meses` : ''}
+                  </div>
+                  <div className="small muted">
+                    Pago em {fmtData(p.data)} · {formaLabel(p.forma)}
+                  </div>
+                </button>
+                <div className="bold num tone-success">{fmtBRL(p.valor)}</div>
+                <button
+                  className="icon-btn plain"
+                  aria-label="Apagar pagamento"
+                  title="Apagar pagamento"
+                  onClick={() =>
+                    abrirSheet(() => (
+                      <ConfirmSheet
+                        title="Apagar este pagamento?"
+                        message="Ele sai do caixa e o vencimento do aluno volta para a data anterior. Use quando o pagamento foi lançado por engano."
+                        confirmLabel="Apagar"
+                        danger
+                        onConfirm={() => {
+                          excluirLancamento(p.id)
+                          avisar('Pagamento apagado')
+                        }}
+                      />
+                    ))
+                  }
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
 
         <div>
@@ -292,9 +290,7 @@ export function AlunoDetalhe({ id }) {
               <div key={t.id} className="list-item">
                 <div className="grow">
                   <div className="bold">{t.nome}</div>
-                  <div className="small muted">
-                    {[descricaoTurma(t), state.config.quadras.find((q) => q.id === t.quadraId)?.nome, t.professor].filter(Boolean).join(' · ')}
-                  </div>
+                  <div className="small muted">{[descricaoTurma(t), state.config.quadras.find((q) => q.id === t.quadraId)?.nome, t.professor].filter(Boolean).join(' · ')}</div>
                 </div>
               </div>
             ))}
@@ -337,43 +333,13 @@ export function AlunoDetalhe({ id }) {
           </div>
         </div>
 
-        <div>
-          <div className="section-title">Mensalidades</div>
-          <div className="card list">
-            {mensalidades.length === 0 && <div className="list-item small muted">Nenhuma mensalidade gerada</div>}
-            {mensalidades.slice(0, 8).map(({ m, s }) => (
-              <div key={m.id} className="list-item">
-                <button className="grow" style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left' }} onClick={() => abrirSheet(() => <MensalidadeForm id={m.id} />)}>
-                  <div className="bold">{fmtCompetenciaCurta(m.competencia)}</div>
-                  <div className="small muted num">
-                    {fmtBRL(m.valor)} · vence {fmtDataCurta(m.vencimento)}
-                  </div>
-                </button>
-                <BadgeMensalidade status={s.status} />
-                {s.restante > 0 && (
-                  <button className="btn btn-success btn-sm" onClick={() => abrirReceberMensalidade(abrirSheet, m, a, s)}>
-                    Receber
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-
         <div className="row wrap">
-          {a.telefone && (
-            <WhatsAppButton
-              telefone={a.telefone}
-              texto={emAberto[0] ? textoCobranca(state.config, a, emAberto[0].m, emAberto[0].s) : `Olá ${primeiroNome(a.nome)}!`}
-              label={emAberto[0] ? 'Cobrar no WhatsApp' : 'WhatsApp'}
-            />
-          )}
           <button className="btn btn-secondary btn-sm" onClick={() => abrirSheet(() => <AlunoForm alunoId={a.id} />)}>
             <Pencil size={15} /> Editar
           </button>
-          {ativas.length === 0 && a.status === 'ativo' && (
-            <button className="btn btn-secondary btn-sm" onClick={() => abrirSheet(() => <ReposicaoForm alunoId={a.id} />)}>
-              <RotateCcw size={15} /> Reposição
+          {ativas.length === 0 && a.status === 'ativo' && turmas.length > 0 && (
+            <button className="btn btn-secondary btn-sm" onClick={() => abrirSheet(() => <ReposicaoForm alunoId={a.id} aviso />)}>
+              <CalendarPlus size={15} /> Vai faltar
             </button>
           )}
           {a.status === 'ativo' ? (
@@ -383,7 +349,7 @@ export function AlunoDetalhe({ id }) {
                 abrirSheet(() => (
                   <ConfirmSheet
                     title="Inativar aluno?"
-                    message="O aluno sai das chamadas e não recebe novas mensalidades. O histórico é mantido e você pode reativar depois."
+                    message="O aluno sai das chamadas e dos avisos de vencimento. O histórico de pagamentos é mantido e você pode reativar depois."
                     confirmLabel="Inativar"
                     onConfirm={() => {
                       salvarAluno({ ...a, status: 'inativo' })
@@ -406,7 +372,7 @@ export function AlunoDetalhe({ id }) {
               abrirSheet(() => (
                 <ConfirmSheet
                   title="Excluir aluno?"
-                  message="Apaga o cadastro, as mensalidades e as reposições. Pagamentos já recebidos continuam no financeiro. Se ele apenas parou, prefira inativar."
+                  message="Apaga o cadastro e as reposições. Pagamentos já recebidos continuam no caixa. Se ele apenas parou, prefira inativar."
                   confirmLabel="Excluir"
                   danger
                   fechar={2}
@@ -421,13 +387,17 @@ export function AlunoDetalhe({ id }) {
             <Trash2 size={15} /> Excluir
           </button>
         </div>
-        {a.status === 'ativo' && turmas.length > 0 && (
-          <button className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => abrirSheet(() => <ReposicaoForm alunoId={a.id} aviso />)}>
-            <CalendarPlus size={15} /> Aluno avisou que vai faltar
-          </button>
+        {ativas.length > 0 && (
+          <div className="small muted row">
+            <RotateCcw size={14} /> {ativas.length} reposição(ões) em aberto
+          </div>
+        )}
+        {!a.telefone && (
+          <div className="small muted row">
+            <Receipt size={14} /> Cadastre o WhatsApp para mandar lembretes e recibos.
+          </div>
         )}
       </div>
     </Sheet>
   )
 }
-

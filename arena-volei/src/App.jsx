@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
-import { CalendarDays, House, Lock, Plus, Settings, Users, Volleyball, Wallet } from 'lucide-react'
+import { House, Lock, Plus, Settings, Users, Volleyball, Wallet } from 'lucide-react'
 import { ArenaProvider, useArena } from './store.jsx'
 import { UiProvider, useUi } from './app-context.jsx'
 import { Inicio } from './screens/Inicio.jsx'
-import { Agenda } from './screens/Agenda.jsx'
 import { Aulas } from './screens/Aulas.jsx'
 import { Alunos } from './screens/Alunos.jsx'
 import { Financeiro } from './screens/Financeiro.jsx'
@@ -20,13 +19,12 @@ const temaInicial = document.documentElement.getAttribute('data-theme')
 
 const NAV = [
   { id: 'inicio', label: 'Início', icon: House },
-  { id: 'agenda', label: 'Agenda', icon: CalendarDays },
-  { id: 'aulas', label: 'Aulas', icon: Volleyball },
   { id: 'alunos', label: 'Alunos', icon: Users },
-  { id: 'financeiro', label: 'Caixa', icon: Wallet }
+  { id: 'financeiro', label: 'Caixa', icon: Wallet },
+  { id: 'aulas', label: 'Aulas', icon: Volleyball }
 ]
 
-const TELAS = { inicio: Inicio, agenda: Agenda, aulas: Aulas, alunos: Alunos, financeiro: Financeiro, ajustes: Ajustes }
+const TELAS = { inicio: Inicio, aulas: Aulas, alunos: Alunos, financeiro: Financeiro, ajustes: Ajustes }
 
 function useTema(tema) {
   useEffect(() => {

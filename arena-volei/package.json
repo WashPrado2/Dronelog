@@ -8,11 +8,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "build:teste": "PAGINA=reservar vite build --config vite.teste.config.js && node scripts/montar-teste.mjs reservar && vite build --config vite.teste.config.js && node scripts/montar-teste.mjs arena"
+    "build:teste": "vite build --config vite.teste.config.js && node scripts/montar-teste.mjs"
   },
   "dependencies": {
     "lucide-react": "0.468.0",
-    "qrcode-generator": "^1.4.4",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },

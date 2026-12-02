@@ -15,8 +15,9 @@ import {
   reposicoesUsadasNoMes,
   statusReposicao
 } from '../lib/domain.js'
-import { addDias, competenciaDe, DIAS_SEMANA, diaDaSemana, fmtData, fmtDiaSemanaData, hoje, horaParaMin, minParaHora } from '../lib/utils.js'
-import { horariosDoDia, tipoQuadraLabel } from './Aluguel.jsx'
+import { competenciaDe, DIAS_SEMANA, fmtData, fmtDiaSemanaData, hoje, horaParaMin, minParaHora } from '../lib/utils.js'
+import { horariosDoDia } from './Aluguel.jsx'
+import { tipoQuadraLabel } from '../lib/constants.js'
 import { AlunoDetalhe, descricaoTurma } from './Aluno.jsx'
 import { ExtraDetalhe, ExtraForm } from './Extra.jsx'
 import { BadgeReposicao, ReposicaoDetalhe } from './Reposicao.jsx'
@@ -34,21 +35,6 @@ export function TurmaForm({ turmaId }) {
   const [erros, setErros] = useState({})
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }))
   const conflitos = conflitosTurma(state, f)
-
-  // aluguéis futuros (60 dias) que batem com o novo horário
-  const alugueisAfetados = (() => {
-    if (!f.dias.length) return 0
-    const ini = horaParaMin(f.hora)
-    const fim = ini + Number(f.duracao)
-    const h = hoje()
-    const ate = addDias(h, 60)
-    return state.alugueis.filter((a) => {
-      if (a.status === 'cancelado' || a.quadraId !== f.quadraId || a.data < h || a.data > ate) return false
-      if (!f.dias.includes(diaDaSemana(a.data))) return false
-      const ai = horaParaMin(a.hora)
-      return ai < fim && ini < ai + Number(a.duracao)
-    }).length
-  })()
 
   const salvar = () => {
     const e = {}
@@ -108,7 +94,6 @@ export function TurmaForm({ turmaId }) {
           <Chips options={config.quadras.map((q) => ({ id: q.id, label: `${q.nome} · ${tipoQuadraLabel(q.tipo)}` }))} value={f.quadraId} onChange={(v) => set('quadraId', v)} />
         </Field>
         {conflitos.length > 0 && <Alert tone="danger">Choque de horário nesta quadra com: {conflitos.map((t) => `${t.nome} (${descricaoTurma(t)})`).join(', ')}.</Alert>}
-        {alugueisAfetados > 0 && <Alert>Há {alugueisAfetados} aluguel(éis) nos próximos 60 dias nesse horário e quadra. Confira a agenda.</Alert>}
         {existente && (
           <label className="check">
             <input type="checkbox" checked={f.ativa} onChange={(e) => set('ativa', e.target.checked)} />

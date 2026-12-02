@@ -118,6 +118,13 @@ export function fmtBRL(v) {
   return brl.format(Number(v) || 0)
 }
 
+/** Valor curto para placares: a partir de R$ 100 mostra sem centavos (R$ 10.520). */
+export function fmtBRLCurto(v) {
+  const n = Number(v) || 0
+  if (Math.abs(n) < 100) return brl.format(n)
+  return 'R$ ' + Math.round(n).toLocaleString('pt-BR')
+}
+
 /** Arredonda para centavos evitando erros de ponto flutuante. */
 export function centavos(v) {
   return Math.round((Number(v) || 0) * 100) / 100

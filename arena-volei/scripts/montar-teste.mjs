@@ -1,15 +1,13 @@
-// Junta o build de teste de um app num único arquivo HTML (CSS e JS embutidos).
-// Uso: node scripts/montar-teste.mjs <arena|reservar>
+// Junta o build de teste num único arquivo HTML (CSS e JS embutidos).
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const pagina = process.argv[2] === 'reservar' ? 'reservar' : 'arena'
-const dir = `dist-teste/build-${pagina}/assets`
+const dir = 'dist-teste/build/assets'
 const arquivos = readdirSync(dir)
 const js = arquivos.filter((f) => f.endsWith('.js')).map((f) => readFileSync(join(dir, f), 'utf8')).join('\n')
 const css = arquivos.filter((f) => f.endsWith('.css')).map((f) => readFileSync(join(dir, f), 'utf8')).join('\n')
-const titulo = pagina === 'reservar' ? 'Reservar Quadra' : 'Arena Vôlei'
-const saida = pagina === 'reservar' ? 'dist-teste/reservar-teste.html' : 'dist-teste/arena-volei-teste.html'
+const titulo = 'Arena Vôlei'
+const saida = 'dist-teste/arena-volei-teste.html'
 
 const html = `<title>${titulo}</title>
 <meta name="theme-color" content="#061518">

@@ -3,33 +3,30 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import {
   aplicarCancelamentoAula,
   aplicarPresenca,
-  descricaoAluguel,
-  expirarReservasPendentes,
-  importarPedidos,
-  montarVitrine,
-  statusDoPedido,
+  descricaoMensalidade,
   desfazerCancelamentoAula,
   estadoInicial,
   indicePagamentos,
-  mensalidadesAGerar,
   normalizarEstado,
-  novaReposicao
+  novaReposicao,
+  periodoDoPagamento,
+  vencimentoDoAluno
 } from './lib/domain.js'
-import { centavos, hoje, newId } from './lib/utils.js'
+import { centavos, fmtCompetenciaCurta, hoje, newId } from './lib/utils.js'
 import { dadosDeExemplo } from './lib/demo.js'
-import { CHAVE_PEDIDOS, CHAVE_VITRINE, gravarJSON, lerJSON } from './lib/canal-reservas.js'
 
-const STORAGE_KEY = 'arena_volei_v2'
-const CHAVE_ANTIGA = 'arena_volei_v1'
+const STORAGE_KEY = 'arena_volei_v3'
+const CHAVES_ANTIGAS = ['arena_volei_v2', 'arena_volei_v1']
 const ArenaCtx = createContext(null)
 
 function carregar() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) return normalizarEstado(JSON.parse(raw))
-    // dados da versão anterior: mantém tudo e passa a usar o visual novo
-    const antigo = localStorage.getItem(CHAVE_ANTIGA)
-    if (antigo) {
+    // dados de versões anteriores: converte e mantém tudo
+    for (const chave of CHAVES_ANTIGAS) {
+      const antigo = localStorage.getItem(chave)
+      if (!antigo) continue
       const obj = JSON.parse(antigo)
       if (obj.exemplo) return { ...dadosDeExemplo(), exemplo: true }
       if (obj.config?.tema === 'auto') obj.config.tema = 'dark'
@@ -41,8 +38,14 @@ function carregar() {
   return import.meta.env.VITE_MODO_TESTE ? { ...dadosDeExemplo(), exemplo: true } : estadoInicial()
 }
 
-
 const upsert = (lista, item) => (lista.some((x) => x.id === item.id) ? lista.map((x) => (x.id === item.id ? { ...x, ...item } : x)) : [item, ...lista])
+
+/** Lançamento novo; entradas recebem número de recibo. */
+function novoLancamento(s, dados) {
+  const l = { id: newId(), criadoEm: new Date().toISOString(), ref: null, obs: '', ...dados, valor: centavos(dados.valor) }
+  if (l.tipo === 'entrada') l.recibo = s.seqRecibo
+  return { lanc: l, state: { ...s, lancamentos: [l, ...s.lancamentos], seqRecibo: l.tipo === 'entrada' ? s.seqRecibo + 1 : s.seqRecibo } }
+}
 
 function criarAcoes(setState, getState) {
   const set = (fn) => setState((s) => fn(s))
@@ -64,119 +67,94 @@ function criarAcoes(setState, getState) {
       })),
 
     // Alunos -----------------------------------------------------------------
-    salvarAluno: (a, { gerarMensalidadeComp } = {}) => {
+    salvarAluno: (a) => {
       const item = { status: 'ativo', turmaIds: [], ...a, id: a.id || newId(), valorMensalidade: centavos(a.valorMensalidade) }
       if (!a.id) item.criadoEm = new Date().toISOString()
-      set((s) => {
-        let next = { ...s, alunos: upsert(s.alunos, item) }
-        if (gerarMensalidadeComp) {
-          const novas = mensalidadesAGerar(next, gerarMensalidadeComp).filter((m) => m.alunoId === item.id)
-          next = { ...next, mensalidades: [...novas, ...next.mensalidades] }
-        }
-        return next
-      })
+      set((s) => ({ ...s, alunos: upsert(s.alunos, item) }))
       return item.id
     },
     excluirAluno: (id) =>
       set((s) => ({
         ...s,
         alunos: s.alunos.filter((a) => a.id !== id),
-        mensalidades: s.mensalidades.filter((m) => m.alunoId !== id),
         reposicoes: s.reposicoes.filter((r) => r.alunoId !== id)
       })),
 
-    // Mensalidades -----------------------------------------------------------
-    gerarMensalidades: (comp) => {
-      const novas = mensalidadesAGerar(getState(), comp)
-      if (novas.length) set((s) => ({ ...s, mensalidades: [...novas, ...s.mensalidades] }))
-      return novas.length
+    // Mensalidades (ciclo de 30 dias) ---------------------------------------------
+    /** Registra o pagamento e devolve o id do lançamento (para mostrar o recibo). */
+    receberMensalidade: ({ alunoId, valor, forma, data, meses = 1, obs = '' }) => {
+      const id = newId()
+      set((s) => {
+        const aluno = s.alunos.find((a) => a.id === alunoId)
+        if (!aluno) return s
+        const { de, ate } = periodoDoPagamento(s.config, vencimentoDoAluno(aluno, s.lancamentos), data, meses)
+        return novoLancamento(s, {
+          id,
+          tipo: 'entrada',
+          categoria: 'mensalidade',
+          valor,
+          forma,
+          data,
+          descricao: descricaoMensalidade(aluno, de, ate) + (meses > 1 ? ` (${meses} meses)` : ''),
+          obs,
+          ref: { tipo: 'mensalidade', alunoId, de, ate, meses }
+        }).state
+      })
+      return { id }
     },
-    salvarMensalidade: (m) => set((s) => ({ ...s, mensalidades: upsert(s.mensalidades, { ...m, id: m.id || newId(), valor: centavos(m.valor) }) })),
-    excluirMensalidade: (id) =>
-      set((s) => ({ ...s, mensalidades: s.mensalidades.filter((m) => m.id !== id), lancamentos: s.lancamentos.filter((l) => l.ref?.id !== id) })),
+    registrarLembrete: (alunoId) => set((s) => ({ ...s, alunos: s.alunos.map((a) => (a.id === alunoId ? { ...a, ultimoLembrete: hoje() } : a)) })),
 
     // Financeiro -------------------------------------------------------------
-    registrarPagamento: ({ ref, valor, forma, data, categoria, descricao }) =>
-      set((s) => ({
-        ...s,
-        lancamentos: [
-          { id: newId(), tipo: 'entrada', categoria, valor: centavos(valor), forma, data: data || hoje(), descricao, ref, criadoEm: new Date().toISOString() },
-          ...s.lancamentos
-        ]
-      })),
+    registrarPagamento: ({ ref, valor, forma, data, categoria, descricao }) => {
+      const id = newId()
+      set((s) => novoLancamento(s, { id, tipo: 'entrada', categoria, valor, forma, data: data || hoje(), descricao, ref }).state)
+      return { id }
+    },
     salvarLancamento: (l) => {
-      const item = { ...l, id: l.id || newId(), valor: centavos(l.valor) }
-      if (!l.id) item.criadoEm = new Date().toISOString()
-      set((s) => ({ ...s, lancamentos: upsert(s.lancamentos, item) }))
+      if (l.id) {
+        set((s) => (s.lancamentos.some((x) => x.id === l.id) ? { ...s, lancamentos: s.lancamentos.map((x) => (x.id === l.id ? { ...x, ...l, valor: centavos(l.valor) } : x)) } : novoLancamento(s, l).state))
+        return { id: l.id }
+      }
+      const id = newId()
+      set((s) => novoLancamento(s, { ...l, id }).state)
+      return { id }
     },
     excluirLancamento: (id) => set((s) => ({ ...s, lancamentos: s.lancamentos.filter((l) => l.id !== id) })),
 
-    // Aluguéis ---------------------------------------------------------------
-    salvarAlugueis: (lista) =>
+    // Contas a pagar ---------------------------------------------------------
+    salvarConta: (c) => {
+      const item = { ativa: true, recorrente: true, ...c, id: c.id || newId(), valor: centavos(c.valor) }
+      if (!c.id) item.criadoEm = new Date().toISOString()
+      set((s) => ({ ...s, contas: upsert(s.contas, item) }))
+      return item.id
+    },
+    excluirConta: (id) => set((s) => ({ ...s, contas: s.contas.filter((c) => c.id !== id) })),
+    pagarConta: ({ contaId, competencia, valor, forma, data }) =>
       set((s) => {
-        let alugueis = s.alugueis
-        for (const a of lista) {
-          const item = { status: 'ativo', ...a, id: a.id || newId(), valor: centavos(a.valor) }
-          if (!a.id) item.criadoEm = new Date().toISOString()
-          alugueis = upsert(alugueis, item)
-        }
-        return { ...s, alugueis }
+        const conta = s.contas.find((c) => c.id === contaId)
+        if (!conta) return s
+        return novoLancamento(s, {
+          tipo: 'saida',
+          categoria: conta.categoria,
+          valor,
+          forma,
+          data,
+          descricao: conta.recorrente ? `${conta.descricao} (${fmtCompetenciaCurta(competencia)})` : conta.descricao,
+          ref: { tipo: 'conta', id: conta.id, competencia }
+        }).state
       }),
+
+    // Aluguéis de quadra (registro financeiro) --------------------------------------
+    salvarAluguel: (a) => {
+      const item = { status: 'ativo', ...a, id: a.id || newId(), valor: centavos(a.valor) }
+      if (!a.id) item.criadoEm = new Date().toISOString()
+      set((s) => ({ ...s, alugueis: upsert(s.alugueis, item) }))
+      return item
+    },
     cancelarAluguel: (id) => set((s) => ({ ...s, alugueis: s.alugueis.map((a) => (a.id === id ? { ...a, status: 'cancelado' } : a)) })),
     reativarAluguel: (id) => set((s) => ({ ...s, alugueis: s.alugueis.map((a) => (a.id === id ? { ...a, status: 'ativo' } : a)) })),
     excluirAluguel: (id) =>
       set((s) => ({ ...s, alugueis: s.alugueis.filter((a) => a.id !== id), lancamentos: s.lancamentos.filter((l) => l.ref?.id !== id) })),
-
-    // Reservas feitas pelo cliente na página pública ---------------------------
-    criarReservaOnline: ({ quadraId, data, hora, duracao, cliente, telefone, valor, valorCobrado, metodo }) => {
-      const s0 = getState()
-      const id = newId()
-      const prazo = Number(s0.config.reservaOnline.prazoPagamentoMin) || 15
-      const item = {
-        id,
-        quadraId,
-        data,
-        hora,
-        duracao,
-        cliente: cliente.trim(),
-        telefone,
-        valor: centavos(valor),
-        status: 'aguardando',
-        origem: 'online',
-        obs: '',
-        criadoEm: new Date().toISOString(),
-        online: { metodo, valorCobrado: centavos(valorCobrado), expiraEm: Date.now() + prazo * 60000, txid: 'RES' + id.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(-12) }
-      }
-      set((s) => ({ ...s, alugueis: [item, ...s.alugueis] }))
-      return item
-    },
-    /** Cliente disse que já pagou o Pix: segura o horário por mais 2h até a arena conferir. */
-    clienteInformouPagamento: (id) =>
-      set((s) => ({
-        ...s,
-        alugueis: s.alugueis.map((a) => (a.id === id && a.status === 'aguardando' ? { ...a, online: { ...a.online, informouPagamento: true, expiraEm: Date.now() + 2 * 3600000 } } : a))
-      })),
-    confirmarPagamentoOnline: (id, forma) =>
-      set((s) => {
-        const a = s.alugueis.find((x) => x.id === id)
-        if (!a || a.status !== 'aguardando') return s
-        const lanc = {
-          id: newId(),
-          tipo: 'entrada',
-          categoria: 'aluguel',
-          valor: centavos(a.online?.valorCobrado ?? a.valor),
-          forma: forma || a.online?.metodo || 'pix',
-          data: hoje(),
-          descricao: descricaoAluguel(a, s.config) + ' (online)',
-          ref: { tipo: 'aluguel', id: a.id },
-          criadoEm: new Date().toISOString()
-        }
-        return {
-          ...s,
-          lancamentos: [lanc, ...s.lancamentos],
-          alugueis: s.alugueis.map((x) => (x.id === id ? { ...x, status: 'ativo', online: { ...x.online, pagoEm: new Date().toISOString() } } : x))
-        }
-      }),
 
     // Aulas experimentais e avulsas -------------------------------------------
     salvarExtra: (e) => {
@@ -228,56 +206,7 @@ export function ArenaProvider({ children }) {
     }
   }, [state])
 
-  const acoes = useMemo(() => criarAcoes(setState, () => ref.current), [])
-
-  // Libera horários de reservas online que não foram pagas no prazo
-  useEffect(() => {
-    const tick = () => setState((s) => expirarReservasPendentes(s))
-    tick()
-    const t = setInterval(tick, 30000)
-    return () => clearInterval(t)
-  }, [])
-
-  // Publica a vitrine (só horários ocupados, preços e regras) para a página de reservas
-  useEffect(() => {
-    gravarJSON(CHAVE_VITRINE, montarVitrine(state))
-  }, [state.alugueis, state.turmas, state.cancelamentos, state.config])
-
-  // Traz os pedidos feitos pelos clientes e devolve a eles a situação de cada um
-  useEffect(() => {
-    const sincronizar = () => {
-      const pedidos = lerJSON(CHAVE_PEDIDOS, [])
-      if (!Array.isArray(pedidos) || !pedidos.length) return
-      const { respostas } = importarPedidos(ref.current, pedidos)
-      setState((s) => importarPedidos(s, pedidos).state)
-      if (Object.keys(respostas).length) gravarJSON(CHAVE_PEDIDOS, pedidos.map((p) => (respostas[p.id] ? { ...p, status: respostas[p.id] } : p)))
-    }
-    sincronizar()
-    const t = setInterval(sincronizar, 5000)
-    const onStorage = (e) => e.key === CHAVE_PEDIDOS && sincronizar()
-    window.addEventListener('storage', onStorage)
-    return () => {
-      clearInterval(t)
-      window.removeEventListener('storage', onStorage)
-    }
-  }, [])
-
-  useEffect(() => {
-    const pedidos = lerJSON(CHAVE_PEDIDOS, [])
-    if (!Array.isArray(pedidos) || !pedidos.length) return
-    let mudou = false
-    const novos = pedidos.map((p) => {
-      const st = statusDoPedido(state.alugueis.find((a) => a.id === p.id))
-      if (st && st !== p.status && p.status !== 'recusada') {
-        mudou = true
-        return { ...p, status: st }
-      }
-      return p
-    })
-    if (mudou) gravarJSON(CHAVE_PEDIDOS, novos)
-  }, [state.alugueis])
-
-  // Mantém abas/janelas do mesmo navegador sincronizadas (ex.: página de reserva aberta noutra aba)
+  // Mantém abas do mesmo navegador sincronizadas
   useEffect(() => {
     const onStorage = (e) => {
       if (e.key !== STORAGE_KEY || !e.newValue) return
@@ -290,6 +219,8 @@ export function ArenaProvider({ children }) {
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
   }, [])
+
+  const acoes = useMemo(() => criarAcoes(setState, () => ref.current), [])
   const idx = useMemo(() => indicePagamentos(state.lancamentos), [state.lancamentos])
   const value = useMemo(() => ({ state, idx, erroSalvar, ...acoes }), [state, idx, erroSalvar, acoes])
 

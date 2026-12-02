@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Download, Link2, Minus, Plus, Wallet } from 'lucide-react'
+import { CalendarClock, Copy, Download, Link2, Minus, Plus, Settings2, Wallet } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
-import { Badge, Chips, CopiarSheet, Empty, MonthNav, PageHead, Tabs, WhatsAppButton } from '../components/ui.jsx'
+import { Avatar, Badge, Chips, CopiarSheet, Empty, KV, MonthNav, PageHead, Tabs } from '../components/ui.jsx'
 import { BarrasHorizontais, EntradasSaidasMensal } from '../components/charts.jsx'
 import { categoriaLabel, formaLabel } from '../lib/constants.js'
-import { descricaoAluguel, descricaoExtra, lancamentosDoMes, mensalidadesAGerar, resumoFinanceiro, situacaoMensalidade, situacaoPagamento } from '../lib/domain.js'
-import { addMeses, baixarArquivo, competenciaAtual, diasNoMes, fmtBRL, fmtCompetencia, fmtCompetenciaCurta, fmtData, fmtDataCurta, fmtDiaSemanaData, hoje, somar } from '../lib/utils.js'
+import { aReceber, contasDoMes, descricaoAluguel, descricaoExtra, fechamentoDoDia, lancamentosDoMes, receitaMensalPrevista, resumoFinanceiro } from '../lib/domain.js'
+import { addMeses, baixarArquivo, competenciaAtual, fmtBRL, fmtBRLCurto, fmtCompetencia, fmtCompetenciaCurta, fmtData, fmtDiaSemanaData, hoje, somar } from '../lib/utils.js'
 import { AluguelDetalhe } from '../sheets/Aluguel.jsx'
-import { abrirReceberMensalidade, BadgeMensalidade, MensalidadeForm, textoCobranca } from '../sheets/Aluno.jsx'
+import { AlunoDetalhe } from '../sheets/Aluno.jsx'
+import { BadgeConta, ContaForm, PagarConta } from '../sheets/Conta.jsx'
 import { ExtraDetalhe } from '../sheets/Extra.jsx'
 import { LancamentoForm } from '../sheets/Lancamento.jsx'
+import { BadgeSituacao, BotaoLembrete, ReceberMensalidade } from '../sheets/Mensalidade.jsx'
 import { PagamentoSheet } from '../sheets/Pagamento.jsx'
 
 export function Financeiro() {
@@ -21,80 +23,94 @@ export function Financeiro() {
     if (rota.params.aba) setAba(rota.params.aba)
     if (rota.params.comp) setComp(rota.params.comp)
   }, [rota.params])
+  const usaMes = ['resumo', 'lancamentos', 'contas'].includes(aba)
 
   return (
     <div className="stack">
       <PageHead eyebrow="Financeiro" title="Caixa">
-        <MonthNav value={comp} onChange={setComp} />
+        {usaMes && <MonthNav value={comp} onChange={setComp} />}
       </PageHead>
       <Tabs
         options={[
           { id: 'resumo', label: 'Resumo' },
-          { id: 'mensalidades', label: 'Mensalidades' },
+          { id: 'lancamentos', label: 'Lançamentos' },
+          { id: 'contas', label: 'Contas a pagar' },
           { id: 'receber', label: 'A receber' },
-          { id: 'lancamentos', label: 'Lançamentos' }
+          { id: 'dia', label: 'Fechamento do dia' }
         ]}
         value={aba}
         onChange={setAba}
       />
-      {aba === 'resumo' && <Resumo comp={comp} irPara={setAba} />}
-      {aba === 'mensalidades' && <Mensalidades comp={comp} filtroInicial={rota.params.filtro} />}
-      {aba === 'receber' && <AReceber comp={comp} />}
+      {aba === 'resumo' && <Resumo comp={comp} />}
       {aba === 'lancamentos' && <Lancamentos comp={comp} />}
+      {aba === 'contas' && <Contas comp={comp} />}
+      {aba === 'receber' && <AReceber />}
+      {aba === 'dia' && <Fechamento />}
     </div>
   )
 }
 
-function Resumo({ comp, irPara }) {
-  const { state, idx } = useArena()
-  const r = resumoFinanceiro(state.lancamentos, comp)
-  const h = hoje()
-  const mens = state.mensalidades.filter((m) => m.competencia === comp).map((m) => situacaoMensalidade(m, idx, h))
-  const previsto = somar(mens, (s) => s.valor)
-  const recebidoMens = somar(mens, (s) => s.pago)
+function Resumo({ comp }) {
+  const { state } = useArena()
+  const { config } = state
+  const r = resumoFinanceiro(state.lancamentos, comp, config)
+  const prevista = receitaMensalPrevista(state)
+  const mensalidades = somar(r.porCategoriaEntrada.filter((c) => c.id === 'mensalidade'), (c) => c.total)
+  const contas = contasDoMes(state, comp, hoje())
+  const contasAbertas = contas.filter((c) => c.status !== 'paga')
 
   const meses = useMemo(() => {
     const atual = competenciaAtual()
     return Array.from({ length: 6 }, (_, i) => {
       const c = addMeses(comp, i - 5)
-      const x = resumoFinanceiro(state.lancamentos, c)
+      const x = resumoFinanceiro(state.lancamentos, c, config)
       return { comp: c, label: fmtCompetenciaCurta(c), labelLongo: fmtCompetencia(c), entradas: x.entradas, saidas: x.saidas, atual: c === atual }
     })
-  }, [state.lancamentos, comp])
+  }, [state.lancamentos, comp, config])
 
   return (
     <div className="stack-lg">
-      <div className="grid-3">
-        <div className="card stat">
-          <div className="stat-label">Entradas</div>
-          <div className="stat-value sm num tone-success">{fmtBRL(r.entradas)}</div>
+      <div className="card card-pad stack">
+        <div>
+          <div className="stat-label">Resultado do mês</div>
+          <div className={`stat-value lg ${r.resultado < 0 ? 'tone-danger' : ''}`}>{fmtBRL(r.resultado)}</div>
+          <div className="small muted">Entradas, menos taxas de cartão, menos saídas.</div>
         </div>
-        <div className="card stat">
-          <div className="stat-label">Saídas</div>
-          <div className="stat-value sm num tone-danger">{fmtBRL(r.saidas)}</div>
-        </div>
-        <div className="card stat">
-          <div className="stat-label">Saldo</div>
-          <div className={`stat-value sm num ${r.saldo < 0 ? 'tone-danger' : ''}`}>{fmtBRL(r.saldo)}</div>
+        <div className="grid-3">
+          <div>
+            <div className="stat-label">Entradas</div>
+            <div className="stat-value sm tone-success">{fmtBRLCurto(r.entradas)}</div>
+          </div>
+          <div>
+            <div className="stat-label">Taxas</div>
+            <div className="stat-value sm">{fmtBRLCurto(r.taxas)}</div>
+          </div>
+          <div>
+            <div className="stat-label">Saídas</div>
+            <div className="stat-value sm tone-danger">{fmtBRLCurto(r.saidas)}</div>
+          </div>
         </div>
       </div>
 
-      {previsto > 0 && (
-        <button className="card card-pad stack-sm" style={{ textAlign: 'left' }} onClick={() => irPara('mensalidades')}>
-          <div className="row-between">
-            <div className="bold">Mensalidades do mês</div>
-            <div className="num small">
-              <b>{fmtBRL(recebidoMens)}</b> <span className="muted">de {fmtBRL(previsto)}</span>
-            </div>
-          </div>
-          <div className="progress" role="progressbar" aria-valuenow={Math.round((recebidoMens / previsto) * 100)} aria-valuemin={0} aria-valuemax={100}>
-            <div style={{ width: `${Math.min(100, (recebidoMens / previsto) * 100)}%` }} />
-          </div>
-          <div className="small muted">
-            {mens.filter((s) => s.status === 'paga').length} paga(s) · {mens.filter((s) => s.status === 'atrasada').length} atrasada(s) · {mens.filter((s) => ['aberta', 'parcial'].includes(s.status)).length} a vencer
-          </div>
-        </button>
-      )}
+      <div className="grid-2">
+        <div className="card card-pad stack-sm">
+          <div className="stat-label">Mensalidades no mês</div>
+          <div className="stat-value sm">{fmtBRL(mensalidades)}</div>
+          {prevista > 0 && (
+            <>
+              <div className="progress">
+                <div style={{ width: `${Math.min(100, (mensalidades / prevista) * 100)}%` }} />
+              </div>
+              <div className="tiny muted">de ~{fmtBRL(prevista)} esperados</div>
+            </>
+          )}
+        </div>
+        <div className="card card-pad stack-sm">
+          <div className="stat-label">Contas do mês</div>
+          <div className="stat-value sm">{fmtBRL(somar(contas, (c) => c.pagamento?.valor ?? c.conta.valor))}</div>
+          <div className="tiny muted">{contasAbertas.length ? `${contasAbertas.length} em aberto · ${fmtBRL(somar(contasAbertas, (c) => c.conta.valor))}` : contas.length ? 'Todas pagas' : 'Nenhuma cadastrada'}</div>
+        </div>
+      </div>
 
       <section className="card card-pad stack">
         <div className="card-title">Entradas por tipo</div>
@@ -109,12 +125,27 @@ function Resumo({ comp, irPara }) {
       {r.porForma.length > 0 && (
         <section className="card card-pad stack-sm">
           <div className="card-title">Recebido por forma de pagamento</div>
-          {r.porForma.map((f) => (
-            <div key={f.id} className="kv">
-              <span>{formaLabel(f.id)}</span>
-              <span className="num">{fmtBRL(f.total)}</span>
-            </div>
-          ))}
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>Forma</th>
+                <th>Bruto</th>
+                <th>Taxa</th>
+                <th>Líquido</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.porForma.map((f) => (
+                <tr key={f.id}>
+                  <td>{formaLabel(f.id)}</td>
+                  <td>{fmtBRL(f.total)}</td>
+                  <td>{f.taxa ? fmtBRL(f.taxa) : '—'}</td>
+                  <td>{fmtBRL(f.total - f.taxa)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!Object.values(config.taxas || {}).some((x) => Number(x) > 0) && <div className="tiny muted">Cadastre as taxas da maquininha em Ajustes para ver o valor líquido.</div>}
         </section>
       )}
 
@@ -126,237 +157,12 @@ function Resumo({ comp, irPara }) {
   )
 }
 
-function Mensalidades({ comp, filtroInicial }) {
-  const { state, idx, gerarMensalidades } = useArena()
-  const { abrirSheet, avisar } = useUi()
-  const [filtro, setFiltro] = useState(filtroInicial || 'todas')
-  const h = hoje()
-  const aGerar = mensalidadesAGerar(state, comp).length
-  const linhas = state.mensalidades
-    .filter((m) => m.competencia === comp)
-    .map((m) => ({ m, s: situacaoMensalidade(m, idx, h), aluno: state.alunos.find((a) => a.id === m.alunoId) }))
-    .sort((x, y) => x.m.vencimento.localeCompare(y.m.vencimento) || (x.aluno?.nome || '').localeCompare(y.aluno?.nome || ''))
-  const grupos = {
-    todas: linhas,
-    aberto: linhas.filter((l) => ['aberta', 'parcial'].includes(l.s.status)),
-    atrasada: linhas.filter((l) => l.s.status === 'atrasada'),
-    paga: linhas.filter((l) => l.s.status === 'paga')
-  }
-  const lista = grupos[filtro] || linhas
-
-  return (
-    <div className="stack">
-      <div className="grid-3">
-        <div className="card stat">
-          <div className="stat-label">Previsto</div>
-          <div className="stat-value sm num">{fmtBRL(somar(linhas, (l) => l.s.valor))}</div>
-        </div>
-        <div className="card stat">
-          <div className="stat-label">Recebido</div>
-          <div className="stat-value sm num tone-success">{fmtBRL(somar(linhas, (l) => l.s.pago))}</div>
-        </div>
-        <div className="card stat">
-          <div className="stat-label">Falta</div>
-          <div className="stat-value sm num tone-danger">{fmtBRL(somar(linhas, (l) => l.s.restante))}</div>
-        </div>
-      </div>
-
-      {aGerar > 0 && (
-        <div className="card card-pad row-between">
-          <div className="small">
-            <b>{aGerar} aluno(s) ativo(s)</b> ainda sem mensalidade de {fmtCompetencia(comp)}.
-          </div>
-          <button
-            className="btn btn-primary btn-sm"
-            onClick={() => {
-              const n = gerarMensalidades(comp)
-              avisar(`${n} mensalidade(s) gerada(s)`)
-            }}
-          >
-            Gerar
-          </button>
-        </div>
-      )}
-
-      <Chips
-        scroll
-        options={[
-          { id: 'todas', label: 'Todas', count: grupos.todas.length },
-          { id: 'aberto', label: 'A vencer', count: grupos.aberto.length },
-          { id: 'atrasada', label: 'Atrasadas', count: grupos.atrasada.length },
-          { id: 'paga', label: 'Pagas', count: grupos.paga.length }
-        ]}
-        value={filtro}
-        onChange={setFiltro}
-      />
-
-      {lista.length === 0 ? (
-        <div className="card">
-          <Empty icon={Wallet} title="Nenhuma mensalidade">
-            {linhas.length === 0 ? 'Use o botão "Gerar" para criar as cobranças dos alunos ativos neste mês.' : 'Nenhuma neste filtro.'}
-          </Empty>
-        </div>
-      ) : (
-        <div className="card list">
-          {lista.map(({ m, s, aluno }) => (
-            <div key={m.id} className="list-item">
-              <button className="grow" style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', minWidth: 0 }} onClick={() => abrirSheet(() => <MensalidadeForm id={m.id} />)}>
-                <div className="bold ellipsis">{aluno?.nome || 'Aluno removido'}</div>
-                <div className="small muted num">
-                  {fmtBRL(m.valor)} · vence {fmtDataCurta(m.vencimento)}
-                  {s.status === 'parcial' || (s.status === 'atrasada' && s.pago > 0) ? ` · pago ${fmtBRL(s.pago)}` : ''}
-                </div>
-                <div style={{ marginTop: 4 }}>
-                  <BadgeMensalidade status={s.status} />
-                </div>
-              </button>
-              {s.restante > 0 && (
-                <div className="row" style={{ gap: 6 }}>
-                  {aluno?.telefone && s.status === 'atrasada' && <WhatsAppButton telefone={aluno.telefone} texto={textoCobranca(state.config, aluno, m, s)} label="Cobrar" />}
-                  <button className="btn btn-success btn-sm" onClick={() => abrirReceberMensalidade(abrirSheet, m, aluno, s)}>
-                    Receber
-                  </button>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function AReceber({ comp }) {
-  const { state, idx } = useArena()
-  const { abrirSheet } = useUi()
-  const h = hoje()
-  const fimMes = `${comp}-${String(diasNoMes(comp)).padStart(2, '0')}`
-
-  const mens = state.mensalidades
-    .filter((m) => m.competencia <= comp)
-    .map((m) => ({ m, s: situacaoMensalidade(m, idx, h), aluno: state.alunos.find((a) => a.id === m.alunoId) }))
-    .filter((x) => x.s.restante > 0)
-    .sort((a, b) => a.m.vencimento.localeCompare(b.m.vencimento))
-  const alug = state.alugueis
-    .filter((a) => a.status !== 'cancelado' && a.data <= fimMes)
-    .map((a) => ({ a, s: situacaoPagamento(a.valor, idx.get(a.id) || 0) }))
-    .filter((x) => x.s.restante > 0)
-    .sort((x, y) => x.a.data.localeCompare(y.a.data) || x.a.hora.localeCompare(y.a.hora))
-  const ext = state.extras
-    .filter((e) => e.status !== 'cancelada' && e.data <= fimMes)
-    .map((e) => ({ e, s: situacaoPagamento(e.valor, idx.get(e.id) || 0) }))
-    .filter((x) => x.s.restante > 0)
-  const total = somar(mens, (x) => x.s.restante) + somar(alug, (x) => x.s.restante) + somar(ext, (x) => x.s.restante)
-
-  return (
-    <div className="stack-lg">
-      <div className="card stat">
-        <div className="stat-label">Total a receber até o fim de {fmtCompetencia(comp)}</div>
-        <div className="stat-value num tone-warning">{fmtBRL(total)}</div>
-        <div className="small muted">Inclui valores atrasados de meses anteriores.</div>
-      </div>
-
-      {total === 0 && (
-        <div className="card">
-          <Empty icon={Wallet} title="Tudo recebido! 🎉" />
-        </div>
-      )}
-
-      {alug.length > 0 && (
-        <section>
-          <div className="section-title">Aluguéis de quadra ({alug.length})</div>
-          <div className="card list">
-            {alug.map(({ a, s }) => {
-              const q = state.config.quadras.find((x) => x.id === a.quadraId)
-              return (
-                <div key={a.id} className="list-item">
-                  <button className="grow" style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', minWidth: 0 }} onClick={() => abrirSheet(() => <AluguelDetalhe id={a.id} />)}>
-                    <div className="bold ellipsis">{a.cliente}</div>
-                    <div className="small muted">
-                      {fmtDiaSemanaData(a.data)} {a.hora} · {q?.nome}
-                    </div>
-                    <div className="row" style={{ gap: 6, marginTop: 4 }}>
-                      {a.data < h ? <Badge tone="danger">Já jogou</Badge> : <Badge tone="info">Futuro</Badge>}
-                      {s.pago > 0 && <Badge tone="warning">Sinal {fmtBRL(s.pago)}</Badge>}
-                    </div>
-                  </button>
-                  <button
-                    className="btn btn-success btn-sm"
-                    onClick={() =>
-                      abrirSheet(() => (
-                        <PagamentoSheet titulo="Receber aluguel" subtitulo={a.cliente} valorSugerido={s.restante} restante={s.restante} refItem={{ tipo: 'aluguel', id: a.id }} categoria="aluguel" descricao={descricaoAluguel(a, state.config)} />
-                      ))
-                    }
-                  >
-                    {fmtBRL(s.restante)}
-                  </button>
-                </div>
-              )
-            })}
-          </div>
-        </section>
-      )}
-
-      {mens.length > 0 && (
-        <section>
-          <div className="section-title">Mensalidades ({mens.length})</div>
-          <div className="card list">
-            {mens.map(({ m, s, aluno }) => (
-              <div key={m.id} className="list-item">
-                <div className="grow">
-                  <div className="bold ellipsis">{aluno?.nome || 'Aluno removido'}</div>
-                  <div className="small muted">
-                    {fmtCompetenciaCurta(m.competencia)} · vence {fmtData(m.vencimento)}
-                  </div>
-                  <div style={{ marginTop: 4 }}>
-                    <BadgeMensalidade status={s.status} />
-                  </div>
-                </div>
-                <button className="btn btn-success btn-sm" onClick={() => abrirReceberMensalidade(abrirSheet, m, aluno, s)}>
-                  {fmtBRL(s.restante)}
-                </button>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {ext.length > 0 && (
-        <section>
-          <div className="section-title">Aulas avulsas / experimentais ({ext.length})</div>
-          <div className="card list">
-            {ext.map(({ e, s }) => (
-              <div key={e.id} className="list-item">
-                <button className="grow" style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left' }} onClick={() => abrirSheet(() => <ExtraDetalhe id={e.id} />)}>
-                  <div className="bold">{e.nome}</div>
-                  <div className="small muted">
-                    {e.tipo === 'experimental' ? 'Experimental' : 'Avulsa'} · {fmtDiaSemanaData(e.data)}
-                  </div>
-                </button>
-                <button
-                  className="btn btn-success btn-sm"
-                  onClick={() =>
-                    abrirSheet(() => (
-                      <PagamentoSheet titulo="Receber aula" subtitulo={e.nome} valorSugerido={s.restante} restante={s.restante} refItem={{ tipo: 'extra', id: e.id }} categoria={e.tipo === 'experimental' ? 'experimental' : 'avulsa'} descricao={descricaoExtra(e)} />
-                    ))
-                  }
-                >
-                  {fmtBRL(s.restante)}
-                </button>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-    </div>
-  )
-}
-
-function gerarCSV(lancamentos) {
-  const linhas = [['Data', 'Tipo', 'Categoria', 'Descrição', 'Forma', 'Valor']]
+function gerarCSV(lancamentos, config) {
+  const linhas = [['Data', 'Tipo', 'Categoria', 'Descrição', 'Forma', 'Valor', 'Taxa estimada', 'Recibo']]
   for (const l of [...lancamentos].sort((a, b) => a.data.localeCompare(b.data))) {
     const valor = (l.tipo === 'saida' ? -1 : 1) * Number(l.valor)
-    linhas.push([fmtData(l.data), l.tipo === 'saida' ? 'Saída' : 'Entrada', categoriaLabel(l.categoria), l.descricao || '', formaLabel(l.forma), valor.toFixed(2).replace('.', ',')])
+    const taxa = l.tipo === 'entrada' ? ((Number(config.taxas?.[l.forma]) || 0) * Number(l.valor)) / 100 : 0
+    linhas.push([fmtData(l.data), l.tipo === 'saida' ? 'Saída' : 'Entrada', categoriaLabel(l.categoria), l.descricao || '', formaLabel(l.forma), valor.toFixed(2).replace('.', ','), taxa.toFixed(2).replace('.', ','), l.recibo || ''])
   }
   return linhas.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n')
 }
@@ -368,8 +174,8 @@ function Lancamentos({ comp }) {
   const doMes = lancamentosDoMes(state.lancamentos, comp)
   const lista = doMes.filter((l) => filtro === 'todos' || l.tipo === filtro).sort((a, b) => b.data.localeCompare(a.data) || (b.criadoEm || '').localeCompare(a.criadoEm || ''))
   const exportar = () => {
-    const csv = gerarCSV(doMes)
-    if (baixarArquivo(`${state.config.nomeArena.replace(/\W+/g, '-').toLowerCase()}-lancamentos-${comp}.csv`, '\ufeff' + csv, 'text/csv;charset=utf-8')) return
+    const csv = gerarCSV(doMes, state.config)
+    if (baixarArquivo(`${state.config.nomeArena.replace(/\W+/g, '-').toLowerCase()}-caixa-${comp}.csv`, '﻿' + csv, 'text/csv;charset=utf-8')) return
     abrirSheet(() => <CopiarSheet title="Lançamentos do mês" texto={csv} dica="Nesta versão de teste não dá para baixar arquivos. Copie e cole numa planilha (Excel ou Google Planilhas)." />)
   }
   const porDia = []
@@ -408,22 +214,322 @@ function Lancamentos({ comp }) {
       {porDia.length === 0 && (
         <div className="card">
           <Empty icon={Wallet} title="Nenhum lançamento neste mês">
-            Pagamentos recebidos (mensalidades, aluguéis, aulas) entram aqui automaticamente. Lance também as despesas da arena.
+            Mensalidades, aluguéis e aulas recebidos entram aqui sozinhos. Lance também as despesas da arena.
           </Empty>
         </div>
       )}
-      {porDia.map((g) => (
-        <section key={g.data}>
-          <div className="section-title">{fmtDiaSemanaData(g.data)}</div>
+      {porDia.map((g) => {
+        const ent = somar(g.itens.filter((l) => l.tipo === 'entrada'), (l) => l.valor)
+        const sai = somar(g.itens.filter((l) => l.tipo === 'saida'), (l) => l.valor)
+        return (
+          <section key={g.data}>
+            <div className="row-between">
+              <div className="section-title">{fmtDiaSemanaData(g.data)}</div>
+              <div className="tiny muted num" style={{ marginBottom: 10 }}>
+                {ent > 0 && <span className="tone-success">+{fmtBRL(ent)}</span>} {sai > 0 && <span className="tone-danger">−{fmtBRL(sai)}</span>}
+              </div>
+            </div>
+            <div className="card list">
+              {g.itens.map((l) => (
+                <button key={l.id} className="list-item" onClick={() => abrirSheet(() => <LancamentoForm lancamentoId={l.id} />)}>
+                  <div className="grow">
+                    <div className="bold ellipsis">{l.descricao || categoriaLabel(l.categoria)}</div>
+                    <div className="small muted row" style={{ gap: 4 }}>
+                      {l.ref && <Link2 size={12} />}
+                      {categoriaLabel(l.categoria)} · {formaLabel(l.forma)}
+                      {l.recibo ? ` · nº ${l.recibo}` : ''}
+                    </div>
+                  </div>
+                  <div className={`num bold ${l.tipo === 'entrada' ? 'tone-success' : 'tone-danger'}`}>
+                    {l.tipo === 'entrada' ? '+' : '−'} {fmtBRL(l.valor)}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+        )
+      })}
+    </div>
+  )
+}
+
+function Contas({ comp }) {
+  const { state } = useArena()
+  const { abrirSheet } = useUi()
+  const h = hoje()
+  const lista = contasDoMes(state, comp, h, Number(state.config.mensalidade?.avisoDias ?? 5))
+  const abertas = lista.filter((c) => c.status !== 'paga')
+  const pagas = lista.filter((c) => c.status === 'paga')
+  // contas que ficaram sem pagar no mês anterior
+  const anteriores = comp === competenciaAtual() ? contasDoMes(state, addMeses(comp, -1), h).filter((c) => c.status === 'vencida') : []
+
+  const Linha = ({ c }) => (
+    <div className="list-item">
+      <button className="grow" style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', minWidth: 0 }} onClick={() => abrirSheet(() => <ContaForm contaId={c.conta.id} />)}>
+        <div className="bold ellipsis">{c.conta.descricao}</div>
+        <div className="small muted">
+          {categoriaLabel(c.conta.categoria)} · vence {fmtData(c.vencimento)}
+          {c.pagamento ? ` · paga em ${fmtData(c.pagamento.data).slice(0, 5)} (${formaLabel(c.pagamento.forma)})` : ''}
+        </div>
+        <div style={{ marginTop: 4 }}>
+          <BadgeConta item={c} />
+        </div>
+      </button>
+      <div className="stack-sm" style={{ alignItems: 'flex-end', gap: 6 }}>
+        <div className="bold num">{fmtBRL(c.pagamento?.valor ?? c.conta.valor)}</div>
+        {c.status !== 'paga' && (
+          <button className="btn btn-secondary btn-sm" onClick={() => abrirSheet(() => <PagarConta contaId={c.conta.id} competencia={c.competencia} vencimento={c.vencimento} />)}>
+            Pagar
+          </button>
+        )}
+      </div>
+    </div>
+  )
+
+  return (
+    <div className="stack-lg">
+      <div className="grid-2">
+        <div className="card stat">
+          <div className="stat-label">A pagar</div>
+          <div className="stat-value sm tone-danger">{fmtBRL(somar([...abertas, ...anteriores], (c) => c.conta.valor))}</div>
+        </div>
+        <div className="card stat">
+          <div className="stat-label">Já pago</div>
+          <div className="stat-value sm tone-success">{fmtBRL(somar(pagas, (c) => c.pagamento.valor))}</div>
+        </div>
+      </div>
+
+      {anteriores.length > 0 && (
+        <section>
+          <div className="section-title">Ficaram do mês passado</div>
           <div className="card list">
-            {g.itens.map((l) => (
+            {anteriores.map((c) => (
+              <Linha key={c.conta.id + c.competencia} c={c} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section>
+        <div className="row-between">
+          <div className="section-title">{fmtCompetencia(comp)}</div>
+          <button className="btn btn-ghost btn-sm" onClick={() => abrirSheet(() => <ContaForm />)}>
+            <Plus size={15} /> Nova conta
+          </button>
+        </div>
+        {lista.length === 0 ? (
+          <div className="card">
+            <Empty icon={CalendarClock} title="Nenhuma conta neste mês" action={<button className="btn btn-primary" onClick={() => abrirSheet(() => <ContaForm />)}>Cadastrar conta</button>}>
+              Cadastre as contas fixas (aluguel, luz, água, professores) e receba aviso antes de vencer.
+            </Empty>
+          </div>
+        ) : (
+          <div className="card list">
+            {[...abertas, ...pagas].map((c) => (
+              <Linha key={c.conta.id + c.competencia} c={c} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {state.contas.some((c) => !c.ativa) && (
+        <section>
+          <div className="section-title">Contas desativadas</div>
+          <div className="card list">
+            {state.contas
+              .filter((c) => !c.ativa)
+              .map((c) => (
+                <button key={c.id} className="list-item" onClick={() => abrirSheet(() => <ContaForm contaId={c.id} />)}>
+                  <Settings2 size={16} className="faint" />
+                  <div className="grow muted">{c.descricao}</div>
+                </button>
+              ))}
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}
+
+function AReceber() {
+  const { state, idx } = useArena()
+  const { abrirSheet } = useUi()
+  const h = hoje()
+  const r = aReceber(state, idx, h)
+
+  return (
+    <div className="stack-lg">
+      <div className="card stat">
+        <div className="stat-label">Total em aberto hoje</div>
+        <div className="stat-value lg tone-warning">{fmtBRL(r.total)}</div>
+      </div>
+      {r.total === 0 && (
+        <div className="card">
+          <Empty icon={Wallet} title="Tudo recebido! 🎉" />
+        </div>
+      )}
+
+      {r.mensalidades.length > 0 && (
+        <section>
+          <div className="section-title">Mensalidades vencidas ({r.mensalidades.length})</div>
+          <div className="card list">
+            {r.mensalidades.map(({ aluno, s }) => (
+              <div key={aluno.id} className="list-item">
+                <button className="row grow" style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', gap: 12, minWidth: 0 }} onClick={() => abrirSheet(() => <AlunoDetalhe id={aluno.id} />)}>
+                  <Avatar nome={aluno.nome} />
+                  <div className="grow">
+                    <div className="bold ellipsis">{aluno.nome}</div>
+                    <div className="row" style={{ gap: 6, marginTop: 3 }}>
+                      <BadgeSituacao s={s} />
+                      <span className="small num muted">{fmtBRL(s.valorEmAberto)}</span>
+                    </div>
+                  </div>
+                </button>
+                <div className="row" style={{ gap: 6 }}>
+                  {aluno.telefone && <BotaoLembrete aluno={aluno} s={s} compacto />}
+                  <button className="btn btn-success btn-sm" onClick={() => abrirSheet(() => <ReceberMensalidade alunoId={aluno.id} />)}>
+                    Receber
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {r.alugueis.length > 0 && (
+        <section>
+          <div className="section-title">Aluguéis de quadra ({r.alugueis.length})</div>
+          <div className="card list">
+            {r.alugueis.map(({ a, s }) => {
+              const q = state.config.quadras.find((x) => x.id === a.quadraId)
+              return (
+                <div key={a.id} className="list-item">
+                  <button className="grow" style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', minWidth: 0 }} onClick={() => abrirSheet(() => <AluguelDetalhe id={a.id} />)}>
+                    <div className="bold ellipsis">{a.cliente || 'Aluguel'}</div>
+                    <div className="small muted">
+                      {fmtDiaSemanaData(a.data)}
+                      {a.hora ? ` ${a.hora}` : ''} · {q?.nome}
+                    </div>
+                    {s.pago > 0 && (
+                      <div style={{ marginTop: 4 }}>
+                        <Badge tone="warning">Sinal {fmtBRL(s.pago)}</Badge>
+                      </div>
+                    )}
+                  </button>
+                  <button
+                    className="btn btn-success btn-sm"
+                    onClick={() =>
+                      abrirSheet(() => <PagamentoSheet titulo="Receber aluguel" subtitulo={a.cliente} valorSugerido={s.restante} restante={s.restante} refItem={{ tipo: 'aluguel', id: a.id }} categoria="aluguel" descricao={descricaoAluguel(a, state.config)} />)
+                    }
+                  >
+                    {fmtBRL(s.restante)}
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
+      {r.extras.length > 0 && (
+        <section>
+          <div className="section-title">Aulas avulsas / experimentais ({r.extras.length})</div>
+          <div className="card list">
+            {r.extras.map(({ e, s }) => (
+              <div key={e.id} className="list-item">
+                <button className="grow" style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left' }} onClick={() => abrirSheet(() => <ExtraDetalhe id={e.id} />)}>
+                  <div className="bold">{e.nome}</div>
+                  <div className="small muted">
+                    {e.tipo === 'experimental' ? 'Experimental' : 'Avulsa'} · {fmtDiaSemanaData(e.data)}
+                  </div>
+                </button>
+                <button
+                  className="btn btn-success btn-sm"
+                  onClick={() =>
+                    abrirSheet(() => <PagamentoSheet titulo="Receber aula" subtitulo={e.nome} valorSugerido={s.restante} restante={s.restante} refItem={{ tipo: 'extra', id: e.id }} categoria={e.tipo === 'experimental' ? 'experimental' : 'avulsa'} descricao={descricaoExtra(e)} />)
+                  }
+                >
+                  {fmtBRL(s.restante)}
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}
+
+function textoFechamento(config, data, f) {
+  const linhas = [`*${config.nomeArena}* — fechamento de ${fmtData(data)}`, '', '*Entradas*']
+  for (const x of f.porForma) linhas.push(`${formaLabel(x.id)}: ${fmtBRL(x.total)}${x.taxa ? ` (líquido ${fmtBRL(x.total - x.taxa)})` : ''}`)
+  linhas.push(`Total: ${fmtBRL(f.entradas)}`, '', '*Saídas*')
+  for (const x of f.porFormaSaida) linhas.push(`${formaLabel(x.id)}: ${fmtBRL(x.total)}`)
+  linhas.push(`Total: ${fmtBRL(f.saidas)}`, '', `*Saldo do dia: ${fmtBRL(f.saldo)}*`)
+  return linhas.join('\n')
+}
+
+function Fechamento() {
+  const { state } = useArena()
+  const { abrirSheet } = useUi()
+  const [data, setData] = useState(hoje())
+  const f = fechamentoDoDia(state.lancamentos, data, state.config)
+  const dinheiro = (f.porForma.find((x) => x.id === 'dinheiro')?.total || 0) - (f.porFormaSaida.find((x) => x.id === 'dinheiro')?.total || 0)
+
+  return (
+    <div className="stack-lg">
+      <div className="row" style={{ gap: 10 }}>
+        <input id="data-fechamento" type="date" className="input" value={data} onChange={(e) => e.target.value && setData(e.target.value)} style={{ maxWidth: 200 }} />
+        <span className="small muted">{fmtDiaSemanaData(data)}</span>
+      </div>
+
+      <div className="card card-pad stack">
+        <div>
+          <div className="stat-label">Saldo do dia</div>
+          <div className={`stat-value lg ${f.saldo < 0 ? 'tone-danger' : ''}`}>{fmtBRL(f.saldo)}</div>
+        </div>
+        <div className="grid-2">
+          <div>
+            <div className="stat-label">Entradas</div>
+            <div className="stat-value sm tone-success">{fmtBRL(f.entradas)}</div>
+          </div>
+          <div>
+            <div className="stat-label">Saídas</div>
+            <div className="stat-value sm tone-danger">{fmtBRL(f.saidas)}</div>
+          </div>
+        </div>
+      </div>
+
+      <section className="card card-pad stack-sm">
+        <div className="card-title">Conferência por forma de pagamento</div>
+        {f.porForma.length === 0 && f.porFormaSaida.length === 0 && <div className="small muted">Nenhum lançamento neste dia.</div>}
+        {f.porForma.map((x) => (
+          <KV key={x.id} k={formaLabel(x.id)} v={<span className="num">{fmtBRL(x.total)}{x.taxa ? <span className="muted small"> · líquido {fmtBRL(x.total - x.taxa)}</span> : null}</span>} />
+        ))}
+        {(f.porForma.some((x) => x.id === 'dinheiro') || f.porFormaSaida.some((x) => x.id === 'dinheiro')) && (
+          <div className="alert alert-gold" style={{ marginTop: 6 }}>
+            <div>
+              Dinheiro que deve estar na gaveta: <b className="num">{fmtBRL(dinheiro)}</b>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {f.lista.length > 0 && (
+        <section>
+          <div className="row-between">
+            <div className="section-title">Movimentos do dia ({f.lista.length})</div>
+            <button className="btn btn-ghost btn-sm" onClick={() => abrirSheet(() => <CopiarSheet title="Fechamento do dia" texto={textoFechamento(state.config, data, f)} dica="Copie e mande para o sócio ou o contador." />)}>
+              <Copy size={15} /> Copiar resumo
+            </button>
+          </div>
+          <div className="card list">
+            {f.lista.map((l) => (
               <button key={l.id} className="list-item" onClick={() => abrirSheet(() => <LancamentoForm lancamentoId={l.id} />)}>
                 <div className="grow">
                   <div className="bold ellipsis">{l.descricao || categoriaLabel(l.categoria)}</div>
-                  <div className="small muted row" style={{ gap: 4 }}>
-                    {l.ref && <Link2 size={12} />}
-                    {categoriaLabel(l.categoria)} · {formaLabel(l.forma)}
-                  </div>
+                  <div className="small muted">{formaLabel(l.forma)}</div>
                 </div>
                 <div className={`num bold ${l.tipo === 'entrada' ? 'tone-success' : 'tone-danger'}`}>
                   {l.tipo === 'entrada' ? '+' : '−'} {fmtBRL(l.valor)}
@@ -432,7 +538,7 @@ function Lancamentos({ comp }) {
             ))}
           </div>
         </section>
-      ))}
+      )}
     </div>
   )
 }

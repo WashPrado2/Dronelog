@@ -4,11 +4,12 @@ import { useUi } from '../app-context.jsx'
 import { Chips, Field, MoneyInput, Sheet } from '../components/ui.jsx'
 import { FORMAS_PAGAMENTO } from '../lib/constants.js'
 import { fmtBRL, hoje } from '../lib/utils.js'
+import { ReciboSheet } from './Mensalidade.jsx'
 
-/** Registrar um recebimento ligado a uma mensalidade, aluguel ou aula. */
+/** Registrar um recebimento ligado a um aluguel ou aula avulsa; mostra o recibo no fim. */
 export function PagamentoSheet({ titulo = 'Registrar pagamento', subtitulo, valorSugerido, restante, refItem, categoria, descricao }) {
   const { registrarPagamento } = useArena()
-  const { fecharSheet, avisar } = useUi()
+  const { fecharSheet, trocarSheet } = useUi()
   const [valor, setValor] = useState(valorSugerido ?? '')
   const [forma, setForma] = useState('pix')
   const [data, setData] = useState(hoje())
@@ -16,9 +17,8 @@ export function PagamentoSheet({ titulo = 'Registrar pagamento', subtitulo, valo
 
   const salvar = () => {
     if (!(Number(valor) > 0)) return setErro('Informe o valor recebido.')
-    registrarPagamento({ ref: refItem, valor, forma, data, categoria, descricao })
-    avisar('Pagamento registrado')
-    fecharSheet()
+    const l = registrarPagamento({ ref: refItem, valor, forma, data, categoria, descricao: Number(valor) < Number(restante) ? `${descricao} (parcial)` : descricao })
+    trocarSheet(() => <ReciboSheet lancamentoId={l.id} novo />)
   }
 
   return (
@@ -45,7 +45,7 @@ export function PagamentoSheet({ titulo = 'Registrar pagamento', subtitulo, valo
           <Chips options={FORMAS_PAGAMENTO} value={forma} onChange={setForma} />
         </Field>
         <Field label="Data do recebimento">
-          <input type="date" className="input" value={data} onChange={(e) => setData(e.target.value)} />
+          <input id="data-recebimento" type="date" className="input" value={data} onChange={(e) => setData(e.target.value)} />
         </Field>
       </div>
     </Sheet>

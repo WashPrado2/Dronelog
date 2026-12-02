@@ -5,7 +5,7 @@ import { useUi } from '../app-context.jsx'
 import { Alert, Badge, Chips, ConfirmSheet, Field, KV, Segmented, Sheet, WhatsAppButton } from '../components/ui.jsx'
 import { MOTIVOS_REPOSICAO, motivoReposicaoLabel, nivelLabel } from '../lib/constants.js'
 import { proximasDatasDaTurma, reposicoesUsadasNoMes, sessoesDisponiveis, statusReposicao } from '../lib/domain.js'
-import { addDias, competenciaDe, diffDias, fmtData, fmtDataCurta, fmtDiaSemanaData, hoje, minParaHora, normalizar, primeiroNome } from '../lib/utils.js'
+import { addDias, competenciaDe, diffDias, fmtData, fmtDiaSemanaData, hoje, minParaHora, normalizar, primeiroNome } from '../lib/utils.js'
 
 export function BadgeReposicao({ status }) {
   const map = {

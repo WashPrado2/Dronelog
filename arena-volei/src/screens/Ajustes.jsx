@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react'
-import { ArrowLeft, Copy, Database, Download, Globe, Plus, Trash2, Upload } from 'lucide-react'
+import { ArrowLeft, Database, Download, Plus, Trash2, Upload } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
 import { Alert, Chips, ConfirmSheet, CopiarSheet, Field, MoneyInput, Segmented } from '../components/ui.jsx'
-import { baixarArquivo, emMoldura, fmtDuracao, hoje, newId } from '../lib/utils.js'
-import { linkPaginaPublica } from '../lib/rotas.js'
+import { baixarArquivo, emMoldura, hoje, newId } from '../lib/utils.js'
 import { useAcesso } from '../components/Bloqueio.jsx'
 import { acessoAtual, conferirSenha, criarSenha, definirBloqueioAutomatico } from '../lib/acesso.js'
 import { horariosDoDia } from '../sheets/Aluguel.jsx'
@@ -20,9 +19,8 @@ export function Ajustes() {
   const setPlano = (id, patch) => salvarConfig({ planos: config.planos.map((p) => (p.id === id ? { ...p, ...patch } : p)) })
   const setPreco = (tipo, dia, v) => salvarConfig({ precoAluguel: { ...config.precoAluguel, [tipo]: { ...config.precoAluguel[tipo], [dia]: v } } })
   const setRepo = (patch) => salvarConfig({ reposicao: { ...config.reposicao, ...patch } })
-  const ro = config.reservaOnline
-  const setRo = (patch) => salvarConfig({ reservaOnline: { ...config.reservaOnline, ...patch } })
-  const setContato = (patch) => salvarConfig({ contato: { ...config.contato, ...patch } })
+  const men = config.mensalidade
+  const setMen = (patch) => salvarConfig({ mensalidade: { ...config.mensalidade, ...patch } })
 
   const exportar = () => {
     const json = JSON.stringify(state, null, 2)
@@ -119,96 +117,7 @@ export function Ajustes() {
         </Field>
       </section>
 
-      <section className="card card-pad stack" style={{ borderColor: 'var(--gold-line)' }}>
-        <div className="card-title">Reservas online (página do cliente)</div>
-        <div className="small muted">
-          É um endereço separado deste app. O cliente vê só as quadras, os preços e os horários livres, e faz o pagamento. Ele não vê nomes de outros clientes, alunos nem nada do caixa.
-        </div>
-        <div className="pix-code" style={{ fontFamily: 'var(--font)' }}>{linkPaginaPublica()}</div>
-        <div className="grid-2">
-          <a className="btn btn-primary btn-sm" href={linkPaginaPublica()} target="_blank" rel="noreferrer">
-            <Globe size={15} /> Abrir página
-          </a>
-          <button
-            className="btn btn-secondary btn-sm"
-            onClick={() => {
-              const link = linkPaginaPublica()
-              try {
-                navigator.clipboard.writeText(link).then(() => avisar('Link copiado'), () => abrirSheet(() => <CopiarSheet title="Link de reservas" texto={link} />))
-              } catch {
-                abrirSheet(() => <CopiarSheet title="Link de reservas" texto={link} />)
-              }
-            }}
-          >
-            <Copy size={15} /> Copiar link
-          </button>
-        </div>
-        <label className="check">
-          <input type="checkbox" checked={ro.ativa} onChange={(e) => setRo({ ativa: e.target.checked })} />
-          <span>Aceitar reservas pela página</span>
-        </label>
-        <div className="grid-2">
-          <Field label="Chave Pix da arena">
-            <input className="input" value={ro.pixChave} onChange={(e) => setRo({ pixChave: e.target.value })} placeholder="CNPJ, e-mail, celular..." />
-          </Field>
-          <Field label="Nome do recebedor">
-            <input className="input" value={ro.pixNome} onChange={(e) => setRo({ pixNome: e.target.value })} placeholder={config.nomeArena} />
-          </Field>
-        </div>
-        <Field label="Cidade (aparece no Pix)">
-          <input className="input" value={ro.pixCidade} onChange={(e) => setRo({ pixCidade: e.target.value })} placeholder="São Paulo" />
-        </Field>
-        {!ro.pixChave && <Alert>Sem chave Pix cadastrada, a página não aceita reservas (fica só o botão do WhatsApp).</Alert>}
-        <Field label="O cliente paga na reserva">
-          <Segmented
-            options={[
-              { id: 'total', label: 'Valor total' },
-              { id: 'sinal', label: 'Só o sinal' }
-            ]}
-            value={ro.cobranca}
-            onChange={(v) => setRo({ cobranca: v })}
-          />
-        </Field>
-        <div className="grid-2">
-          {ro.cobranca === 'sinal' && (
-            <Field label="Sinal (%)">
-              <input className="input num" type="number" min={10} max={100} inputMode="numeric" value={ro.sinalPct} onChange={(e) => setRo({ sinalPct: Number(e.target.value) })} />
-            </Field>
-          )}
-          <Field label="Prazo para pagar (min)">
-            <input className="input num" type="number" min={5} inputMode="numeric" value={ro.prazoPagamentoMin} onChange={(e) => setRo({ prazoPagamentoMin: Number(e.target.value) })} />
-          </Field>
-          <Field label="Antecedência mínima (h)">
-            <input className="input num" type="number" min={0} inputMode="numeric" value={ro.antecedenciaMinHoras} onChange={(e) => setRo({ antecedenciaMinHoras: Number(e.target.value) })} />
-          </Field>
-          <Field label="Reservar até (dias)">
-            <input className="input num" type="number" min={1} inputMode="numeric" value={ro.diasAFrente} onChange={(e) => setRo({ diasAFrente: Number(e.target.value) })} />
-          </Field>
-        </div>
-        <Field label="Durações oferecidas">
-          <Chips multiple options={[60, 90, 120, 180].map((m) => ({ id: m, label: fmtDuracao(m) }))} value={ro.duracoes} onChange={(v) => v.length && setRo({ duracoes: [...v].sort((a, b) => a - b) })} />
-        </Field>
-        <Alert tone="info">
-          <b>Pix:</b> o cliente paga direto na sua chave e você confirma no app quando o dinheiro cair. <b>Cartão e confirmação automática</b> precisam de uma conta no Mercado Pago (ou similar) ligada ao app.
-        </Alert>
-      </section>
-
       <AcessoProprietario />
-
-      <section className="card card-pad stack">
-        <div className="card-title">Contato (aparece para o cliente)</div>
-        <div className="grid-2">
-          <Field label="WhatsApp da arena">
-            <input className="input" inputMode="tel" value={config.contato?.whatsapp || ''} onChange={(e) => setContato({ whatsapp: e.target.value })} placeholder="(11) 99999-9999" />
-          </Field>
-          <Field label="Instagram">
-            <input className="input" value={config.contato?.instagram || ''} onChange={(e) => setContato({ instagram: e.target.value })} placeholder="@suaarena" />
-          </Field>
-        </div>
-        <Field label="Endereço">
-          <input className="input" value={config.contato?.endereco || ''} onChange={(e) => setContato({ endereco: e.target.value })} placeholder="Rua, número, bairro, cidade" />
-        </Field>
-      </section>
 
       <section className="card card-pad stack">
         <div className="card-title">Quadras</div>
@@ -230,7 +139,7 @@ export function Ajustes() {
       </section>
 
       <section className="card card-pad stack">
-        <div className="card-title">Preço do aluguel (por hora)</div>
+        <div className="card-title">Preço do aluguel de quadra (por hora)</div>
         <div className="grid-2">
           <Field label="Coberta · seg a sex">
             <MoneyInput value={config.precoAluguel.interna.semana} onChange={(v) => setPreco('interna', 'semana', v)} />
@@ -245,7 +154,7 @@ export function Ajustes() {
             <MoneyInput value={config.precoAluguel.externa.fimDeSemana} onChange={(v) => setPreco('externa', 'fimDeSemana', v)} />
           </Field>
         </div>
-        <div className="small muted">O valor é sugerido ao reservar e pode ser alterado em cada aluguel.</div>
+        <div className="small muted">Sugerido ao lançar um aluguel; pode ser alterado em cada um.</div>
       </section>
 
       <section className="card card-pad stack">
@@ -271,10 +180,52 @@ export function Ajustes() {
         <button className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => salvarConfig({ planos: [...config.planos, { id: newId(), nome: 'Novo plano', aulasSemana: 1, valor: 0 }] })}>
           <Plus size={15} /> Adicionar plano
         </button>
-        <Field label="Dia de vencimento padrão">
-          <input className="input num" type="number" min={1} max={31} inputMode="numeric" value={config.diaVencimentoPadrao} onChange={(e) => salvarConfig({ diaVencimentoPadrao: Number(e.target.value) })} />
-        </Field>
+
         <div className="small muted">Mudar o valor do plano não altera a mensalidade de quem já é aluno.</div>
+      </section>
+
+      <section className="card card-pad stack" style={{ borderColor: 'var(--gold-line)' }}>
+        <div className="card-title">Vencimento da mensalidade</div>
+        <div className="small muted">Cada pagamento vale um ciclo de dias. O próximo vencimento é contado a partir do pagamento.</div>
+        <div className="grid-2">
+          <Field label="Ciclo (dias)">
+            <input id="cfg-ciclo" className="input num" type="number" min={7} max={92} inputMode="numeric" value={men.cicloDias} onChange={(e) => setMen({ cicloDias: Number(e.target.value) || 30 })} />
+          </Field>
+          <Field label="Avisar com antecedência de (dias)">
+            <input id="cfg-aviso" className="input num" type="number" min={0} max={15} inputMode="numeric" value={men.avisoDias} onChange={(e) => setMen({ avisoDias: Number(e.target.value) })} />
+          </Field>
+        </div>
+        <Field label="Quando o aluno paga atrasado">
+          <Segmented
+            options={[
+              { id: 'pagamento', label: 'Ciclo recomeça no pagamento' },
+              { id: 'manter', label: 'Mantém o ciclo' }
+            ]}
+            value={men.regraAtraso}
+            onChange={(v) => setMen({ regraAtraso: v })}
+          />
+        </Field>
+        <div className="small muted">
+          {men.regraAtraso === 'manter'
+            ? 'Ex.: venceu dia 10 e pagou dia 15 → o próximo vencimento continua sendo 30 dias depois do dia 10.'
+            : `Ex.: venceu dia 10 e pagou dia 15 → o próximo vencimento passa a ser ${men.cicloDias} dias depois do dia 15. Quem paga adiantado não perde dias.`}
+        </div>
+      </section>
+
+      <section className="card card-pad stack">
+        <div className="card-title">Taxas da maquininha</div>
+        <div className="small muted">Percentual que a maquininha/banco desconta. Usado para mostrar o valor líquido no caixa.</div>
+        <div className="grid-3">
+          {[
+            ['credito', 'Crédito %'],
+            ['debito', 'Débito %'],
+            ['pix', 'Pix %']
+          ].map(([id, label]) => (
+            <Field key={id} label={label}>
+              <input id={`cfg-taxa-${id}`} className="input num" type="number" min={0} max={20} step="0.1" inputMode="decimal" value={config.taxas?.[id] ?? 0} onChange={(e) => salvarConfig({ taxas: { ...config.taxas, [id]: Number(String(e.target.value).replace(',', '.')) || 0 } })} />
+            </Field>
+          ))}
+        </div>
       </section>
 
       <section className="card card-pad stack">
