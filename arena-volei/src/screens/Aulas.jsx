@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ChevronRight, Plus, RotateCcw, Sparkles, Users } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
-import { Avatar, Badge, Chips, Empty, PageHead, Segmented, Tabs } from '../components/ui.jsx'
+import { Avatar, Badge, Chips, Empty, PageHead, Segmented } from '../components/ui.jsx'
 import { nivelLabel } from '../lib/constants.js'
 import { alunosDaTurma, ocupacaoSessao, sessoesDoDia, situacaoPagamento, statusReposicao } from '../lib/domain.js'
 import { competenciaAtual, competenciaDe, diffDias, fmtDataCurta, fmtDiaSemanaData, hoje, minParaHora } from '../lib/utils.js'
@@ -23,12 +23,12 @@ export function Aulas() {
 
   return (
     <div className="stack">
-      <PageHead eyebrow="Mensalistas e convidados" title="Aulas" />
-      <Tabs
+      <PageHead title="Aulas" />
+      <Segmented
         options={[
           { id: 'turmas', label: 'Turmas' },
-          { id: 'reposicoes', label: 'Reposições', count: pendentes },
-          { id: 'extras', label: 'Experimentais e avulsas' }
+          { id: 'reposicoes', label: pendentes ? `Reposições (${pendentes})` : 'Reposições' },
+          { id: 'extras', label: 'Avulsas' }
         ]}
         value={aba}
         onChange={setAba}

@@ -3,12 +3,13 @@ import { Ban, CheckCircle2, Pencil, Trash2, UserPlus, XCircle } from 'lucide-rea
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
 import { Alert, Badge, Chips, ConfirmSheet, Field, KV, MoneyInput, Segmented, Sheet, WhatsAppButton } from '../components/ui.jsx'
-import { ORIGENS_LEAD, nivelLabel } from '../lib/constants.js'
+import { FORMAS_PAGAMENTO, ORIGENS_LEAD, nivelLabel } from '../lib/constants.js'
 import { cancelamentoDa, descricaoExtra, ocupacaoSessao, proximasDatasDaTurma, situacaoPagamento, turmaOcorreEm } from '../lib/domain.js'
 import { DIAS_SEMANA, fmtBRL, fmtDiaSemanaData, hoje, primeiroNome } from '../lib/utils.js'
 import { BadgePagamento } from './Aluguel.jsx'
 import { AlunoForm } from './Aluno.jsx'
 import { PagamentoSheet } from './Pagamento.jsx'
+import { ReciboSheet } from './Mensalidade.jsx'
 
 export function BadgeExtra({ status }) {
   const map = { agendada: ['info', 'Agendada'], compareceu: ['success', 'Compareceu'], faltou: ['danger', 'Faltou'], cancelada: ['neutral', 'Cancelada'] }
@@ -18,8 +19,10 @@ export function BadgeExtra({ status }) {
 
 /** Agendar aula experimental (para quem quer conhecer) ou avulsa (paga por aula). */
 export function ExtraForm({ extraId, inicial = {} }) {
-  const { state, salvarExtra } = useArena()
-  const { fecharSheet, avisar } = useUi()
+  const { state, salvarExtra, registrarPagamento } = useArena()
+  const { fecharSheet, trocarSheet, avisar } = useUi()
+  const [pagouAgora, setPagouAgora] = useState('agora')
+  const [forma, setForma] = useState('pix')
   const { config } = state
   const existente = extraId ? state.extras.find((e) => e.id === extraId) : null
   const tipoInicial = inicial.tipo || 'experimental'
@@ -54,7 +57,12 @@ export function ExtraForm({ extraId, inicial = {} }) {
     else if (turma && cancelamentoDa(state, turma.id, f.data)) e.data = 'A aula deste dia foi cancelada.'
     setErros(e)
     if (Object.keys(e).length) return
-    salvarExtra({ ...f, nome: f.nome.trim() })
+    const item = { ...f, nome: f.nome.trim() }
+    const id = salvarExtra(item)
+    if (!existente && Number(f.valor) > 0 && pagouAgora === 'agora') {
+      const l = registrarPagamento({ ref: { tipo: 'extra', id }, valor: f.valor, forma, data: hoje(), categoria: f.tipo === 'experimental' ? 'experimental' : 'avulsa', descricao: descricaoExtra(item) })
+      return trocarSheet(() => <ReciboSheet lancamentoId={l.id} novo />)
+    }
     avisar(existente ? 'Aula atualizada' : f.tipo === 'experimental' ? 'Aula experimental agendada' : 'Aula avulsa agendada')
     fecharSheet()
   }
@@ -114,6 +122,20 @@ export function ExtraForm({ extraId, inicial = {} }) {
         <Field label="Valor" hint={Number(f.valor) === 0 ? 'Gratuita' : undefined}>
           <MoneyInput value={f.valor} onChange={(v) => set('valor', v)} />
         </Field>
+        {!existente && Number(f.valor) > 0 && (
+          <div className="card card-pad stack-sm">
+            <div className="card-title">Pagamento</div>
+            <Chips
+              options={[
+                { id: 'agora', label: 'Pagou agora' },
+                { id: 'depois', label: 'Paga depois' }
+              ]}
+              value={pagouAgora}
+              onChange={setPagouAgora}
+            />
+            {pagouAgora === 'agora' && <Chips options={FORMAS_PAGAMENTO} value={forma} onChange={setForma} />}
+          </div>
+        )}
         {f.tipo === 'experimental' && (
           <Field label="Como conheceu a arena?">
             <Chips options={ORIGENS_LEAD} value={f.origem} onChange={(v) => set('origem', f.origem === v ? '' : v)} />

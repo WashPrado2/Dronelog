@@ -9,11 +9,25 @@ Funciona no celular, sem internet, e pode ser instalado na tela inicial.
 
 ---
 
+## 🧭 Como o app é organizado
+
+A barra de baixo tem sempre os mesmos 5 botões, com o nome escrito:
+
+| Botão | Para quê |
+|---|---|
+| **Hoje** | O que fazer hoje: quem **cobrar**, o que **pagar**, as **aulas** do dia e lembretes. Cada item já tem o botão da ação (Receber, Pagar, Chamada). |
+| **Alunos** | Lista de mensalistas (Ativos, Atrasados, Inativos). Tocar no aluno abre a página dele, com vencimento, pagamentos, turmas e reposições. |
+| **Lançar** (botão dourado do meio) | Pergunta "O que aconteceu?": **Recebi dinheiro** (mensalidade, aluguel de quadra, aula avulsa, outra) ou **Paguei algo** (conta do mês, outra despesa). Também cadastra aluno e aula experimental. |
+| **Caixa** | **Movimento** do mês (entrou, saiu, sobrou, dia a dia; toque no dia para o resumo/fechamento), **Contas a pagar** e **Relatório** (gráficos, bruto x líquido, planilha para o contador). |
+| **Aulas** | Turmas e chamada, reposições e aulas avulsas/experimentais. |
+
+A engrenagem no topo abre os **Ajustes** (planos, regras de vencimento, taxas, senha, backup).
+
 ## 🔐 Acesso só do proprietário
 
 - O app abre com uma **senha** de 4 a 6 números, criada no primeiro uso.
-- Bloqueia sozinho depois de alguns minutos parado (5, 10, 30 min ou nunca) e tem um botão de cadeado no topo.
-- A senha pode ser trocada em **Ajustes → Acesso do proprietário**.
+- Bloqueia sozinho depois de alguns minutos parado (5, 10, 30 min ou nunca).
+- Trocar a senha ou bloquear na hora: **Ajustes → Acesso do proprietário**.
 
 ## 💳 Mensalidades: ciclo de 30 dias
 
@@ -22,7 +36,7 @@ Funciona no celular, sem internet, e pode ser instalado na tela inicial.
   - Pagou **atrasado**: o novo ciclo começa no dia do pagamento (ou mantém o ciclo original, se você preferir — em Ajustes).
 - Pode receber **vários meses de uma vez** (1, 2, 3 ou 6).
 - Cada aluno mostra a situação: **em dia**, **vence em X dias**, **vence hoje** ou **vencida há X dias**.
-- **Avisos**: o Início mostra quantas mensalidades estão vencidas, vencem hoje e vencem nos próximos dias (antecedência configurável),
+- **Avisos**: a tela Hoje mostra quantas mensalidades estão vencidas, vencem hoje e vencem nos próximos dias (antecedência configurável),
   com botões para **cobrar no WhatsApp** (mensagem pronta) e **receber**.
 - Todo pagamento registra **data**, **forma** (Pix, crédito, débito, dinheiro, transferência), **valor** e **período pago**.
 - **Recibo numerado** para cada recebimento, para mandar ao aluno pelo WhatsApp ou copiar.
@@ -33,12 +47,13 @@ Funciona no celular, sem internet, e pode ser instalado na tela inicial.
 
 - **Resumo do mês**: entradas, saídas, **taxas da maquininha** e **resultado** (entradas − taxas − saídas); entradas e saídas por tipo;
   recebido por forma de pagamento com valor **bruto e líquido**; comparação dos últimos 6 meses.
-- **Lançamentos**: tudo que entrou e saiu, dia a dia, com exportação para planilha (Excel / Google Planilhas).
+- **Movimento**: tudo que entrou e saiu, dia a dia. Tocando no dia, abre o fechamento do dia por forma de pagamento.
 - **Contas a pagar**: contas fixas (aluguel, luz, água, professores, contador...) com dia de vencimento, ou contas únicas.
   Aviso antes de vencer, marcação de paga (com valor real, forma e data) e o que ficou em aberto do mês anterior.
-- **A receber**: mensalidades vencidas, saldo de aluguéis de quadra e aulas avulsas não pagas.
+- **Para cobrar** (na tela Hoje): mensalidades vencidas, saldo de aluguéis de quadra e aulas avulsas não pagas.
 - **Fechamento do dia**: quanto entrou e saiu em cada forma de pagamento, quanto de dinheiro deve estar na gaveta,
   e um resumo pronto para mandar ao sócio ou ao contador.
+- **Relatório**: entradas e saídas por tipo, bruto x líquido por forma, últimos 6 meses e planilha do mês (Excel / Google Planilhas).
 - **Aluguel de quadra**: lançamento com quadra, dia, horário, cliente, valor sugerido pela tabela e pagamento (tudo, sinal ou depois).
 
 ## 🏐 Aulas
@@ -74,8 +89,8 @@ Este app fica na pasta `arena-volei` do repositório.
 1. Crie a **senha do proprietário**.
 2. Se quiser conhecer o app, toque em **"Ver o app com dados de exemplo"**. Depois apague em *Ajustes → Apagar todos os dados*.
 3. Em **Ajustes**, confira planos, regras de vencimento, taxas da maquininha, preços e quadras.
-4. Cadastre as **turmas**, os **alunos** (registrando a primeira mensalidade) e as **contas fixas** (Caixa → Contas a pagar).
-5. No dia a dia, use o botão dourado **+** para receber mensalidades, lançar aluguéis, despesas e aulas avulsas.
+4. Cadastre as **turmas**, os **alunos** (registrando a primeira mensalidade) e as **contas fixas** (Lançar → Paguei algo → Cadastrar conta fixa).
+5. No dia a dia, abra a tela **Hoje** e use o botão **Lançar** sempre que entrar ou sair dinheiro.
 
 ---
 

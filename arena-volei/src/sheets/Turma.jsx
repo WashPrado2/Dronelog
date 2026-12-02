@@ -18,7 +18,7 @@ import {
 import { competenciaDe, DIAS_SEMANA, fmtData, fmtDiaSemanaData, hoje, horaParaMin, minParaHora } from '../lib/utils.js'
 import { horariosDoDia } from './Aluguel.jsx'
 import { tipoQuadraLabel } from '../lib/constants.js'
-import { AlunoDetalhe, descricaoTurma } from './Aluno.jsx'
+import { descricaoTurma } from './Aluno.jsx'
 import { ExtraDetalhe, ExtraForm } from './Extra.jsx'
 import { BadgeReposicao, ReposicaoDetalhe } from './Reposicao.jsx'
 
@@ -107,7 +107,7 @@ export function TurmaForm({ turmaId }) {
 
 export function TurmaDetalhe({ id }) {
   const { state, excluirTurma } = useArena()
-  const { abrirSheet, fecharSheet, avisar } = useUi()
+  const { abrirSheet, abrirAluno, fecharSheet, avisar } = useUi()
   const t = state.turmas.find((x) => x.id === id)
   if (!t) return <Sheet title="Turma" onClose={() => fecharSheet()}><p className="muted">Turma não encontrada.</p></Sheet>
   const h = hoje()
@@ -150,7 +150,7 @@ export function TurmaDetalhe({ id }) {
           <div className="card list">
             {alunos.length === 0 && <div className="list-item small muted">Nenhum aluno nesta turma</div>}
             {alunos.map((a) => (
-              <button key={a.id} className="list-item" onClick={() => abrirSheet(() => <AlunoDetalhe id={a.id} />)}>
+              <button key={a.id} className="list-item" onClick={() => abrirAluno(a.id)}>
                 <Avatar nome={a.nome} />
                 <div className="grow bold">{a.nome}</div>
               </button>

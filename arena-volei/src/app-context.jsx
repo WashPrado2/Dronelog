@@ -66,14 +66,41 @@ export function UiProvider({ children }) {
     document.body.style.overflow = sheets.length ? 'hidden' : ''
   }, [sheets.length])
 
+  // Telas principais trocam a rota; páginas de detalhe (ex.: aluno) empilham e voltam.
+  const pilha = useRef([])
   const navegar = useCallback((tela, params = {}) => {
+    pilha.current = []
     setRota({ tela, params })
     window.scrollTo({ top: 0 })
   }, [])
 
+  const rotaRef = useRef(rota)
+  rotaRef.current = rota
+  const abrirPagina = useCallback((tela, params = {}) => {
+    pilha.current = [...pilha.current, { ...rotaRef.current, scroll: window.scrollY }]
+    setRota({ tela, params })
+    window.scrollTo({ top: 0 })
+  }, [])
+
+  const voltar = useCallback(() => {
+    const anterior = pilha.current[pilha.current.length - 1]
+    pilha.current = pilha.current.slice(0, -1)
+    setRota(anterior || { tela: 'inicio', params: {} })
+    setTimeout(() => window.scrollTo({ top: anterior?.scroll || 0 }), 0)
+  }, [])
+
+  /** Abre a página do aluno a partir de qualquer lugar (fecha as janelas abertas). */
+  const abrirAluno = useCallback(
+    (id) => {
+      if (sheetsRef.current.length) fecharSheet(sheetsRef.current.length)
+      abrirPagina('aluno', { id })
+    },
+    [abrirPagina, fecharSheet]
+  )
+
   const value = useMemo(
-    () => ({ rota, navegar, abrirSheet, trocarSheet, fecharSheet, fecharTodas, avisar, sheets, toast }),
-    [rota, navegar, abrirSheet, trocarSheet, fecharSheet, fecharTodas, avisar, sheets, toast]
+    () => ({ rota, navegar, abrirPagina, voltar, abrirAluno, abrirSheet, trocarSheet, fecharSheet, fecharTodas, avisar, sheets, toast }),
+    [rota, navegar, abrirPagina, voltar, abrirAluno, abrirSheet, trocarSheet, fecharSheet, fecharTodas, avisar, sheets, toast]
   )
   return <UiCtx.Provider value={value}>{children}</UiCtx.Provider>
 }

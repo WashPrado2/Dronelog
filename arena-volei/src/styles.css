@@ -1,6 +1,6 @@
 /*
   Arena Vôlei — identidade "noite na arena"
-  Layout: telas com título grande, cartão-placar no topo, listas agrupadas e um dock flutuante de navegação.
+  Layout: telas com título grande, listas de tarefas, e uma barra de navegação com nomes e o botão central "Lançar".
   Escuro é o tema principal (petróleo profundo + dourado de areia); o claro é a versão "dia de praia".
 */
 
@@ -188,7 +188,7 @@ h1, h2, h3, h4, p { margin: 0; }
   max-width: 760px;
   margin: 0 auto;
   min-height: 100vh;
-  padding-bottom: calc(var(--dock-h) + 40px + env(safe-area-inset-bottom));
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
 }
 .topbar {
   position: sticky;
@@ -216,45 +216,100 @@ h1, h2, h3, h4, p { margin: 0; }
 .page-title { font-family: var(--font-display); font-size: 27px; line-height: 1.08; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
 .page-sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
 
-/* dock de navegação flutuante */
-.dock {
+/* barra de navegação: nomes sempre visíveis e botão central de lançar */
+.tabbar {
   position: fixed;
-  left: 50%;
-  bottom: calc(14px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 60;
-  display: flex;
-  gap: 2px;
-  padding: 6px;
-  border-radius: 999px;
   background: var(--dock-bg);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-lg);
   backdrop-filter: blur(18px) saturate(1.3);
   -webkit-backdrop-filter: blur(18px) saturate(1.3);
-  max-width: calc(100vw - 20px);
+  border-top: 1px solid var(--line);
+  padding: 6px max(8px, env(safe-area-inset-left, 0px)) calc(8px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-right, 0px));
 }
-.dock-btn {
-  height: 50px;
-  min-width: 50px;
-  padding: 0 14px;
+.tabbar-inner { max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); align-items: end; }
+.tab-btn, .tab-lancar {
   border: none;
-  border-radius: 999px;
-  background: transparent;
+  background: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 0 2px;
+  font-size: 12px;
+  font-weight: 800;
   color: var(--muted);
-  display: inline-flex;
+}
+.tab-btn.on { color: var(--gold-text); }
+.tab-btn.on svg { filter: drop-shadow(0 0 10px var(--gold-soft)); }
+.tab-lancar { color: var(--text); }
+.tab-lancar-btn {
+  width: 54px;
+  height: 54px;
+  margin-top: -26px;
+  border-radius: 50%;
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  font-weight: 800;
-  font-size: 13px;
-  transition: background 0.2s, color 0.2s, padding 0.2s;
-  white-space: nowrap;
+  background: var(--gold-grad);
+  color: var(--gold-ink);
+  box-shadow: 0 8px 22px rgba(201, 148, 66, 0.45), 0 0 0 5px var(--bg);
 }
-.dock-btn:hover { color: var(--text); }
-.dock-btn.on { background: var(--gold-grad); color: var(--gold-ink); padding: 0 16px 0 14px; }
-.dock-btn .lbl { display: none; }
-.dock-btn.on .lbl { display: inline; }
+.tab-lancar:active .tab-lancar-btn { transform: scale(0.95); }
+
+/* página de detalhe (ex.: aluno) */
+.pagina { min-height: 100vh; }
+.pagina-head {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+}
+.pagina-title { font-family: var(--font-display); font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
+.pagina-body { padding: 16px; }
+.pagina-foot { padding: 0 16px 16px; display: flex; gap: 10px; }
+
+/* opções grandes do menu Lançar */
+.opcao { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface-2); text-align: left; color: inherit; }
+.opcao:hover { border-color: var(--gold-line); }
+.opcao-titulo { display: block; font-weight: 800; font-size: 15px; }
+.opcao-sub { display: block; font-size: 12.5px; color: var(--muted); margin-top: 1px; }
+.escolha { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px; border-radius: var(--radius-lg); border: 1px solid var(--line); text-align: left; color: var(--text); min-height: 132px; }
+.escolha-titulo { font-family: var(--font-display); font-size: 17px; font-weight: 600; margin-top: auto; }
+.escolha-sub { font-size: 12.5px; color: var(--muted); }
+.escolha.entrou { background: linear-gradient(160deg, var(--success-soft), var(--surface-2) 75%); border-color: color-mix(in srgb, var(--success) 45%, transparent); }
+.escolha.entrou svg { color: var(--success); }
+.escolha.saiu { background: linear-gradient(160deg, var(--danger-soft), var(--surface-2) 75%); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+.escolha.saiu svg { color: var(--danger); }
+
+/* cabeçalho de cada dia no movimento do caixa */
+.dia-head { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: none; padding: 0 2px 10px; color: inherit; text-align: left; }
+.dia-head .tiny { flex: 1; text-align: right; }
+.dia-fechar { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 800; color: var(--gold-text); white-space: nowrap; }
+
+/* tarefas do dia */
+.tarefa-grupo { display: flex; align-items: center; gap: 10px; margin: 0 2px 10px; }
+.tarefa-grupo h2 { font-family: var(--font-display); font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.tarefa-grupo .conta { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 1px 9px; background: var(--surface-3); color: var(--muted); }
+.tarefa-grupo .conta.alerta { background: var(--danger-soft); color: var(--danger); }
+.tudo-certo { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: var(--radius); background: var(--success-soft); color: var(--success); font-weight: 700; font-size: 14px; }
+.status-txt { font-size: 13px; font-weight: 700; }
+.status-txt.vencida { color: var(--danger); }
+.status-txt.hoje, .status-txt.breve { color: var(--warning); }
+.status-txt.em_dia { color: var(--success); }
+.status-txt.inativo { color: var(--faint); }
+.resumo-mes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.resumo-mes > div { padding: 2px 0; }
 
 .round-btn {
   width: 42px;

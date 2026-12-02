@@ -3,6 +3,7 @@ import { CalendarPlus, Pencil, Receipt, RotateCcw, Trash2, UserCheck, UserX, Wal
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
 import { Alert, Badge, Chips, ConfirmSheet, Field, KV, MoneyInput, Sheet } from '../components/ui.jsx'
+import { Pagina } from '../components/Pagina.jsx'
 import { aulasPorSemana, ocupacaoSessao, situacaoAluno, statusReposicao } from '../lib/domain.js'
 import { FORMAS_PAGAMENTO, formaLabel, nivelLabel } from '../lib/constants.js'
 import { addDias, DIAS_SEMANA, fmtBRL, fmtData, fmtDataCurta, fmtTelefone, hoje } from '../lib/utils.js'
@@ -178,11 +179,14 @@ export function AlunoForm({ alunoId, inicial = {}, onSalvo }) {
   )
 }
 
-export function AlunoDetalhe({ id }) {
+/** Ficha do aluno: abre como página (com voltar) ou como janela. */
+export function AlunoDetalhe({ id, pagina = false }) {
   const { state, salvarAluno, excluirAluno, excluirLancamento } = useArena()
-  const { abrirSheet, fecharSheet, avisar } = useUi()
+  const { abrirSheet, fecharSheet, voltar, avisar } = useUi()
+  const Moldura = pagina ? Pagina : Sheet
+  const fechar = pagina ? voltar : () => fecharSheet()
   const a = state.alunos.find((x) => x.id === id)
-  if (!a) return <Sheet title="Aluno" onClose={() => fecharSheet()}><p className="muted">Aluno não encontrado.</p></Sheet>
+  if (!a) return <Moldura title="Aluno" onClose={fechar}><p className="muted">Aluno não encontrado.</p></Moldura>
 
   const h = hoje()
   const s = situacaoAluno(a, state.lancamentos, state.config, h)
@@ -204,7 +208,7 @@ export function AlunoDetalhe({ id }) {
   }
 
   return (
-    <Sheet title={a.nome} subtitle={plano ? `${plano.nome} · ${fmtBRL(a.valorMensalidade)}` : fmtBRL(a.valorMensalidade)} onClose={() => fecharSheet()}>
+    <Moldura title={a.nome} subtitle={plano ? `${plano.nome} · ${fmtBRL(a.valorMensalidade)}` : fmtBRL(a.valorMensalidade)} onClose={fechar}>
       <div className="stack">
         {/* situação da mensalidade */}
         <div className={`venc-card ${s.status}`}>
@@ -375,10 +379,11 @@ export function AlunoDetalhe({ id }) {
                   message="Apaga o cadastro e as reposições. Pagamentos já recebidos continuam no caixa. Se ele apenas parou, prefira inativar."
                   confirmLabel="Excluir"
                   danger
-                  fechar={2}
+                  fechar={pagina ? 1 : 2}
                   onConfirm={() => {
                     excluirAluno(a.id)
                     avisar('Aluno excluído')
+                    if (pagina) voltar()
                   }}
                 />
               ))
@@ -398,6 +403,6 @@ export function AlunoDetalhe({ id }) {
           </div>
         )}
       </div>
-    </Sheet>
+    </Moldura>
   )
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { House, Lock, Plus, Settings, Users, Volleyball, Wallet } from 'lucide-react'
+import { House, Plus, Settings, Users, Volleyball, Wallet } from 'lucide-react'
 import { ArenaProvider, useArena } from './store.jsx'
 import { UiProvider, useUi } from './app-context.jsx'
 import { Inicio } from './screens/Inicio.jsx'
@@ -7,24 +7,33 @@ import { Aulas } from './screens/Aulas.jsx'
 import { Alunos } from './screens/Alunos.jsx'
 import { Financeiro } from './screens/Financeiro.jsx'
 import { Ajustes } from './screens/Ajustes.jsx'
-import { NovoRapido } from './sheets/NovoRapido.jsx'
+import { Lancar } from './sheets/Lancar.jsx'
+import { AlunoDetalhe } from './sheets/Aluno.jsx'
 import logo from './assets/logo.svg'
 import { emMoldura } from './lib/utils.js'
-import { AcessoProvider, Bloqueio, useAcesso } from './components/Bloqueio.jsx'
+import { AcessoProvider, Bloqueio } from './components/Bloqueio.jsx'
 import { ConfirmSheet } from './components/ui.jsx'
 import { acessoAtual, apagarAcesso } from './lib/acesso.js'
 
 // tema definido por quem hospeda a página (link de teste), para restaurar no modo automático
 const temaInicial = document.documentElement.getAttribute('data-theme')
 
-const NAV = [
-  { id: 'inicio', label: 'Início', icon: House },
-  { id: 'alunos', label: 'Alunos', icon: Users },
+// Barra de baixo: sempre com o nome escrito. O botão do meio lança dinheiro que entrou ou saiu.
+const NAV_ESQ = [
+  { id: 'inicio', label: 'Hoje', icon: House },
+  { id: 'alunos', label: 'Alunos', icon: Users }
+]
+const NAV_DIR = [
   { id: 'financeiro', label: 'Caixa', icon: Wallet },
   { id: 'aulas', label: 'Aulas', icon: Volleyball }
 ]
 
-const TELAS = { inicio: Inicio, aulas: Aulas, alunos: Alunos, financeiro: Financeiro, ajustes: Ajustes }
+const TELAS = { inicio: Inicio, aulas: Aulas, alunos: Alunos, financeiro: Financeiro, ajustes: Ajustes, aluno: PaginaAluno }
+
+function PaginaAluno() {
+  const { rota } = useUi()
+  return <AlunoDetalhe id={rota.params.id} pagina />
+}
 
 function useTema(tema) {
   useEffect(() => {
@@ -61,33 +70,40 @@ function Janelas() {
 function Arena() {
   const { state, erroSalvar, resetar } = useArena()
   const { rota, navegar, abrirSheet } = useUi()
-  const { bloquear } = useAcesso()
   const Tela = TELAS[rota.tela] || Inicio
+  const ativo = rota.tela === 'aluno' ? 'alunos' : rota.tela
 
   useEffect(() => {
     document.title = state.config.nomeArena || 'Arena Vôlei'
   }, [state.config.nomeArena])
 
+  const BotaoNav = ({ n }) => {
+    const Icon = n.icon
+    const on = ativo === n.id
+    return (
+      <button className={`tab-btn ${on ? 'on' : ''}`} onClick={() => navegar(n.id)} aria-current={on ? 'page' : undefined}>
+        <Icon size={22} strokeWidth={on ? 2.5 : 2} />
+        <span>{n.label}</span>
+      </button>
+    )
+  }
+
   return (
     <div className="app">
-      <header className="topbar">
-        <button className="brand" onClick={() => navegar('inicio')}>
-          <img src={logo} alt="" className="brand-logo" />
-          <div style={{ minWidth: 0 }}>
-            <div className="brand-name ellipsis">{state.config.nomeArena}</div>
-            <div className="brand-sub">Gestão da arena</div>
-          </div>
-        </button>
-        <button className="round-btn gold" onClick={() => abrirSheet(() => <NovoRapido />)} aria-label="Novo lançamento" title="Novo lançamento">
-          <Plus size={22} strokeWidth={2.6} />
-        </button>
-        <button className="round-btn" onClick={() => navegar('ajustes')} aria-label="Ajustes" title="Ajustes">
-          <Settings size={19} />
-        </button>
-        <button className="round-btn" onClick={bloquear} aria-label="Bloquear o app" title="Bloquear o app">
-          <Lock size={18} />
-        </button>
-      </header>
+      {rota.tela !== 'aluno' && (
+        <header className="topbar">
+          <button className="brand" onClick={() => navegar('inicio')}>
+            <img src={logo} alt="" className="brand-logo" />
+            <div style={{ minWidth: 0 }}>
+              <div className="brand-name ellipsis">{state.config.nomeArena}</div>
+              <div className="brand-sub">Gestão da arena</div>
+            </div>
+          </button>
+          <button className={`round-btn ${rota.tela === 'ajustes' ? 'gold' : ''}`} onClick={() => navegar('ajustes')} aria-label="Ajustes" title="Ajustes">
+            <Settings size={19} />
+          </button>
+        </header>
+      )}
 
       {erroSalvar && (
         <div className="alert alert-danger" style={{ margin: '0 16px 10px' }}>
@@ -97,10 +113,10 @@ function Arena() {
         </div>
       )}
 
-      {state.exemplo && rota.tela !== 'ajustes' && (
+      {state.exemplo && rota.tela === 'inicio' && (
         <div className="alert alert-gold" style={{ margin: '0 16px 14px', alignItems: 'center' }}>
           <div className="grow">
-            <b>Dados de exemplo.</b> Alunos, aulas e valores são fictícios. Mexa à vontade.
+            <b>Dados de exemplo.</b> Mexa à vontade.
           </div>
           <button
             className="btn btn-secondary btn-sm"
@@ -114,21 +130,25 @@ function Arena() {
         </div>
       )}
 
-      <main className="content">
-        <Tela key={rota.tela} />
+      <main className={rota.tela === 'aluno' ? '' : 'content'}>
+        <Tela key={rota.tela + (rota.params.id || '')} />
       </main>
 
-      <nav className="dock" aria-label="Navegação principal">
-        {NAV.map((n) => {
-          const Icon = n.icon
-          const on = rota.tela === n.id
-          return (
-            <button key={n.id} className={`dock-btn ${on ? 'on' : ''}`} onClick={() => navegar(n.id)} aria-current={on ? 'page' : undefined} aria-label={n.label} title={n.label}>
-              <Icon size={21} strokeWidth={on ? 2.5 : 2} />
-              <span className="lbl">{n.label}</span>
-            </button>
-          )
-        })}
+      <nav className="tabbar" aria-label="Navegação principal">
+        <div className="tabbar-inner">
+          {NAV_ESQ.map((n) => (
+            <BotaoNav key={n.id} n={n} />
+          ))}
+          <button className="tab-lancar" onClick={() => abrirSheet(() => <Lancar />)} aria-label="Lançar entrada ou saída">
+            <span className="tab-lancar-btn">
+              <Plus size={26} strokeWidth={2.6} />
+            </span>
+            <span>Lançar</span>
+          </button>
+          {NAV_DIR.map((n) => (
+            <BotaoNav key={n.id} n={n} />
+          ))}
+        </div>
       </nav>
     </div>
   )

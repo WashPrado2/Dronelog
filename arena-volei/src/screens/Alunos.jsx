@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, Search, Users } from 'lucide-react'
+import { ChevronRight, Plus, Search, Users } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
-import { Avatar, Chips, Empty, PageHead } from '../components/ui.jsx'
+import { Avatar, Empty, PageHead, Segmented } from '../components/ui.jsx'
 import { receitaMensalPrevista, situacaoAluno } from '../lib/domain.js'
 import { fmtBRL, hoje, normalizar, soDigitos } from '../lib/utils.js'
-import { AlunoDetalhe, AlunoForm } from '../sheets/Aluno.jsx'
-import { BadgeSituacao, ReceberMensalidade } from '../sheets/Mensalidade.jsx'
+import { AlunoForm } from '../sheets/Aluno.jsx'
+import { ReceberMensalidade, textoSituacao } from '../sheets/Mensalidade.jsx'
 
 const ORDEM = { vencida: 0, hoje: 1, breve: 2, em_dia: 3, inativo: 4 }
 
 export function Alunos() {
   const { state } = useArena()
-  const { abrirSheet, rota } = useUi()
+  const { abrirSheet, abrirAluno, rota } = useUi()
   const [busca, setBusca] = useState('')
   const [filtro, setFiltro] = useState(rota.params.filtro || 'ativos')
   useEffect(() => {
@@ -35,9 +35,7 @@ export function Alunos() {
   const porBusca = linhas.filter((l) => !q || normalizar(l.a.nome).includes(q) || (qDig.length >= 3 && soDigitos(l.a.telefone).includes(qDig)))
   const grupos = {
     ativos: porBusca.filter((l) => l.a.status === 'ativo'),
-    vencidas: porBusca.filter((l) => l.s.status === 'vencida'),
-    breve: porBusca.filter((l) => l.s.status === 'hoje' || l.s.status === 'breve'),
-    em_dia: porBusca.filter((l) => l.s.status === 'em_dia'),
+    atrasados: porBusca.filter((l) => l.s.status === 'vencida' || l.s.status === 'hoje'),
     inativos: porBusca.filter((l) => l.a.status !== 'ativo')
   }
   const lista = [...(grupos[filtro] || grupos.ativos)].sort((x, y) => ORDEM[x.s.status] - ORDEM[y.s.status] || x.s.dias - y.s.dias || x.a.nome.localeCompare(y.a.nome, 'pt-BR'))
@@ -45,9 +43,9 @@ export function Alunos() {
 
   return (
     <div className="stack">
-      <PageHead eyebrow="Mensalistas" title="Alunos" sub={`${ativos.length} ativo(s) · ~${fmtBRL(receitaMensalPrevista(state))} por mês`}>
+      <PageHead title="Alunos" sub={`${ativos.length} ativo(s) · ~${fmtBRL(receitaMensalPrevista(state))} por mês`}>
         <button className="btn btn-primary btn-sm" onClick={() => abrirSheet(() => <AlunoForm />)}>
-          <Plus size={16} /> Novo
+          <Plus size={16} /> Novo aluno
         </button>
       </PageHead>
 
@@ -55,14 +53,11 @@ export function Alunos() {
         <Search size={18} className="faint" style={{ position: 'absolute', left: 14, top: 15 }} />
         <input id="busca-alunos" className="input" style={{ paddingLeft: 42, borderRadius: 999 }} placeholder="Buscar por nome ou telefone" value={busca} onChange={(e) => setBusca(e.target.value)} />
       </div>
-      <Chips
-        scroll
+      <Segmented
         options={[
-          { id: 'ativos', label: 'Ativos', count: grupos.ativos.length },
-          { id: 'vencidas', label: 'Vencidas', count: grupos.vencidas.length },
-          { id: 'breve', label: 'Vencendo', count: grupos.breve.length },
-          { id: 'em_dia', label: 'Em dia', count: grupos.em_dia.length },
-          { id: 'inativos', label: 'Inativos', count: grupos.inativos.length }
+          { id: 'ativos', label: `Ativos (${grupos.ativos.length})` },
+          { id: 'atrasados', label: `Atrasados (${grupos.atrasados.length})` },
+          { id: 'inativos', label: `Inativos (${grupos.inativos.length})` }
         ]}
         value={filtro}
         onChange={setFiltro}
@@ -70,30 +65,28 @@ export function Alunos() {
 
       {lista.length === 0 ? (
         <div className="card">
-          <Empty icon={Users} title={busca ? 'Nenhum aluno encontrado' : 'Ninguém por aqui'} action={!busca && filtro === 'ativos' ? <button className="btn btn-primary" onClick={() => abrirSheet(() => <AlunoForm />)}>Cadastrar aluno</button> : null}>
-            {filtro === 'vencidas' && !busca ? 'Nenhuma mensalidade vencida. 🎉' : !busca && filtro === 'ativos' ? 'Cadastre os mensalistas e coloque cada um na sua turma.' : null}
-          </Empty>
+          <Empty icon={Users} title={busca ? 'Nenhum aluno encontrado' : filtro === 'atrasados' ? 'Ninguém atrasado 🎉' : 'Ninguém por aqui'} action={!busca && filtro === 'ativos' ? <button className="btn btn-primary" onClick={() => abrirSheet(() => <AlunoForm />)}>Cadastrar aluno</button> : null} />
         </div>
       ) : (
         <div className="card list">
           {lista.map(({ a, s, turmas }) => (
             <div key={a.id} className="list-item">
-              <button className="row grow" style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', gap: 12, minWidth: 0 }} onClick={() => abrirSheet(() => <AlunoDetalhe id={a.id} />)}>
+              <button className="row grow" style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', gap: 12, minWidth: 0, color: 'inherit' }} onClick={() => abrirAluno(a.id)}>
                 <Avatar nome={a.nome} />
                 <div className="grow">
                   <div className="bold ellipsis">{a.nome}</div>
-                  <div className="small muted ellipsis">
+                  <div className={`status-txt ${s.status}`}>{textoSituacao(s)}</div>
+                  <div className="tiny muted ellipsis">
                     {turmas.length ? turmas.join(', ') : 'Sem turma'} · {fmtBRL(a.valorMensalidade)}
-                  </div>
-                  <div style={{ marginTop: 4 }}>
-                    <BadgeSituacao s={s} />
                   </div>
                 </div>
               </button>
-              {['vencida', 'hoje', 'breve'].includes(s.status) && (
+              {['vencida', 'hoje', 'breve'].includes(s.status) ? (
                 <button className="btn btn-success btn-sm" onClick={() => abrirSheet(() => <ReceberMensalidade alunoId={a.id} />)}>
                   Receber
                 </button>
+              ) : (
+                <ChevronRight size={18} className="faint" />
               )}
             </div>
           ))}
