@@ -6,7 +6,8 @@ import { useUi } from '../app-context.jsx'
 import { Alert, Avatar, Badge, Chips, Field, KV, MoneyInput, Sheet } from '../components/ui.jsx'
 import { categoriaLabel, FORMAS_PAGAMENTO, formaLabel } from '../lib/constants.js'
 import { periodoDoPagamento, situacaoAluno, taxaDe } from '../lib/domain.js'
-import { addDias, centavos, fmtBRL, fmtData, hoje, linkWhatsApp, normalizar, primeiroNome } from '../lib/utils.js'
+import { montarMensagem, tipoLembrete } from '../lib/cobranca.js'
+import { addDias, centavos, fmtBRL, fmtData, hoje, linkWhatsApp, normalizar } from '../lib/utils.js'
 
 export function textoSituacao(s) {
   if (s.status === 'inativo') return 'Inativo'
@@ -21,14 +22,9 @@ export function BadgeSituacao({ s }) {
   return <Badge tone={tone}>{textoSituacao(s)}</Badge>
 }
 
-/** Mensagem do lembrete de acordo com a situação. */
+/** Mensagem do lembrete de acordo com a situação (usa os modelos e o Pix da arena). */
 export function textoLembrete(config, aluno, s) {
-  const nome = primeiroNome(aluno.nome)
-  const valor = fmtBRL(s.valorEmAberto || aluno.valorMensalidade)
-  if (s.status === 'vencida')
-    return `Olá ${nome}! Tudo bem? Sua mensalidade na ${config.nomeArena} venceu em ${fmtData(s.vencimento)} (${valor}). Consegue acertar por Pix hoje? Se já pagou, me manda o comprovante, por favor. Obrigado! 🏐`
-  if (s.status === 'hoje') return `Olá ${nome}! Passando para lembrar que sua mensalidade na ${config.nomeArena} vence hoje (${valor}). Obrigado! 🏐`
-  return `Olá ${nome}! Passando para lembrar que sua mensalidade na ${config.nomeArena} vence em ${fmtData(s.vencimento)} (${fmtBRL(aluno.valorMensalidade)}). Obrigado! 🏐`
+  return montarMensagem(config, tipoLembrete(s), aluno, s)
 }
 
 export function BotaoLembrete({ aluno, s, small = true, compacto = false }) {
@@ -36,15 +32,16 @@ export function BotaoLembrete({ aluno, s, small = true, compacto = false }) {
   const href = linkWhatsApp(aluno.telefone, textoLembrete(state.config, aluno, s))
   if (!href) return null
   const rotulo = s.status === 'vencida' ? 'Cobrar' : 'Lembrar'
+  const marcar = () => registrarLembrete(aluno.id, tipoLembrete(s), s.vencimento)
   if (compacto)
     return (
-      <a className="round-btn whats" href={href} target="_blank" rel="noreferrer" onClick={() => registrarLembrete(aluno.id)} aria-label={`${rotulo} no WhatsApp`} title={`${rotulo} no WhatsApp`}>
+      <a className="round-btn whats" href={href} target="_blank" rel="noreferrer" onClick={marcar} aria-label={`${rotulo} no WhatsApp`} title={`${rotulo} no WhatsApp`}>
         <MessageCircle size={18} />
       </a>
     )
   return (
-    <a className={`btn btn-whats ${small ? 'btn-sm' : ''}`} href={href} target="_blank" rel="noreferrer" onClick={() => registrarLembrete(aluno.id)}>
-      <MessageCircle size={small ? 15 : 18} /> {s.status === 'vencida' ? 'Cobrar' : 'Lembrar'}
+    <a className={`btn btn-whats ${small ? 'btn-sm' : ''}`} href={href} target="_blank" rel="noreferrer" onClick={marcar}>
+      <MessageCircle size={small ? 15 : 18} /> {rotulo}
     </a>
   )
 }

@@ -70,7 +70,13 @@ function criarAcoes(setState, getState) {
     salvarAluno: (a) => {
       const item = { status: 'ativo', turmaIds: [], ...a, id: a.id || newId(), valorMensalidade: centavos(a.valorMensalidade) }
       if (!a.id) item.criadoEm = new Date().toISOString()
-      set((s) => ({ ...s, alunos: upsert(s.alunos, item) }))
+      set((s) => {
+        const antes = s.alunos.find((x) => x.id === item.id)
+        // guarda quando o aluno saiu (para o relatório de alunos)
+        if (item.status !== 'ativo' && (!antes || antes.status === 'ativo')) item.inativadoEm = hoje()
+        if (item.status === 'ativo') item.inativadoEm = null
+        return { ...s, alunos: upsert(s.alunos, item) }
+      })
       return item.id
     },
     excluirAluno: (id) =>
@@ -82,7 +88,7 @@ function criarAcoes(setState, getState) {
 
     // Mensalidades (ciclo de 30 dias) ---------------------------------------------
     /** Registra o pagamento e devolve o id do lançamento (para mostrar o recibo). */
-    receberMensalidade: ({ alunoId, valor, forma, data, meses = 1, obs = '' }) => {
+    receberMensalidade: ({ alunoId, valor, forma, data, meses = 1, obs = '', extratoId }) => {
       const id = newId()
       set((s) => {
         const aluno = s.alunos.find((a) => a.id === alunoId)
@@ -97,17 +103,23 @@ function criarAcoes(setState, getState) {
           data,
           descricao: descricaoMensalidade(aluno, de, ate) + (meses > 1 ? ` (${meses} meses)` : ''),
           obs,
+          extratoId,
           ref: { tipo: 'mensalidade', alunoId, de, ate, meses }
         }).state
       })
       return { id }
     },
-    registrarLembrete: (alunoId) => set((s) => ({ ...s, alunos: s.alunos.map((a) => (a.id === alunoId ? { ...a, ultimoLembrete: hoje() } : a)) })),
+    /** Guarda que o lembrete foi enviado (tipo: antes, hoje ou atrasado; para qual vencimento). */
+    registrarLembrete: (alunoId, tipo = 'antes', vencimento = null) =>
+      set((s) => ({
+        ...s,
+        alunos: s.alunos.map((a) => (a.id === alunoId ? { ...a, ultimoLembrete: hoje(), lembretes: [...(a.lembretes || []).slice(-30), { data: hoje(), tipo, vencimento }] } : a))
+      })),
 
     // Financeiro -------------------------------------------------------------
-    registrarPagamento: ({ ref, valor, forma, data, categoria, descricao }) => {
+    registrarPagamento: ({ ref, valor, forma, data, categoria, descricao, extratoId }) => {
       const id = newId()
-      set((s) => novoLancamento(s, { id, tipo: 'entrada', categoria, valor, forma, data: data || hoje(), descricao, ref }).state)
+      set((s) => novoLancamento(s, { id, tipo: 'entrada', categoria, valor, forma, data: data || hoje(), descricao, ref, extratoId }).state)
       return { id }
     },
     salvarLancamento: (l) => {
@@ -129,7 +141,7 @@ function criarAcoes(setState, getState) {
       return item.id
     },
     excluirConta: (id) => set((s) => ({ ...s, contas: s.contas.filter((c) => c.id !== id) })),
-    pagarConta: ({ contaId, competencia, valor, forma, data }) =>
+    pagarConta: ({ contaId, competencia, valor, forma, data, extratoId }) =>
       set((s) => {
         const conta = s.contas.find((c) => c.id === contaId)
         if (!conta) return s
@@ -140,9 +152,20 @@ function criarAcoes(setState, getState) {
           forma,
           data,
           descricao: conta.recorrente ? `${conta.descricao} (${fmtCompetenciaCurta(competencia)})` : conta.descricao,
+          extratoId,
           ref: { tipo: 'conta', id: conta.id, competencia }
         }).state
       }),
+
+    // Professores ----------------------------------------------------------------
+    salvarProfessor: (p) => {
+      const item = { modo: 'aula', valorAula: 0, valorHora: 0, fixoMensal: 0, ...p, id: p.id || newId() }
+      set((s) => ({ ...s, professores: upsert(s.professores, item) }))
+      return item.id
+    },
+    excluirProfessor: (id) => set((s) => ({ ...s, professores: s.professores.filter((p) => p.id !== id) })),
+    pagarProfessor: ({ professorId, competencia, valor, forma, data, descricao }) =>
+      set((s) => novoLancamento(s, { tipo: 'saida', categoria: 'professores', valor, forma, data, descricao, ref: { tipo: 'professor', id: professorId, competencia } }).state),
 
     // Aluguéis de quadra (registro financeiro) --------------------------------------
     salvarAluguel: (a) => {

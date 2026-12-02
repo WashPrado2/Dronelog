@@ -77,6 +77,13 @@ export function tipoQuadraLabel(tipo) {
   return tipo === 'externa' ? 'Externa' : 'Coberta'
 }
 
+// Modelos das mensagens de lembrete. Variáveis: {nome}, {valor}, {vencimento}, {dias}, {arena}
+export const MODELOS_LEMBRETE = {
+  antes: 'Olá {nome}! Passando para lembrar que sua mensalidade na {arena} vence em {vencimento} ({valor}). Obrigado! 🏐',
+  hoje: 'Olá {nome}! Sua mensalidade na {arena} vence hoje ({valor}). Obrigado! 🏐',
+  atrasado: 'Olá {nome}! Tudo bem? Sua mensalidade na {arena} venceu em {vencimento} ({valor}). Consegue acertar hoje? Se já pagou, me manda o comprovante, por favor. Obrigado! 🏐'
+}
+
 export const DEFAULT_CONFIG = {
   nomeArena: 'Arena Vôlei',
   tema: 'dark',
@@ -108,6 +115,15 @@ export const DEFAULT_CONFIG = {
   },
   // Taxa da maquininha (%) para calcular o valor líquido
   taxas: { credito: 0, debito: 0, pix: 0 },
+  // Chave Pix da arena: vai junto nas cobranças e gera o QR Code
+  pix: { chave: '', nome: '', cidade: '' },
+  lembretes: {
+    incluirPix: true,
+    repetirAtrasadoDias: 3, // atrasados recebem novo lembrete a cada N dias
+    modelos: { ...MODELOS_LEMBRETE }
+  },
+  // Pagamento de professores: contar todas as aulas da grade ou só as que tiveram chamada
+  professores: { contar: 'todas' },
   reposicao: {
     validadeDias: 30,
     gerarAoMarcarFalta: true,

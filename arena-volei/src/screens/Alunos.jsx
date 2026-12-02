@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronRight, Plus, Search, Users } from 'lucide-react'
+import { BarChart3, ChevronRight, Plus, Search, Users } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
 import { Avatar, Empty, PageHead, Segmented } from '../components/ui.jsx'
@@ -12,7 +12,7 @@ const ORDEM = { vencida: 0, hoje: 1, breve: 2, em_dia: 3, inativo: 4 }
 
 export function Alunos() {
   const { state } = useArena()
-  const { abrirSheet, abrirAluno, rota } = useUi()
+  const { abrirSheet, abrirAluno, abrirPagina, rota } = useUi()
   const [busca, setBusca] = useState('')
   const [filtro, setFiltro] = useState(rota.params.filtro || 'ativos')
   useEffect(() => {
@@ -44,9 +44,14 @@ export function Alunos() {
   return (
     <div className="stack">
       <PageHead title="Alunos" sub={`${ativos.length} ativo(s) · ~${fmtBRL(receitaMensalPrevista(state))} por mês`}>
-        <button className="btn btn-primary btn-sm" onClick={() => abrirSheet(() => <AlunoForm />)}>
-          <Plus size={16} /> Novo aluno
-        </button>
+        <div className="row" style={{ gap: 6 }}>
+          <button className="icon-btn" onClick={() => abrirPagina('relatorio-alunos')} aria-label="Relatório de alunos" title="Relatório de alunos">
+            <BarChart3 size={18} />
+          </button>
+          <button className="btn btn-primary btn-sm" onClick={() => abrirSheet(() => <AlunoForm />)}>
+            <Plus size={16} /> Novo
+          </button>
+        </div>
       </PageHead>
 
       <div style={{ position: 'relative' }}>

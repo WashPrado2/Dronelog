@@ -1,6 +1,6 @@
 // Tela "Hoje": o que o proprietário precisa fazer hoje, em forma de lista de tarefas.
 import { useMemo, useState } from 'react'
-import { CalendarClock, CalendarDays, Check, ChevronRight, CloudRain, Database, RotateCcw, Sparkles, Ticket, Users } from 'lucide-react'
+import { CalendarClock, CalendarDays, Check, ChevronRight, CloudRain, Database, MessageCircle, RotateCcw, Sparkles, Ticket, Users } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
 import { Avatar } from '../components/ui.jsx'
@@ -11,6 +11,8 @@ import { BotaoLembrete, ReceberMensalidade, textoSituacao } from '../sheets/Mens
 import { PagarConta } from '../sheets/Conta.jsx'
 import { AluguelDetalhe } from '../sheets/Aluguel.jsx'
 import { ExtraDetalhe } from '../sheets/Extra.jsx'
+import { EnviarLembretes } from '../sheets/Lembretes.jsx'
+import { lembretesDoDia } from '../lib/cobranca.js'
 
 function saudacao() {
   const h = new Date().getHours()
@@ -60,6 +62,7 @@ export function Inicio() {
   const repVencendo = repPend.filter((r) => diffDias(h, r.validade) <= 7)
   const expRetorno = state.extras.filter((e) => e.tipo === 'experimental' && e.status === 'compareceu' && !e.alunoId && e.data >= addDias(h, -30))
 
+  const fila = lembretesDoDia(state, h)
   const dia = fechamentoDoDia(state.lancamentos, h, config)
   const mes = resumoFinanceiro(state.lancamentos, comp, config)
 
@@ -133,6 +136,18 @@ export function Inicio() {
 
       {/* 1. Cobrar */}
       <Grupo titulo="Para cobrar" qtd={paraCobrar.length + outrosReceber.length} alerta>
+        {fila.length > 0 && (
+          <button className="opcao" style={{ marginBottom: 10, borderColor: 'var(--gold-line)', background: 'var(--gold-soft)' }} onClick={() => abrirSheet(() => <EnviarLembretes />)}>
+            <span className="icon-tile" style={{ background: '#25a35a', color: '#fff' }}>
+              <MessageCircle size={20} />
+            </span>
+            <span className="grow">
+              <span className="opcao-titulo">{fila.length} lembrete(s) de vencimento para hoje</span>
+              <span className="opcao-sub">Mensagens prontas, com o Pix, para mandar no WhatsApp</span>
+            </span>
+            <ChevronRight size={18} className="faint" />
+          </button>
+        )}
         {paraCobrar.length === 0 && outrosReceber.length === 0 ? (
           <div className="tudo-certo">
             <Check size={18} /> Nenhuma mensalidade atrasada.

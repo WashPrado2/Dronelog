@@ -7,6 +7,7 @@ import { Aulas } from './screens/Aulas.jsx'
 import { Alunos } from './screens/Alunos.jsx'
 import { Financeiro } from './screens/Financeiro.jsx'
 import { Ajustes } from './screens/Ajustes.jsx'
+import { RelatorioAlunos } from './screens/RelatorioAlunos.jsx'
 import { Lancar } from './sheets/Lancar.jsx'
 import { AlunoDetalhe } from './sheets/Aluno.jsx'
 import logo from './assets/logo.svg'
@@ -28,7 +29,9 @@ const NAV_DIR = [
   { id: 'aulas', label: 'Aulas', icon: Volleyball }
 ]
 
-const TELAS = { inicio: Inicio, aulas: Aulas, alunos: Alunos, financeiro: Financeiro, ajustes: Ajustes, aluno: PaginaAluno }
+const TELAS = { inicio: Inicio, aulas: Aulas, alunos: Alunos, financeiro: Financeiro, ajustes: Ajustes, aluno: PaginaAluno, 'relatorio-alunos': RelatorioAlunos }
+// páginas de detalhe: têm o próprio topo com botão voltar
+const PAGINAS = ['aluno', 'relatorio-alunos']
 
 function PaginaAluno() {
   const { rota } = useUi()
@@ -71,7 +74,8 @@ function Arena() {
   const { state, erroSalvar, resetar } = useArena()
   const { rota, navegar, abrirSheet } = useUi()
   const Tela = TELAS[rota.tela] || Inicio
-  const ativo = rota.tela === 'aluno' ? 'alunos' : rota.tela
+  const ehPagina = PAGINAS.includes(rota.tela)
+  const ativo = ehPagina ? 'alunos' : rota.tela
 
   useEffect(() => {
     document.title = state.config.nomeArena || 'Arena Vôlei'
@@ -90,7 +94,7 @@ function Arena() {
 
   return (
     <div className="app">
-      {rota.tela !== 'aluno' && (
+      {!ehPagina && (
         <header className="topbar">
           <button className="brand" onClick={() => navegar('inicio')}>
             <img src={logo} alt="" className="brand-logo" />
@@ -130,7 +134,7 @@ function Arena() {
         </div>
       )}
 
-      <main className={rota.tela === 'aluno' ? '' : 'content'}>
+      <main className={ehPagina ? '' : 'content'}>
         <Tela key={rota.tela + (rota.params.id || '')} />
       </main>
 

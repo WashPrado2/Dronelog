@@ -70,7 +70,12 @@ export function TurmaForm({ turmaId }) {
           <Chips options={NIVEIS} value={f.nivel} onChange={(v) => set('nivel', v)} />
         </Field>
         <Field label="Professor(a)">
-          <input className="input" value={f.professor} onChange={(e) => set('professor', e.target.value)} placeholder="Nome do professor" />
+          <input className="input" value={f.professor} onChange={(e) => set('professor', e.target.value)} placeholder="Nome do professor" list="lista-professores-turma" />
+          <datalist id="lista-professores-turma">
+            {[...new Set([...state.professores.map((p) => p.nome), ...state.turmas.map((t) => t.professor)].filter(Boolean))].map((n) => (
+              <option key={n} value={n} />
+            ))}
+          </datalist>
         </Field>
         <Field label="Dias da semana *" error={erros.dias}>
           <Chips multiple options={DIAS_SEMANA.map((d, i) => ({ id: i, label: d }))} value={f.dias} onChange={(v) => set('dias', [...v].sort())} />

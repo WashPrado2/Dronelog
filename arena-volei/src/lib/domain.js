@@ -32,6 +32,7 @@ export function estadoInicial() {
     cancelamentos: [],
     lancamentos: [],
     contas: [],
+    professores: [],
     seqRecibo: 1
   }
 }
@@ -52,9 +53,12 @@ export function normalizarEstado(raw) {
     precoAluguel: { ...base.config.precoAluguel, ...(cfg.precoAluguel || {}) },
     reposicao: { ...base.config.reposicao, ...(cfg.reposicao || {}) },
     mensalidade: { ...base.config.mensalidade, ...(cfg.mensalidade || {}) },
-    taxas: { ...base.config.taxas, ...(cfg.taxas || {}) }
+    taxas: { ...base.config.taxas, ...(cfg.taxas || {}) },
+    pix: { ...base.config.pix, ...(cfg.pix || {}) },
+    lembretes: { ...base.config.lembretes, ...(cfg.lembretes || {}), modelos: { ...base.config.lembretes.modelos, ...(cfg.lembretes?.modelos || {}) } },
+    professores: { ...base.config.professores, ...(cfg.professores || {}) }
   }
-  for (const k of ['turmas', 'alunos', 'alugueis', 'extras', 'reposicoes', 'cancelamentos', 'lancamentos', 'contas']) {
+  for (const k of ['turmas', 'alunos', 'alugueis', 'extras', 'reposicoes', 'cancelamentos', 'lancamentos', 'contas', 'professores']) {
     if (!Array.isArray(out[k])) out[k] = []
   }
   if (!out.presencas || typeof out.presencas !== 'object') out.presencas = {}

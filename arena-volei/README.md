@@ -19,7 +19,7 @@ A barra de baixo tem sempre os mesmos 5 botões, com o nome escrito:
 | **Alunos** | Lista de mensalistas (Ativos, Atrasados, Inativos). Tocar no aluno abre a página dele, com vencimento, pagamentos, turmas e reposições. |
 | **Lançar** (botão dourado do meio) | Pergunta "O que aconteceu?": **Recebi dinheiro** (mensalidade, aluguel de quadra, aula avulsa, outra) ou **Paguei algo** (conta do mês, outra despesa). Também cadastra aluno e aula experimental. |
 | **Caixa** | **Movimento** do mês (entrou, saiu, sobrou, dia a dia; toque no dia para o resumo/fechamento), **Contas a pagar** e **Relatório** (gráficos, bruto x líquido, planilha para o contador). |
-| **Aulas** | Turmas e chamada, reposições e aulas avulsas/experimentais. |
+| **Aulas** | Turmas e chamada, reposições, aulas avulsas/experimentais e pagamento dos professores. |
 
 A engrenagem no topo abre os **Ajustes** (planos, regras de vencimento, taxas, senha, backup).
 
@@ -55,6 +55,38 @@ A engrenagem no topo abre os **Ajustes** (planos, regras de vencimento, taxas, s
   e um resumo pronto para mandar ao sócio ou ao contador.
 - **Relatório**: entradas e saídas por tipo, bruto x líquido por forma, últimos 6 meses e planilha do mês (Excel / Google Planilhas).
 - **Aluguel de quadra**: lançamento com quadra, dia, horário, cliente, valor sugerido pela tabela e pagamento (tudo, sinal ou depois).
+
+## 📲 Lembretes de vencimento com Pix
+
+- Todo dia a tela **Hoje** monta a fila de lembretes: **antes de vencer** (uma vez), **no dia** e **depois de vencida** (repete a cada N dias).
+- Cada mensagem já vai pronta, com o **Pix copia e cola** da arena no valor certo. É só tocar em "Enviar" e o WhatsApp abre com o texto; o próximo da fila aparece em seguida.
+- Os textos são editáveis em **Ajustes → Lembretes de vencimento** (variáveis: `{nome}`, `{valor}`, `{vencimento}`, `{dias}`, `{arena}`).
+- O app registra quem já recebeu lembrete, para não mandar duas vezes.
+
+> Para o envio sair **sozinho**, sem tocar em nada, é preciso um serviço pago de WhatsApp (API) e um servidor ligado o tempo todo
+> — o que depende dos dados estarem na nuvem.
+
+## 💠 Pix e baixa automática pelo extrato
+
+- Cadastre a **chave Pix da arena** em Ajustes. Ela vai nos lembretes e gera **QR Code** na página do aluno (botão "Pix"), para pagar na hora.
+- **Conferir extrato do banco** (Caixa → Movimento): exporte o extrato em **OFX** no app/site do banco e abra no sistema.
+  Ele lê cada Pix recebido e pagamento feito e **reconhece sozinho** de quem é (pelo valor e pelo nome que aparece no extrato):
+  mensalidade, aluguel de quadra, aula avulsa ou conta a pagar. Você confere e toca em **"Dar baixa"** — tudo entra no caixa de uma vez.
+- O mesmo movimento nunca é lançado duas vezes (o app guarda o código de cada movimento do extrato).
+
+> A baixa **instantânea**, no momento em que o Pix cai, precisa de uma conta num serviço de cobrança (Mercado Pago, Asaas...) e do servidor.
+
+## 👩‍🏫 Pagamento dos professores
+
+- Em **Aulas → Professores**, cadastre como cada professor recebe: **por aula** ou **por hora de aula**, mais um **fixo** mensal se houver.
+- O app conta as **aulas dadas no mês** pela grade das turmas (aulas canceladas não contam). Opção de contar **só as aulas com chamada feita**.
+- Mostra o valor de cada um, registra o pagamento no caixa e manda o **resumo pelo WhatsApp** para o professor.
+
+## 📊 Relatório de alunos
+
+Em **Alunos → ícone de gráfico**: alunos ativos e a variação no mês, quem **entrou** e quem **saiu**, % de **atrasados**,
+**presença** nas aulas, mensalidade média, **evolução dos últimos 6 meses**, conversão das **aulas experimentais**,
+**ocupação das turmas**, alunos por plano e **aniversariantes do mês** (com mensagem de parabéns pronta).
 
 ## 🏐 Aulas
 
@@ -106,7 +138,8 @@ npm run build:teste  # versão de teste num único HTML (com dados de exemplo) e
 ```
 
 - React 18 + Vite + `vite-plugin-pwa` (offline / instalável). Ícones: `lucide-react`. Fontes: Unbounded e Manrope.
-- Regras de negócio em `src/lib/domain.js` (ciclo de mensalidade, contas a pagar, fechamento, taxas, reposições), com testes em `src/lib/domain.test.js`.
+- Regras de negócio em `src/lib/domain.js` (ciclo de mensalidade, contas a pagar, fechamento, taxas, reposições), `src/lib/cobranca.js` (lembretes, extrato OFX),
+  `src/lib/pix.js` (BR Code), `src/lib/professores.js` e `src/lib/relatorios.js`, com testes em `src/lib/*.test.js`.
 - Estado e persistência em `src/store.jsx` (localStorage, chave `arena_volei_v3`, com migração das versões anteriores).
 - Senha do proprietário em `src/lib/acesso.js` e `src/components/Bloqueio.jsx`.
 - Telas em `src/screens/`, janelas de cadastro em `src/sheets/`.

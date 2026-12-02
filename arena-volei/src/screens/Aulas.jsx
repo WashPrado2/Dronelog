@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { ChevronRight, Plus, RotateCcw, Sparkles, Users } from 'lucide-react'
+import { ChevronRight, GraduationCap, Plus, RotateCcw, Sparkles, Users } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
-import { Avatar, Badge, Chips, Empty, PageHead, Segmented } from '../components/ui.jsx'
+import { Avatar, Badge, Chips, Empty, MonthNav, PageHead, Segmented, WhatsAppButton } from '../components/ui.jsx'
+import { calculoProfessor, professoresSemCadastro } from '../lib/professores.js'
+import { PagarProfessor, ProfessorForm, textoResumoProfessor } from '../sheets/Professor.jsx'
 import { nivelLabel } from '../lib/constants.js'
 import { alunosDaTurma, ocupacaoSessao, sessoesDoDia, situacaoPagamento, statusReposicao } from '../lib/domain.js'
-import { competenciaAtual, competenciaDe, diffDias, fmtDataCurta, fmtDiaSemanaData, hoje, minParaHora } from '../lib/utils.js'
+import { addMeses, competenciaAtual, competenciaDe, diffDias, fmtBRL, fmtCompetencia, fmtDataCurta, fmtDiaSemanaData, hoje, minParaHora } from '../lib/utils.js'
 import { descricaoTurma } from '../sheets/Aluno.jsx'
 import { BadgePagamento } from '../sheets/Aluguel.jsx'
 import { BadgeExtra, ExtraDetalhe, ExtraForm } from '../sheets/Extra.jsx'
@@ -27,8 +29,9 @@ export function Aulas() {
       <Segmented
         options={[
           { id: 'turmas', label: 'Turmas' },
-          { id: 'reposicoes', label: pendentes ? `Reposições (${pendentes})` : 'Reposições' },
-          { id: 'extras', label: 'Avulsas' }
+          { id: 'reposicoes', label: pendentes ? `Reposição (${pendentes})` : 'Reposição' },
+          { id: 'extras', label: 'Avulsas' },
+          { id: 'professores', label: 'Professores' }
         ]}
         value={aba}
         onChange={setAba}
@@ -36,6 +39,7 @@ export function Aulas() {
       {aba === 'turmas' && <AbaTurmas />}
       {aba === 'reposicoes' && <AbaReposicoes />}
       {aba === 'extras' && <AbaExtras filtroInicial={rota.params.filtro} />}
+      {aba === 'professores' && <AbaProfessores />}
     </div>
   )
 }
@@ -324,3 +328,90 @@ function AbaExtras({ filtroInicial }) {
   )
 }
 
+
+function AbaProfessores() {
+  const { state, salvarConfig } = useArena()
+  const { abrirSheet } = useUi()
+  // no começo do mês, o que se paga é o mês anterior
+  const [comp, setComp] = useState(() => (Number(hoje().slice(8, 10)) <= 10 ? addMeses(competenciaAtual(), -1) : competenciaAtual()))
+  const semCadastro = professoresSemCadastro(state)
+  const linhas = state.professores.map((p) => ({ p, c: calculoProfessor(state, p, comp) }))
+  const total = linhas.reduce((s, x) => s + (x.c.pagamento ? Number(x.c.pagamento.valor) : x.c.total), 0)
+  const aPagar = linhas.filter((x) => !x.c.pagamento && x.c.total > 0)
+
+  return (
+    <div className="stack">
+      <div className="row-between wrap">
+        <div>
+          <div className="stat-label">Professores em {fmtCompetencia(comp).toLowerCase()}</div>
+          <div className="stat-value sm">{fmtBRL(total)}</div>
+          <div className="tiny muted">{aPagar.length ? `${aPagar.length} a pagar` : linhas.length ? 'Tudo pago' : ''}</div>
+        </div>
+        <MonthNav value={comp} onChange={setComp} />
+      </div>
+      <Segmented
+        options={[
+          { id: 'todas', label: 'Contar todas as aulas' },
+          { id: 'com_chamada', label: 'Só com chamada' }
+        ]}
+        value={state.config.professores?.contar || 'todas'}
+        onChange={(v) => salvarConfig({ professores: { ...state.config.professores, contar: v } })}
+      />
+      {semCadastro.map((nome) => (
+        <button key={nome} className="opcao" onClick={() => abrirSheet(() => <ProfessorForm nomeInicial={nome} />)}>
+          <span className="icon-tile" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}>
+            <GraduationCap size={20} />
+          </span>
+          <span className="grow">
+            <span className="opcao-titulo">{nome} dá aulas, mas não tem valor cadastrado</span>
+            <span className="opcao-sub">Toque para dizer quanto recebe por aula</span>
+          </span>
+        </button>
+      ))}
+      {linhas.length === 0 && semCadastro.length === 0 && (
+        <div className="card">
+          <Empty icon={GraduationCap} title="Nenhum professor cadastrado">
+            Cadastre quanto cada professor recebe por aula e o app calcula o pagamento do mês pelas aulas dadas.
+          </Empty>
+        </div>
+      )}
+      {linhas.map(({ p, c }) => (
+        <div key={p.id} className="card card-pad stack-sm">
+          <div className="row-between" style={{ alignItems: 'flex-start' }}>
+            <button className="grow" style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', color: 'inherit' }} onClick={() => abrirSheet(() => <ProfessorForm professorId={p.id} />)}>
+              <div className="bold">{p.nome}</div>
+              <div className="small muted">
+                {c.dadas} aula(s){p.modo === 'hora' ? ` · ${String(c.horas).replace('.', ',')}h` : ''} · {p.modo === 'hora' ? `${fmtBRL(p.valorHora)}/hora` : `${fmtBRL(p.valorAula)}/aula`}
+                {c.fixo ? ` + ${fmtBRL(c.fixo)} fixo` : ''}
+              </div>
+              {(c.canceladas > 0 || c.semChamada > 0) && (
+                <div className="tiny muted">
+                  {c.canceladas > 0 ? `${c.canceladas} cancelada(s) não contam` : ''}
+                  {c.canceladas > 0 && c.semChamada > 0 ? ' · ' : ''}
+                  {c.semChamada > 0 ? `${c.semChamada} sem chamada feita` : ''}
+                </div>
+              )}
+            </button>
+            <div style={{ textAlign: 'right' }}>
+              <div className="display" style={{ fontSize: 17, fontWeight: 500 }}>
+                {fmtBRL(c.pagamento ? c.pagamento.valor : c.total)}
+              </div>
+              {c.pagamento ? <Badge tone="success">Pago {fmtDataCurta(c.pagamento.data)}</Badge> : c.total > 0 ? <Badge tone="warning">A pagar</Badge> : null}
+            </div>
+          </div>
+          <div className="row" style={{ gap: 8 }}>
+            {!c.pagamento && c.total > 0 && (
+              <button className="btn btn-primary btn-sm" onClick={() => abrirSheet(() => <PagarProfessor professorId={p.id} comp={comp} />)}>
+                Pagar
+              </button>
+            )}
+            {p.telefone && <WhatsAppButton telefone={p.telefone} texto={textoResumoProfessor(state.config, p, c, comp)} label="Mandar resumo" />}
+          </div>
+        </div>
+      ))}
+      <button className="btn btn-secondary" onClick={() => abrirSheet(() => <ProfessorForm />)}>
+        <Plus size={16} /> Novo professor
+      </button>
+    </div>
+  )
+}

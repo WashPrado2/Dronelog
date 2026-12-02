@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowDownLeft, ArrowUpRight, CalendarClock, ChevronRight, Copy, Download, Plus, Settings2, Wallet } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, FileUp, CalendarClock, ChevronRight, Copy, Download, Plus, Settings2, Wallet } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
 import { Chips, CopiarSheet, Empty, KV, MonthNav, PageHead, Segmented, Sheet } from '../components/ui.jsx'
@@ -10,6 +10,7 @@ import { addMeses, baixarArquivo, competenciaAtual, fmtBRL, fmtBRLCurto, fmtComp
 import { BadgeConta, ContaForm, PagarConta } from '../sheets/Conta.jsx'
 import { LancamentoForm } from '../sheets/Lancamento.jsx'
 import { Lancar } from '../sheets/Lancar.jsx'
+import { ConferirExtrato } from '../sheets/Extrato.jsx'
 
 export function Financeiro() {
   const { rota } = useUi()
@@ -194,6 +195,9 @@ function Movimento({ comp }) {
             <ArrowUpRight size={17} /> Paguei
           </button>
         </div>
+        <button className="btn btn-secondary btn-sm" onClick={() => abrirSheet(() => <ConferirExtrato />)}>
+          <FileUp size={15} /> Conferir extrato do banco (baixa automática)
+        </button>
       </div>
 
       <Chips

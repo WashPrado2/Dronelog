@@ -7,6 +7,8 @@ import { baixarArquivo, emMoldura, hoje, newId } from '../lib/utils.js'
 import { useAcesso } from '../components/Bloqueio.jsx'
 import { acessoAtual, conferirSenha, criarSenha, definirBloqueioAutomatico } from '../lib/acesso.js'
 import { horariosDoDia } from '../sheets/Aluguel.jsx'
+import { PixSheet } from '../sheets/Pix.jsx'
+import { MODELOS_LEMBRETE } from '../lib/constants.js'
 
 export function Ajustes() {
   const { state, salvarConfig, importar, resetar, carregarExemplo } = useArena()
@@ -21,6 +23,8 @@ export function Ajustes() {
   const setRepo = (patch) => salvarConfig({ reposicao: { ...config.reposicao, ...patch } })
   const men = config.mensalidade
   const setMen = (patch) => salvarConfig({ mensalidade: { ...config.mensalidade, ...patch } })
+  const setPix = (patch) => salvarConfig({ pix: { ...config.pix, ...patch } })
+  const setLemb = (patch) => salvarConfig({ lembretes: { ...config.lembretes, ...patch } })
 
   const exportar = () => {
     const json = JSON.stringify(state, null, 2)
@@ -210,6 +214,63 @@ export function Ajustes() {
             ? 'Ex.: venceu dia 10 e pagou dia 15 → o próximo vencimento continua sendo 30 dias depois do dia 10.'
             : `Ex.: venceu dia 10 e pagou dia 15 → o próximo vencimento passa a ser ${men.cicloDias} dias depois do dia 15. Quem paga adiantado não perde dias.`}
         </div>
+      </section>
+
+      <section className="card card-pad stack">
+        <div className="card-title">Pix da arena</div>
+        <div className="small muted">Vai junto nas cobranças e gera o QR Code para o aluno pagar na hora. O dinheiro cai direto na sua conta.</div>
+        <Field label="Chave Pix">
+          <input id="cfg-pix-chave" className="input" value={config.pix?.chave || ''} onChange={(e) => setPix({ chave: e.target.value.trim() })} placeholder="CNPJ, CPF, e-mail, celular ou chave aleatória" />
+        </Field>
+        <div className="grid-2">
+          <Field label="Nome do recebedor">
+            <input id="cfg-pix-nome" className="input" value={config.pix?.nome || ''} onChange={(e) => setPix({ nome: e.target.value })} placeholder={config.nomeArena} />
+          </Field>
+          <Field label="Cidade">
+            <input id="cfg-pix-cidade" className="input" value={config.pix?.cidade || ''} onChange={(e) => setPix({ cidade: e.target.value })} placeholder="São Paulo" />
+          </Field>
+        </div>
+        {config.pix?.chave && (
+          <button className="btn btn-secondary btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => abrirSheet(() => <PixSheet valor={1} titulo="Testar Pix" subtitulo="Pague R$ 1,00 para conferir se cai na conta certa" />)}>
+            Testar com R$ 1,00
+          </button>
+        )}
+      </section>
+
+      <section className="card card-pad stack">
+        <div className="card-title">Lembretes de vencimento</div>
+        <div className="small muted">
+          Todo dia a tela Hoje separa quem precisa de lembrete: {config.mensalidade.avisoDias} dia(s) antes de vencer, no dia, e depois de vencida (repetindo). Você manda com um toque cada.
+        </div>
+        <div className="grid-2">
+          <Field label="Cobrar atrasados de novo a cada (dias)">
+            <input id="cfg-repetir" className="input num" type="number" min={1} max={30} inputMode="numeric" value={config.lembretes?.repetirAtrasadoDias ?? 3} onChange={(e) => setLemb({ repetirAtrasadoDias: Number(e.target.value) || 3 })} />
+          </Field>
+          <label className="check" style={{ alignSelf: 'end', paddingBottom: 12 }}>
+            <input type="checkbox" checked={config.lembretes?.incluirPix !== false} onChange={(e) => setLemb({ incluirPix: e.target.checked })} />
+            <span>Mandar o Pix junto</span>
+          </label>
+        </div>
+        {[
+          ['antes', 'Antes de vencer'],
+          ['hoje', 'No dia do vencimento'],
+          ['atrasado', 'Depois de vencida']
+        ].map(([tipo, rotulo]) => (
+          <Field
+            key={tipo}
+            label={rotulo}
+            hint={
+              config.lembretes?.modelos?.[tipo] !== MODELOS_LEMBRETE[tipo] ? (
+                <button className="btn btn-ghost btn-sm" style={{ padding: '2px 0' }} onClick={() => setLemb({ modelos: { ...config.lembretes.modelos, [tipo]: MODELOS_LEMBRETE[tipo] } })}>
+                  Voltar ao texto padrão
+                </button>
+              ) : undefined
+            }
+          >
+            <textarea id={`cfg-modelo-${tipo}`} className="input" rows={3} value={config.lembretes?.modelos?.[tipo] || ''} onChange={(e) => setLemb({ modelos: { ...config.lembretes.modelos, [tipo]: e.target.value } })} />
+          </Field>
+        ))}
+        <div className="tiny muted">Use no texto: {'{nome}'}, {'{valor}'}, {'{vencimento}'}, {'{dias}'} e {'{arena}'}.</div>
       </section>
 
       <section className="card card-pad stack">

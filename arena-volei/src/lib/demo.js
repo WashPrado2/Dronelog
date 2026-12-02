@@ -12,6 +12,12 @@ export function dadosDeExemplo() {
   s.config = structuredClone(DEFAULT_CONFIG)
   s.config.nomeArena = 'Arena Pé na Areia'
   s.config.taxas = { credito: 3.2, debito: 1.4, pix: 0 }
+  s.config.pix = { chave: 'pix@arenapenaareia.com.br', nome: 'Arena Pe na Areia', cidade: 'Sao Paulo' }
+  s.professores = [
+    { id: 'p1', nome: 'Prof. Carla', telefone: '11977001100', modo: 'aula', valorAula: 60, valorHora: 0, fixoMensal: 0, chavePix: 'carla@email.com' },
+    { id: 'p2', nome: 'Prof. Rafael', telefone: '11977002200', modo: 'hora', valorAula: 0, valorHora: 70, fixoMensal: 200, chavePix: '11977002200' },
+    { id: 'p3', nome: 'Prof. Bia', telefone: '11977003300', modo: 'aula', valorAula: 50, valorHora: 0, fixoMensal: 0, chavePix: '' }
+  ]
   const ciclo = s.config.mensalidade.cicloDias
 
   const turmas = [
@@ -42,7 +48,7 @@ export function dadosDeExemplo() {
       id: `a${i + 1}`,
       nome,
       telefone: `1199${String(1000000 + i * 7919).slice(0, 7)}`,
-      nascimento: '',
+      nascimento: i % 5 === 0 ? `${1988 + i}-${comp.slice(5, 7)}-${String(3 + i).padStart(2, '0')}` : i % 4 === 0 ? `199${i % 10}-0${(i % 9) + 1}-1${i % 9}` : '',
       planoId: `p${n}`,
       turmaIds: [turmaId],
       valorMensalidade: i === 4 ? valorPorDias[n] - 30 : valorPorDias[n],
@@ -73,7 +79,9 @@ export function dadosDeExemplo() {
     return aluno
   })
   s.alunos[1].ultimoLembrete = addDias(h, -2)
-  s.alunos.push({ id: 'a99', nome: 'Vitor Hugo', telefone: '11988887777', planoId: 'p1', turmaIds: [], valorMensalidade: 180, dataInicio: addDias(h, -200), pagoAte: addDias(h, -80), status: 'inativo', obs: 'Mudou de cidade' })
+  s.alunos[1].lembretes = [{ data: addDias(h, -2), tipo: 'atrasado', vencimento: addDias(h, -6) }]
+  s.alunos.push({ id: 'a99', nome: 'Vitor Hugo', telefone: '11988887777', planoId: 'p1', turmaIds: [], valorMensalidade: 180, dataInicio: addDias(h, -200), pagoAte: addDias(h, -80), status: 'inativo', inativadoEm: addDias(h, -80), obs: 'Mudou de cidade' })
+  s.alunos.push({ id: 'a98', nome: 'Wesley Prado', telefone: '11988886666', planoId: 'p2', turmaIds: [], valorMensalidade: 280, dataInicio: addDias(h, -150), pagoAte: addDias(h, -20), status: 'inativo', inativadoEm: addDias(h, -1), obs: 'Parou por lesão' })
 
   // Aluguéis de quadra (registro financeiro): fins de semana dos últimos meses e o próximo
   const clientes = [
@@ -116,7 +124,6 @@ export function dadosDeExemplo() {
   const inicio = addMeses(comp, -5)
   s.contas = [
     { id: 'c1', descricao: 'Aluguel do terreno', categoria: 'aluguel_imovel', valor: 4500, recorrente: true, diaVencimento: 5, inicio, ativa: true },
-    { id: 'c2', descricao: 'Professores', categoria: 'professores', valor: 3200, recorrente: true, diaVencimento: 5, inicio, ativa: true },
     { id: 'c3', descricao: 'Conta de luz', categoria: 'energia', valor: 980, recorrente: true, diaVencimento: 10, inicio, ativa: true },
     { id: 'c4', descricao: 'Conta de água', categoria: 'agua', valor: 210, recorrente: true, diaVencimento: 12, inicio, ativa: true },
     { id: 'c5', descricao: 'Internet', categoria: 'internet', valor: 150, recorrente: true, diaVencimento: 15, inicio, ativa: true },
@@ -132,6 +139,15 @@ export function dadosDeExemplo() {
       saida({ categoria: conta.categoria, valor, forma: 'pix', data: addDias(venc, -1), descricao: `${conta.descricao} (${mes.slice(5)}/${mes.slice(2, 4)})`, ref: { tipo: 'conta', id: conta.id, competencia: mes } })
     }
   }
+  // Pagamento dos professores nos meses anteriores (o mês passado fica para pagar)
+  for (let k = -4; k <= -2; k++) {
+    const mes = addMeses(comp, k)
+    for (const p of s.professores) {
+      const valor = p.id === 'p1' ? 960 + k * 60 : p.id === 'p2' ? 1880 + k * 35 : 200
+      saida({ categoria: 'professores', valor, forma: 'pix', data: `${addMeses(mes, 1)}-05`, descricao: `${p.nome} — aulas de ${mes.slice(5)}/${mes.slice(2, 4)}`, ref: { tipo: 'professor', id: p.id, competencia: mes } })
+    }
+  }
+
   // Outras entradas e saídas
   for (let k = -4; k <= -1; k++) {
     const mes = addMeses(comp, k)

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CalendarPlus, Pencil, Receipt, RotateCcw, Trash2, UserCheck, UserX, Wallet } from 'lucide-react'
+import { CalendarPlus, Pencil, QrCode, Receipt, RotateCcw, Trash2, UserCheck, UserX, Wallet } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
 import { Alert, Badge, Chips, ConfirmSheet, Field, KV, MoneyInput, Sheet } from '../components/ui.jsx'
@@ -9,6 +9,7 @@ import { FORMAS_PAGAMENTO, formaLabel, nivelLabel } from '../lib/constants.js'
 import { addDias, DIAS_SEMANA, fmtBRL, fmtData, fmtDataCurta, fmtTelefone, hoje } from '../lib/utils.js'
 import { BadgeSituacao, BotaoLembrete, ReceberMensalidade, ReciboSheet } from './Mensalidade.jsx'
 import { AgendarReposicao, BadgeReposicao, ReposicaoForm } from './Reposicao.jsx'
+import { PixSheet } from './Pix.jsx'
 
 export function descricaoTurma(t) {
   if (!t) return 'Turma removida'
@@ -231,6 +232,9 @@ export function AlunoDetalhe({ id, pagina = false }) {
                 <Wallet size={15} /> Receber {s.valorEmAberto > 0 ? fmtBRL(s.valorEmAberto) : 'mensalidade'}
               </button>
               {a.telefone && s.status !== 'em_dia' && <BotaoLembrete aluno={a} s={s} />}
+              <button className="btn btn-secondary btn-sm" onClick={() => abrirSheet(() => <PixSheet valor={s.valorEmAberto || a.valorMensalidade} subtitulo={a.nome} identificador={'MENS' + a.id.replace(/[^A-Za-z0-9]/g, '').slice(-10)} />)}>
+                <QrCode size={15} /> Pix
+              </button>
             </div>
           )}
         </div>

@@ -122,7 +122,7 @@ export function fmtBRL(v) {
 export function fmtBRLCurto(v) {
   const n = Number(v) || 0
   if (Math.abs(n) < 100) return brl.format(n)
-  return 'R$ ' + Math.round(n).toLocaleString('pt-BR')
+  return (n < 0 ? '−' : '') + 'R$ ' + Math.round(Math.abs(n)).toLocaleString('pt-BR')
 }
 
 /** Arredonda para centavos evitando erros de ponto flutuante. */
