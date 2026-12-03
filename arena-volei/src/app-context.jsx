@@ -15,11 +15,13 @@ export function UiProvider({ children }) {
   const sheetsRef = useRef(sheets)
   sheetsRef.current = sheets
 
-  const avisar = useCallback((msg, tipo = 'ok') => {
+  /** Aviso rápido no topo. Com { desfazer: true } mostra o botão "Desfazer" por alguns segundos. */
+  const avisar = useCallback((msg, tipo = 'ok', opcoes = {}) => {
     clearTimeout(timer.current)
-    setToast({ msg, tipo, id: Date.now() })
-    timer.current = setTimeout(() => setToast(null), 2600)
+    setToast({ msg, tipo, desfazer: !!opcoes.desfazer, id: Date.now() })
+    timer.current = setTimeout(() => setToast(null), opcoes.desfazer ? 6000 : 2600)
   }, [])
+  const fecharAviso = useCallback(() => setToast(null), [])
 
   // As janelas acompanham o histórico do navegador, para o botão "voltar" do
   // celular fechar a janela de cima em vez de sair do app.
@@ -99,8 +101,8 @@ export function UiProvider({ children }) {
   )
 
   const value = useMemo(
-    () => ({ rota, navegar, abrirPagina, voltar, abrirAluno, abrirSheet, trocarSheet, fecharSheet, fecharTodas, avisar, sheets, toast }),
-    [rota, navegar, abrirPagina, voltar, abrirAluno, abrirSheet, trocarSheet, fecharSheet, fecharTodas, avisar, sheets, toast]
+    () => ({ rota, navegar, abrirPagina, voltar, abrirAluno, abrirSheet, trocarSheet, fecharSheet, fecharTodas, avisar, fecharAviso, sheets, toast }),
+    [rota, navegar, abrirPagina, voltar, abrirAluno, abrirSheet, trocarSheet, fecharSheet, fecharTodas, avisar, fecharAviso, sheets, toast]
   )
   return <UiCtx.Provider value={value}>{children}</UiCtx.Provider>
 }

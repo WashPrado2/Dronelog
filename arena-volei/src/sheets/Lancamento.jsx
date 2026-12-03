@@ -60,7 +60,7 @@ export function LancamentoForm({ lancamentoId, tipo: tipoInicial = 'saida' }) {
                     fechar={2}
                     onConfirm={() => {
                       excluirLancamento(existente.id)
-                      avisar('Lançamento excluído')
+                      avisar('Lançamento excluído', 'ok', { desfazer: true })
                     }}
                   />
                 ))

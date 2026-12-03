@@ -48,12 +48,15 @@ A engrenagem no topo abre os **Ajustes** (planos, regras de vencimento, taxas, s
 - **Resumo do mês**: entradas, saídas, **taxas da maquininha** e **resultado** (entradas − taxas − saídas); entradas e saídas por tipo;
   recebido por forma de pagamento com valor **bruto e líquido**; comparação dos últimos 6 meses.
 - **Movimento**: tudo que entrou e saiu, dia a dia. Tocando no dia, abre o fechamento do dia por forma de pagamento.
+  **Busca** por nome do aluno, descrição, valor ou nº do recibo, com filtros por forma de pagamento e categoria, no mês ou em todos os meses, e os totais do que foi filtrado.
 - **Contas a pagar**: contas fixas (aluguel, luz, água, professores, contador...) com dia de vencimento, ou contas únicas.
   Aviso antes de vencer, marcação de paga (com valor real, forma e data) e o que ficou em aberto do mês anterior.
 - **Para cobrar** (na tela Hoje): mensalidades vencidas, saldo de aluguéis de quadra e aulas avulsas não pagas.
 - **Fechamento do dia**: quanto entrou e saiu em cada forma de pagamento, quanto de dinheiro deve estar na gaveta,
   e um resumo pronto para mandar ao sócio ou ao contador.
-- **Relatório**: entradas e saídas por tipo, bruto x líquido por forma, últimos 6 meses e planilha do mês (Excel / Google Planilhas).
+- **Relatório**: entradas e saídas por tipo, bruto x líquido por forma, últimos 6 meses, **relatório do mês em PDF** (para o contador ou o sócio)
+  e planilha do mês (Excel / Google Planilhas).
+- **Recibo em PDF / impressão**, com nome, CNPJ/CPF, endereço e telefone da arena (preencha em Ajustes).
 - **Aluguel de quadra**: lançamento com quadra, dia, horário, cliente, valor sugerido pela tabela e pagamento (tudo, sinal ou depois).
 
 ## 📲 Lembretes de vencimento com Pix
@@ -82,6 +85,17 @@ A engrenagem no topo abre os **Ajustes** (planos, regras de vencimento, taxas, s
 - O app conta as **aulas dadas no mês** pela grade das turmas (aulas canceladas não contam). Opção de contar **só as aulas com chamada feita**.
 - Mostra o valor de cada um, registra o pagamento no caixa e manda o **resumo pelo WhatsApp** para o professor.
 
+## 🗂️ Ficha do aluno, trancamento e lista de espera
+
+- **Ficha completa** (opcional): CPF (conferido), e-mail, contato de emergência (com botão de ligar) e **saúde**
+  (lesões, alergias, remédios), que aparece em destaque no topo da ficha. A busca de alunos também acha por CPF e e-mail.
+- **Trancar matrícula** (viagem, lesão...): o aluno sai das chamadas e das cobranças, e os **dias já pagos ficam guardados**.
+  Ao destrancar, o vencimento passa a ser o dia da volta + os dias guardados. Com a volta prevista, o app lembra na tela Hoje.
+- **Lista de espera por turma**: anote quem quer entrar numa turma cheia; quando abrir vaga, a tela Hoje avisa.
+  Um toque manda a mensagem "abriu vaga" no WhatsApp e outro já matricula a pessoa.
+- **Alunos faltando**: quem faltou as 3 últimas chamadas aparece na tela Hoje, com uma mensagem pronta de
+  "sentimos sua falta" (quem falta seguido costuma cancelar no mês seguinte).
+
 ## 📊 Relatório de alunos
 
 Em **Alunos → ícone de gráfico**: alunos ativos e a variação no mês, quem **entrou** e quem **saiu**, % de **atrasados**,
@@ -99,7 +113,13 @@ Em **Alunos → ícone de gráfico**: alunos ativos e a variação no mês, quem
 
 ## ⚠️ Onde ficam os dados
 
-Os dados ficam **salvos no próprio aparelho**. Faça **backup** com frequência em *Ajustes → Fazer backup* e guarde o arquivo.
+Os dados ficam **salvos no próprio aparelho** (IndexedDB do navegador, que aguenta anos de dados de uma arena grande).
+
+- **Desfazer**: depois de excluir um aluno, pagamento, conta, turma etc., aparece o botão **Desfazer** por alguns segundos.
+- **Cópias automáticas**: o app guarda sozinho uma cópia por dia dos últimos 14 dias (*Ajustes → Dados e backup → Cópias automáticas*),
+  para voltar atrás se algo foi apagado ou lançado errado.
+- **Backup**: faça em *Ajustes → Fazer backup* e guarde o arquivo fora do celular. A tela Hoje lembra quando passar de 7 dias sem backup.
+- Com o app aberto em duas abas do mesmo aparelho, as duas ficam sincronizadas.
 Para usar em mais de um aparelho ao mesmo tempo, o próximo passo é guardar os dados na nuvem (ex.: Supabase), com login por e-mail.
 
 ## 🚀 Como publicar online (grátis)
@@ -140,6 +160,8 @@ npm run build:teste  # versão de teste num único HTML (com dados de exemplo) e
 - React 18 + Vite + `vite-plugin-pwa` (offline / instalável). Ícones: `lucide-react`. Fontes: Unbounded e Manrope.
 - Regras de negócio em `src/lib/domain.js` (ciclo de mensalidade, contas a pagar, fechamento, taxas, reposições), `src/lib/cobranca.js` (lembretes, extrato OFX),
   `src/lib/pix.js` (BR Code), `src/lib/professores.js` e `src/lib/relatorios.js`, com testes em `src/lib/*.test.js`.
-- Estado e persistência em `src/store.jsx` (localStorage, chave `arena_volei_v3`, com migração das versões anteriores).
+- Estado em `src/store.jsx`; persistência em `src/lib/armazenamento.js` (IndexedDB com cópia diária, e localStorage `arena_volei_v3` como reserva
+  e migração das versões anteriores). Impressão/PDF em `src/lib/impressao.js`.
+- `src/lib/volume.test.js` confere o desempenho com 600 alunos e mais de 15 mil lançamentos.
 - Senha do proprietário em `src/lib/acesso.js` e `src/components/Bloqueio.jsx`.
 - Telas em `src/screens/`, janelas de cadastro em `src/sheets/`.

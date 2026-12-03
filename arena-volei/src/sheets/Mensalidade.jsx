@@ -1,16 +1,18 @@
 // Mensalidades: receber pagamento, recibo e lembrete de vencimento.
 import { useMemo, useState } from 'react'
-import { Check, Copy, MessageCircle, Search } from 'lucide-react'
+import { Check, Copy, MessageCircle, Printer, Search } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
 import { Alert, Avatar, Badge, Chips, Field, KV, MoneyInput, Sheet } from '../components/ui.jsx'
 import { categoriaLabel, FORMAS_PAGAMENTO, formaLabel } from '../lib/constants.js'
 import { periodoDoPagamento, situacaoAluno, taxaDe } from '../lib/domain.js'
 import { montarMensagem, tipoLembrete } from '../lib/cobranca.js'
-import { addDias, centavos, fmtBRL, fmtData, hoje, linkWhatsApp, normalizar } from '../lib/utils.js'
+import { addDias, centavos, emMoldura, fmtBRL, fmtData, hoje, linkWhatsApp, normalizar } from '../lib/utils.js'
+import { htmlRecibo, imprimirDocumento } from '../lib/impressao.js'
 
 export function textoSituacao(s) {
   if (s.status === 'inativo') return 'Inativo'
+  if (s.status === 'trancado') return s.trancamento?.ate ? `Trancado até ${fmtData(s.trancamento.ate).slice(0, 5)}` : 'Matrícula trancada'
   if (s.status === 'vencida') return s.atraso === 1 ? 'Vencida há 1 dia' : `Vencida há ${s.atraso} dias`
   if (s.status === 'hoje') return 'Vence hoje'
   if (s.dias === 1) return 'Vence amanhã'
@@ -18,7 +20,7 @@ export function textoSituacao(s) {
 }
 
 export function BadgeSituacao({ s }) {
-  const tone = { vencida: 'danger', hoje: 'warning', breve: 'warning', em_dia: 'success', inativo: 'neutral' }[s.status]
+  const tone = { vencida: 'danger', hoje: 'warning', breve: 'warning', em_dia: 'success', inativo: 'neutral', trancado: 'info' }[s.status]
   return <Badge tone={tone}>{textoSituacao(s)}</Badge>
 }
 
@@ -173,6 +175,7 @@ export function ReceberMensalidade({ alunoId: inicial }) {
 export function textoRecibo(config, l) {
   const linhas = [
     `*${config.nomeArena}*`,
+    config.documento ? `CNPJ/CPF ${config.documento}` : null,
     `Recibo nº ${String(l.recibo || '').padStart(5, '0')}`,
     '',
     `${l.descricao || categoriaLabel(l.categoria)}`,
@@ -189,7 +192,7 @@ export function textoRecibo(config, l) {
 /** Recibo de um pagamento recebido, para mandar ao aluno/cliente. */
 export function ReciboSheet({ lancamentoId, novo }) {
   const { state } = useArena()
-  const { fecharSheet } = useUi()
+  const { fecharSheet, avisar } = useUi()
   const [copiado, setCopiado] = useState(false)
   const l = state.lancamentos.find((x) => x.id === lancamentoId)
   const aluno = l?.ref?.tipo === 'mensalidade' ? state.alunos.find((a) => a.id === l.ref.alunoId) : null
@@ -247,6 +250,16 @@ export function ReciboSheet({ lancamentoId, novo }) {
             {copiado ? <Check size={17} /> : <Copy size={17} />} {copiado ? 'Copiado' : 'Copiar'}
           </button>
         </div>
+        {!emMoldura && (
+          <button
+            className="btn btn-secondary"
+            onClick={() => {
+              if (!imprimirDocumento(`Recibo ${String(l.recibo || '').padStart(5, '0')} - ${pagador || state.config.nomeArena}`, htmlRecibo(state.config, l, pagador))) avisar('Permita janelas (pop-ups) para imprimir.', 'erro')
+            }}
+          >
+            <Printer size={17} /> Imprimir ou salvar PDF
+          </button>
+        )}
         <button className="btn btn-primary" onClick={() => fecharSheet()}>
           Concluir
         </button>

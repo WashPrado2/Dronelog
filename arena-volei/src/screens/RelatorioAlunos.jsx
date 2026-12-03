@@ -58,6 +58,7 @@ export function RelatorioAlunos() {
           <Numero rotulo="Entraram" valor={r.novos.length} tom="tone-success" />
           <Numero rotulo="Saíram" valor={r.saidas.length} tom={r.saidas.length ? 'tone-danger' : ''} />
         </div>
+        {r.trancados > 0 && <div className="small muted">Os ativos incluem {r.trancados} aluno(s) com matrícula trancada (pausa, sem cobrança).</div>}
         <div className="grid-3">
           <Numero rotulo="Atrasados hoje" valor={`${r.inadimplencia}%`} detalhe={`${r.atrasados.length} · ${fmtBRL(r.valorAtrasado)}`} tom={r.inadimplencia > 15 ? 'tone-danger' : ''} />
           <Numero rotulo="Presença" valor={r.presenca == null ? '—' : `${r.presenca}%`} detalhe={`${r.presentes} P · ${r.faltas} F`} />

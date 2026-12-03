@@ -271,7 +271,7 @@ export function AluguelDetalhe({ id }) {
                   fechar={2}
                   onConfirm={() => {
                     excluirAluguel(a.id)
-                    avisar('Aluguel excluído')
+                    avisar('Aluguel excluído', 'ok', { desfazer: true })
                   }}
                 />
               ))

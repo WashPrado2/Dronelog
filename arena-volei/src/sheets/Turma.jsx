@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CloudRain, Pencil, Plus, Trash2, Undo2, UserPlus } from 'lucide-react'
+import { CloudRain, MessageCircle, Pencil, Plus, Trash2, Undo2, UserPlus } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
 import { Alert, Avatar, Badge, Chips, ConfirmSheet, Field, KV, Sheet } from '../components/ui.jsx'
@@ -9,16 +9,17 @@ import {
   cancelamentoDa,
   conflitosTurma,
   convidadosDaSessao,
+  esperaDaTurma,
   ocupacaoSessao,
   presencaDe,
   proximasDatasDaTurma,
   reposicoesUsadasNoMes,
   statusReposicao
 } from '../lib/domain.js'
-import { competenciaDe, DIAS_SEMANA, fmtData, fmtDiaSemanaData, hoje, horaParaMin, minParaHora } from '../lib/utils.js'
+import { competenciaDe, diffDias, DIAS_SEMANA, fmtData, fmtDiaSemanaData, fmtTelefone, hoje, horaParaMin, linkWhatsApp, minParaHora } from '../lib/utils.js'
 import { horariosDoDia } from './Aluguel.jsx'
 import { tipoQuadraLabel } from '../lib/constants.js'
-import { descricaoTurma } from './Aluno.jsx'
+import { AlunoForm, descricaoTurma } from './Aluno.jsx'
 import { ExtraDetalhe, ExtraForm } from './Extra.jsx'
 import { BadgeReposicao, ReposicaoDetalhe } from './Reposicao.jsx'
 
@@ -111,12 +112,17 @@ export function TurmaForm({ turmaId }) {
 }
 
 export function TurmaDetalhe({ id }) {
-  const { state, excluirTurma } = useArena()
+  const { state, excluirTurma, excluirEspera, tirarDaEspera } = useArena()
   const { abrirSheet, abrirAluno, fecharSheet, avisar } = useUi()
   const t = state.turmas.find((x) => x.id === id)
   if (!t) return <Sheet title="Turma" onClose={() => fecharSheet()}><p className="muted">Turma não encontrada.</p></Sheet>
   const h = hoje()
   const alunos = alunosDaTurma(state, t.id)
+  const trancados = state.alunos.filter((a) => a.status === 'trancado' && (a.turmaIds || []).includes(t.id))
+  const fila = esperaDaTurma(state, t.id)
+  const vagas = t.capacidade ? Number(t.capacidade) - alunos.length : null
+  const msgVaga = (e) =>
+    `Olá, ${e.nome.split(' ')[0]}! Aqui é da ${state.config.nomeArena}. Abriu uma vaga na turma ${t.nome} (${descricaoTurma(t)}). Quer garantir a sua? É só responder esta mensagem.`
   const quadra = state.config.quadras.find((q) => q.id === t.quadraId)
   const proximas = proximasDatasDaTurma(t, h, 6)
 
@@ -160,6 +166,76 @@ export function TurmaDetalhe({ id }) {
                 <div className="grow bold">{a.nome}</div>
               </button>
             ))}
+            {trancados.map((a) => (
+              <button key={a.id} className="list-item" onClick={() => abrirAluno(a.id)} style={{ opacity: 0.7 }}>
+                <Avatar nome={a.nome} />
+                <div className="grow bold">{a.nome}</div>
+                <Badge tone="info">Trancado</Badge>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <div className="row-between">
+            <div className="section-title">
+              Lista de espera {fila.length > 0 && `(${fila.length})`}
+            </div>
+            <button className="btn btn-ghost btn-sm" onClick={() => abrirSheet(() => <EsperaForm turmaId={t.id} />)}>
+              <Plus size={15} /> Adicionar
+            </button>
+          </div>
+          {fila.length > 0 && vagas !== null && vagas > 0 && (
+            <Alert tone="success">
+              {vagas === 1 ? 'Tem 1 vaga aberta.' : `Tem ${vagas} vagas abertas.`} Avise quem está esperando, por ordem de chegada.
+            </Alert>
+          )}
+          <div className="card list" style={{ marginTop: fila.length && vagas > 0 ? 8 : 0 }}>
+            {fila.length === 0 && <div className="list-item small muted">{vagas !== null && vagas <= 0 ? 'Turma cheia. Anote aqui quem quer entrar.' : 'Ninguém esperando'}</div>}
+            {fila.map((e, i) => {
+              const link = linkWhatsApp(e.telefone, msgVaga(e))
+              return (
+                <div key={e.id} className="list-item" style={{ flexWrap: 'wrap' }}>
+                  <span className="num bold faint" style={{ width: 18 }}>{i + 1}º</span>
+                  <div className="grow" style={{ minWidth: 140 }}>
+                    <div className="bold">{e.nome}</div>
+                    <div className="small muted">
+                      {[fmtTelefone(e.telefone), `esperando há ${Math.max(0, diffDias((e.criadoEm || h).slice(0, 10), h))} dia(s)`, e.obs].filter(Boolean).join(' · ')}
+                    </div>
+                  </div>
+                  <div className="row" style={{ gap: 6 }}>
+                    {link && (
+                      <a className="btn btn-whats btn-sm" href={link} target="_blank" rel="noreferrer" title="Avisar que abriu vaga">
+                        <MessageCircle size={15} /> Avisar
+                      </a>
+                    )}
+                    <button
+                      className="btn btn-primary btn-sm"
+                      onClick={() =>
+                        abrirSheet(() => (
+                          <AlunoForm
+                            inicial={{ nome: e.nome, telefone: e.telefone, turmaId: t.id }}
+                            onSalvo={() => tirarDaEspera(e.id)}
+                          />
+                        ))
+                      }
+                    >
+                      <UserPlus size={15} /> Matricular
+                    </button>
+                    <button
+                      className="icon-btn plain"
+                      aria-label={`Tirar ${e.nome} da lista`}
+                      title="Tirar da lista"
+                      onClick={() => {
+                        excluirEspera(e.id)
+                        avisar('Removido da lista de espera', 'ok', { desfazer: true })
+                      }}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
           </div>
         </div>
         <div className="row wrap">
@@ -178,7 +254,7 @@ export function TurmaDetalhe({ id }) {
                   fechar={2}
                   onConfirm={() => {
                     excluirTurma(t.id)
-                    avisar('Turma excluída')
+                    avisar('Turma excluída', 'ok', { desfazer: true })
                   }}
                 />
               ))
@@ -187,6 +263,50 @@ export function TurmaDetalhe({ id }) {
             <Trash2 size={15} /> Excluir
           </button>
         </div>
+      </div>
+    </Sheet>
+  )
+}
+
+/** Anotar alguém na lista de espera de uma turma cheia. */
+export function EsperaForm({ turmaId }) {
+  const { state, salvarEspera } = useArena()
+  const { fecharSheet, avisar } = useUi()
+  const t = state.turmas.find((x) => x.id === turmaId)
+  const [f, setF] = useState({ nome: '', telefone: '', obs: '' })
+  const [erro, setErro] = useState('')
+  const salvar = () => {
+    if (!f.nome.trim()) return setErro('Informe o nome.')
+    salvarEspera({ ...f, nome: f.nome.trim(), turmaId })
+    avisar('Adicionado à lista de espera')
+    fecharSheet()
+  }
+  return (
+    <Sheet
+      title="Lista de espera"
+      subtitle={t ? `${t.nome} · ${descricaoTurma(t)}` : ''}
+      onClose={() => fecharSheet()}
+      footer={
+        <>
+          <button className="btn btn-secondary" onClick={() => fecharSheet()}>
+            Cancelar
+          </button>
+          <button className="btn btn-primary" onClick={salvar}>
+            Adicionar
+          </button>
+        </>
+      }
+    >
+      <div className="stack">
+        <Field label="Nome *" error={erro}>
+          <input id="espera-nome" className={`input ${erro ? 'invalid' : ''}`} value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} autoFocus />
+        </Field>
+        <Field label="WhatsApp" hint="Para avisar quando abrir vaga.">
+          <input id="espera-tel" className="input" inputMode="tel" value={f.telefone} onChange={(e) => setF({ ...f, telefone: e.target.value })} placeholder="(11) 99999-9999" />
+        </Field>
+        <Field label="Observação">
+          <input id="espera-obs" className="input" value={f.obs} onChange={(e) => setF({ ...f, obs: e.target.value })} placeholder="Ex.: só pode às terças" />
+        </Field>
       </div>
     </Sheet>
   )

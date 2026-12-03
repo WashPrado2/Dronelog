@@ -1,18 +1,19 @@
 // Tela "Hoje": o que o proprietário precisa fazer hoje, em forma de lista de tarefas.
 import { useMemo, useState } from 'react'
-import { CalendarClock, CalendarDays, Check, ChevronRight, CloudRain, Database, MessageCircle, RotateCcw, Sparkles, Ticket, Users } from 'lucide-react'
+import { CalendarClock, CalendarDays, Check, ChevronRight, CloudRain, Database, HardDriveDownload, HeartHandshake, ListOrdered, MessageCircle, Play, RotateCcw, Sparkles, Ticket, Users } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
 import { Avatar } from '../components/ui.jsx'
-import { alunosDaTurma, aReceber, contasDoMes, fechamentoDoDia, resumoFinanceiro, sessoesDoDia, situacaoAluno, statusReposicao } from '../lib/domain.js'
+import { alunosDaTurma, aReceber, contasDoMes, fechamentoDoDia, resumoFinanceiro, sessoesDoDia, situacaoAluno, alunosSumidos, statusReposicao, turmasComVagaEEspera, voltasDeTrancamento } from '../lib/domain.js'
 import { addDias, addMeses, competenciaAtual, diffDias, DIAS_SEMANA_LONGO, fmtBRL, fmtBRLCurto, fmtData, fmtDiaSemanaData, hoje, MESES, MESES_LONGO, minParaHora, parseISODate } from '../lib/utils.js'
-import { ChamadaSheet, TurmaForm } from '../sheets/Turma.jsx'
+import { ChamadaSheet, TurmaDetalhe, TurmaForm } from '../sheets/Turma.jsx'
 import { BotaoLembrete, ReceberMensalidade, textoSituacao } from '../sheets/Mensalidade.jsx'
 import { PagarConta } from '../sheets/Conta.jsx'
 import { AluguelDetalhe } from '../sheets/Aluguel.jsx'
 import { ExtraDetalhe } from '../sheets/Extra.jsx'
 import { EnviarLembretes } from '../sheets/Lembretes.jsx'
 import { lembretesDoDia } from '../lib/cobranca.js'
+import { SumidosSheet } from '../sheets/Sumidos.jsx'
 
 function saudacao() {
   const h = new Date().getHours()
@@ -61,6 +62,12 @@ export function Inicio() {
   const repPend = state.reposicoes.filter((r) => statusReposicao(r, h) === 'pendente')
   const repVencendo = repPend.filter((r) => diffDias(h, r.validade) <= 7)
   const expRetorno = state.extras.filter((e) => e.tipo === 'experimental' && e.status === 'compareceu' && !e.alunoId && e.data >= addDias(h, -30))
+
+  const diasSemBackup = state.ultimoBackup ? diffDias(state.ultimoBackup, h) : null
+  const pedirBackup = state.alunos.length > 0 && (diasSemBackup === null || diasSemBackup >= 7)
+  const voltas = voltasDeTrancamento(state, h)
+  const vagasComFila = turmasComVagaEEspera(state)
+  const sumidos = alunosSumidos(state, h)
 
   const fila = lembretesDoDia(state, h)
   const dia = fechamentoDoDia(state.lancamentos, h, config)
@@ -277,9 +284,59 @@ export function Inicio() {
       )}
 
       {/* 4. Outros lembretes */}
-      {(repPend.length > 0 || expRetorno.length > 0) && (
+      {(repPend.length > 0 || expRetorno.length > 0 || pedirBackup || voltas.length > 0 || vagasComFila.length > 0 || sumidos.length > 0) && (
         <Grupo titulo="Lembretes">
           <div className="card list">
+            {sumidos.length > 0 && (
+              <button className="list-item" onClick={() => abrirSheet(() => <SumidosSheet />)}>
+                <div className="icon-tile" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}>
+                  <HeartHandshake size={18} />
+                </div>
+                <div className="grow">
+                  <div className="bold">{sumidos.length === 1 ? `${sumidos[0].aluno.nome} está faltando` : `${sumidos.length} alunos faltando seguido`}</div>
+                  <div className="small muted">3 faltas seguidas ou mais · mande um "sentimos sua falta"</div>
+                </div>
+                <ChevronRight size={18} className="faint" />
+              </button>
+            )}
+            {voltas.map((a) => (
+              <button key={a.id} className="list-item" onClick={() => abrirAluno(a.id)}>
+                <div className="icon-tile" style={{ background: 'var(--info-soft)', color: 'var(--info)' }}>
+                  <Play size={18} />
+                </div>
+                <div className="grow">
+                  <div className="bold">{a.nome} volta do trancamento</div>
+                  <div className="small muted">Previsto para {a.trancamento.ate === h ? 'hoje' : fmtData(a.trancamento.ate)} · abra a ficha para destrancar</div>
+                </div>
+                <ChevronRight size={18} className="faint" />
+              </button>
+            ))}
+            {vagasComFila.map(({ turma, fila, vagas }) => (
+              <button key={turma.id} className="list-item" onClick={() => abrirSheet(() => <TurmaDetalhe id={turma.id} />)}>
+                <div className="icon-tile" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}>
+                  <ListOrdered size={18} />
+                </div>
+                <div className="grow">
+                  <div className="bold">Vaga na turma {turma.nome}</div>
+                  <div className="small muted">
+                    {vagas === Infinity ? 'Turma sem limite' : `${vagas} vaga(s)`} · {fila.length} na lista de espera
+                  </div>
+                </div>
+                <ChevronRight size={18} className="faint" />
+              </button>
+            ))}
+            {pedirBackup && (
+              <button className="list-item" onClick={() => navegar('ajustes', { secao: 'backup' })}>
+                <div className="icon-tile" style={{ background: 'var(--gold-soft)', color: 'var(--gold-text)' }}>
+                  <HardDriveDownload size={18} />
+                </div>
+                <div className="grow">
+                  <div className="bold">Fazer o backup da semana</div>
+                  <div className="small muted">{diasSemBackup === null ? 'Você ainda não guardou nenhuma cópia fora do aparelho' : `Último backup há ${diasSemBackup} dias`}</div>
+                </div>
+                <ChevronRight size={18} className="faint" />
+              </button>
+            )}
             {repPend.length > 0 && (
               <button className="list-item" onClick={() => navegar('aulas', { aba: 'reposicoes' })}>
                 <div className="icon-tile" style={{ background: 'var(--sea-soft)', color: 'var(--sea-text)' }}>

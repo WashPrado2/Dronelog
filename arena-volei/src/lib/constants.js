@@ -86,6 +86,10 @@ export const MODELOS_LEMBRETE = {
 
 export const DEFAULT_CONFIG = {
   nomeArena: 'Arena Vôlei',
+  // dados que aparecem no recibo impresso (opcionais)
+  documento: '',
+  endereco: '',
+  telefoneArena: '',
   tema: 'dark',
   quadras: [
     { id: 'q1', nome: 'Quadra 1', tipo: 'interna' },

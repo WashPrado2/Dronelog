@@ -199,3 +199,26 @@ export function baixarArquivo(nome, conteudo, tipo) {
 export function somar(lista, fn = (x) => x) {
   return centavos(lista.reduce((s, x) => s + (Number(fn(x)) || 0), 0))
 }
+
+/** CPF válido (confere os dígitos verificadores). */
+export function cpfValido(cpf) {
+  const d = soDigitos(cpf)
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false
+  const dv = (n) => {
+    let soma = 0
+    for (let i = 0; i < n; i++) soma += Number(d[i]) * (n + 1 - i)
+    const r = (soma * 10) % 11
+    return r === 10 ? 0 : r
+  }
+  return dv(9) === Number(d[9]) && dv(10) === Number(d[10])
+}
+
+export function fmtCPF(cpf) {
+  const d = soDigitos(cpf)
+  if (d.length !== 11) return cpf || ''
+  return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`
+}
+
+export function emailValido(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || '').trim())
+}

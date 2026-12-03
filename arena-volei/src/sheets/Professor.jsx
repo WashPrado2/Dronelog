@@ -42,7 +42,7 @@ export function ProfessorForm({ professorId, nomeInicial = '' }) {
                     fechar={2}
                     onConfirm={() => {
                       excluirProfessor(existente.id)
-                      avisar('Professor excluído')
+                      avisar('Professor excluído', 'ok', { desfazer: true })
                     }}
                   />
                 ))

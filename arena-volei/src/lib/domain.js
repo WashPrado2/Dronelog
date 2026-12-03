@@ -33,6 +33,7 @@ export function estadoInicial() {
     lancamentos: [],
     contas: [],
     professores: [],
+    espera: [],
     seqRecibo: 1
   }
 }
@@ -58,7 +59,7 @@ export function normalizarEstado(raw) {
     lembretes: { ...base.config.lembretes, ...(cfg.lembretes || {}), modelos: { ...base.config.lembretes.modelos, ...(cfg.lembretes?.modelos || {}) } },
     professores: { ...base.config.professores, ...(cfg.professores || {}) }
   }
-  for (const k of ['turmas', 'alunos', 'alugueis', 'extras', 'reposicoes', 'cancelamentos', 'lancamentos', 'contas', 'professores']) {
+  for (const k of ['turmas', 'alunos', 'alugueis', 'extras', 'reposicoes', 'cancelamentos', 'lancamentos', 'contas', 'professores', 'espera']) {
     if (!Array.isArray(out[k])) out[k] = []
   }
   if (!out.presencas || typeof out.presencas !== 'object') out.presencas = {}
@@ -116,10 +117,25 @@ export function situacaoPagamento(valor, pago) {
 // O vencimento do aluno é o fim do último período pago.
 // ---------------------------------------------------------------------------
 
+// Índice de pagamentos por aluno, refeito só quando a lista de lançamentos muda
+const cacheMensalidades = new WeakMap()
+function indiceMensalidades(lancamentos) {
+  let idx = cacheMensalidades.get(lancamentos)
+  if (idx) return idx
+  idx = new Map()
+  for (const l of lancamentos) {
+    if (l.tipo !== 'entrada' || l.ref?.tipo !== 'mensalidade') continue
+    const lista = idx.get(l.ref.alunoId)
+    if (lista) lista.push(l)
+    else idx.set(l.ref.alunoId, [l])
+  }
+  for (const lista of idx.values()) lista.sort((a, b) => (b.ref.ate || '').localeCompare(a.ref.ate || '') || (b.data || '').localeCompare(a.data || ''))
+  cacheMensalidades.set(lancamentos, idx)
+  return idx
+}
+
 export function pagamentosDoAluno(lancamentos, alunoId) {
-  return lancamentos
-    .filter((l) => l.tipo === 'entrada' && l.ref?.tipo === 'mensalidade' && l.ref.alunoId === alunoId)
-    .sort((a, b) => (b.ref.ate || '').localeCompare(a.ref.ate || '') || (b.data || '').localeCompare(a.data || ''))
+  return indiceMensalidades(lancamentos).get(alunoId) || []
 }
 
 export function vencimentoDoAluno(aluno, lancamentos) {
@@ -147,7 +163,8 @@ export function situacaoAluno(aluno, lancamentos, config, hojeISO = hoje()) {
   const ciclo = Number(config.mensalidade?.cicloDias) || 30
   const aviso = Number(config.mensalidade?.avisoDias ?? 5)
   let status = 'em_dia'
-  if (aluno.status !== 'ativo') status = 'inativo'
+  if (aluno.status === 'trancado') status = 'trancado'
+  else if (aluno.status !== 'ativo') status = 'inativo'
   else if (dias < 0) status = 'vencida'
   else if (dias === 0) status = 'hoje'
   else if (dias <= aviso) status = 'breve'
@@ -163,8 +180,63 @@ export function situacaoAluno(aluno, lancamentos, config, hojeISO = hoje()) {
     mesesEmAberto,
     valorEmAberto: centavos(mesesEmAberto * Number(aluno.valorMensalidade || 0)),
     ultimoPagamento: pagamentos[0] || null,
-    pagamentos
+    pagamentos,
+    trancamento: aluno.status === 'trancado' ? aluno.trancamento || null : null
   }
+}
+
+// ---------------------------------------------------------------------------
+// Trancamento de matrícula: o aluno pausa, os dias já pagos ficam guardados
+// ---------------------------------------------------------------------------
+
+/** Dias de mensalidade já pagos que ainda não foram usados (guardados no trancamento). */
+export function diasAGuardar(aluno, lancamentos, hojeISO = hoje()) {
+  return Math.max(0, diffDias(hojeISO, vencimentoDoAluno(aluno, lancamentos)))
+}
+
+export function trancar(aluno, lancamentos, { ate = null, motivo = '' } = {}, hojeISO = hoje()) {
+  return {
+    ...aluno,
+    status: 'trancado',
+    trancamento: { desde: hojeISO, ate: ate || null, motivo: motivo || '', dias: diasAGuardar(aluno, lancamentos, hojeISO) }
+  }
+}
+
+/** Volta às aulas: o vencimento passa a ser hoje + os dias que estavam guardados. */
+export function destrancar(aluno, hojeISO = hoje()) {
+  const t = aluno.trancamento || { desde: hojeISO, dias: 0 }
+  return {
+    ...aluno,
+    status: 'ativo',
+    pagoAte: addDias(hojeISO, Number(t.dias) || 0),
+    trancamento: null,
+    trancamentos: [...(aluno.trancamentos || []), { desde: t.desde, ate: hojeISO, dias: Number(t.dias) || 0, motivo: t.motivo || '' }]
+  }
+}
+
+/** Alunos trancados cuja volta prevista já chegou. */
+export function voltasDeTrancamento(state, hojeISO = hoje()) {
+  return state.alunos.filter((a) => a.status === 'trancado' && a.trancamento?.ate && a.trancamento.ate <= hojeISO)
+}
+
+// ---------------------------------------------------------------------------
+// Lista de espera por turma
+// ---------------------------------------------------------------------------
+
+export function esperaDaTurma(state, turmaId) {
+  return (state.espera || []).filter((e) => e.turmaId === turmaId).sort((a, b) => (a.criadoEm || '').localeCompare(b.criadoEm || ''))
+}
+
+/** Turmas ativas com vaga e gente esperando. */
+export function turmasComVagaEEspera(state) {
+  return state.turmas
+    .filter((t) => t.ativa)
+    .map((t) => {
+      const fila = esperaDaTurma(state, t.id)
+      const vagas = Number(t.capacidade) ? Number(t.capacidade) - alunosDaTurma(state, t.id).length : Infinity
+      return { turma: t, fila, vagas }
+    })
+    .filter((x) => x.fila.length > 0 && x.vagas > 0)
 }
 
 export function descricaoMensalidade(aluno, de, ate) {
@@ -492,4 +564,38 @@ export function aReceber(state, idx, hojeISO = hoje()) {
 export function receitaMensalPrevista(state) {
   const ciclo = Number(state.config.mensalidade?.cicloDias) || 30
   return centavos(somar(state.alunos.filter((a) => a.status === 'ativo'), (a) => (Number(a.valorMensalidade) || 0) * (30 / ciclo)))
+}
+
+// ---------------------------------------------------------------------------
+// Retenção: alunos que pararam de vir (antes de cancelarem)
+// ---------------------------------------------------------------------------
+
+/**
+ * Alunos ativos cujas últimas 3 chamadas foram falta (olhando os últimos 60 dias).
+ * Quem já foi procurado nos últimos 7 dias não aparece de novo.
+ */
+export function alunosSumidos(state, hojeISO = hoje(), minimoFaltas = 3) {
+  const desde = addDias(hojeISO, -60)
+  const porAluno = new Map()
+  for (const [chave, marc] of Object.entries(state.presencas || {})) {
+    const data = chave.split('|')[1]
+    if (!data || data < desde || data > hojeISO) continue
+    for (const [alunoId, v] of Object.entries(marc)) {
+      if (v !== 'P' && v !== 'F') continue
+      if (!porAluno.has(alunoId)) porAluno.set(alunoId, [])
+      porAluno.get(alunoId).push({ data, v })
+    }
+  }
+  const out = []
+  for (const a of state.alunos) {
+    if (a.status !== 'ativo') continue
+    if (a.contatoFalta && diffDias(a.contatoFalta, hojeISO) < 7) continue
+    const lista = (porAluno.get(a.id) || []).sort((x, y) => y.data.localeCompare(x.data))
+    let seguidas = 0
+    while (seguidas < lista.length && lista[seguidas].v === 'F') seguidas++
+    if (seguidas < minimoFaltas) continue
+    const ultimaPresenca = lista.find((x) => x.v === 'P')?.data || null
+    out.push({ aluno: a, faltasSeguidas: seguidas, ultimaPresenca, ultimaFalta: lista[0].data })
+  }
+  return out.sort((x, y) => y.faltasSeguidas - x.faltasSeguidas)
 }

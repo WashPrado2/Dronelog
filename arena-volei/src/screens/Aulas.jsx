@@ -6,7 +6,7 @@ import { Avatar, Badge, Chips, Empty, MonthNav, PageHead, Segmented, WhatsAppBut
 import { calculoProfessor, professoresSemCadastro } from '../lib/professores.js'
 import { PagarProfessor, ProfessorForm, textoResumoProfessor } from '../sheets/Professor.jsx'
 import { nivelLabel } from '../lib/constants.js'
-import { alunosDaTurma, ocupacaoSessao, sessoesDoDia, situacaoPagamento, statusReposicao } from '../lib/domain.js'
+import { alunosDaTurma, esperaDaTurma, ocupacaoSessao, sessoesDoDia, situacaoPagamento, statusReposicao } from '../lib/domain.js'
 import { addMeses, competenciaAtual, competenciaDe, diffDias, fmtBRL, fmtCompetencia, fmtDataCurta, fmtDiaSemanaData, hoje, minParaHora } from '../lib/utils.js'
 import { descricaoTurma } from '../sheets/Aluno.jsx'
 import { BadgePagamento } from '../sheets/Aluguel.jsx'
@@ -113,6 +113,7 @@ function AbaTurmas() {
                       <Badge tone={cheia ? 'warning' : 'neutral'}>
                         {n}/{t.capacidade || '∞'} alunos
                       </Badge>
+                      {esperaDaTurma(state, t.id).length > 0 && <Badge tone="info">{esperaDaTurma(state, t.id).length} na espera</Badge>}
                     </div>
                   </div>
                   <ChevronRight size={18} className="faint" />

@@ -342,7 +342,7 @@ export function ReposicaoDetalhe({ id }) {
                   fechar={2}
                   onConfirm={() => {
                     excluirReposicao(r.id)
-                    avisar('Reposição excluída')
+                    avisar('Reposição excluída', 'ok', { desfazer: true })
                   }}
                 />
               ))

@@ -1,4 +1,4 @@
-// Estado do app + ações. Os dados ficam salvos no próprio aparelho (localStorage).
+// Estado do app + ações. Os dados ficam no próprio aparelho (IndexedDB, com cópia diária automática).
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import {
   aplicarCancelamentoAula,
@@ -10,19 +10,28 @@ import {
   normalizarEstado,
   novaReposicao,
   periodoDoPagamento,
+  destrancar,
+  trancar,
   vencimentoDoAluno
 } from './lib/domain.js'
 import { centavos, fmtCompetenciaCurta, hoje, newId } from './lib/utils.js'
 import { dadosDeExemplo } from './lib/demo.js'
+import { gravarCopiaDoDia, gravarEstado, lerEstadoSalvo } from './lib/armazenamento.js'
 
-const STORAGE_KEY = 'arena_volei_v3'
 const CHAVES_ANTIGAS = ['arena_volei_v2', 'arena_volei_v1']
 const ArenaCtx = createContext(null)
-
-function carregar() {
+const canal = (() => {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) return normalizarEstado(JSON.parse(raw))
+    return new BroadcastChannel('arena-volei')
+  } catch {
+    return null
+  }
+})()
+
+async function carregar() {
+  const salvo = await lerEstadoSalvo()
+  if (salvo) return normalizarEstado(salvo)
+  try {
     // dados de versões anteriores: converte e mantém tudo
     for (const chave of CHAVES_ANTIGAS) {
       const antigo = localStorage.getItem(chave)
@@ -33,7 +42,7 @@ function carregar() {
       return normalizarEstado(obj)
     }
   } catch {
-    /* armazenamento indisponível: segue sem dados salvos */
+    /* armazenamento indisponível */
   }
   return import.meta.env.VITE_MODO_TESTE ? { ...dadosDeExemplo(), exemplo: true } : estadoInicial()
 }
@@ -47,8 +56,13 @@ function novoLancamento(s, dados) {
   return { lanc: l, state: { ...s, lancamentos: [l, ...s.lancamentos], seqRecibo: l.tipo === 'entrada' ? s.seqRecibo + 1 : s.seqRecibo } }
 }
 
-function criarAcoes(setState, getState) {
+function criarAcoes(setState, getState, anterior) {
   const set = (fn) => setState((s) => fn(s))
+  // ações que apagam algo guardam o estado anterior, para o botão "Desfazer"
+  const apagando = (fn) => {
+    anterior.current = getState()
+    setState((s) => fn(s))
+  }
 
   return {
     salvarConfig: (patch) => set((s) => ({ ...s, config: { ...s.config, ...patch } })),
@@ -60,7 +74,7 @@ function criarAcoes(setState, getState) {
       return item.id
     },
     excluirTurma: (id) =>
-      set((s) => ({
+      apagando((s) => ({
         ...s,
         turmas: s.turmas.filter((t) => t.id !== id),
         alunos: s.alunos.map((a) => ({ ...a, turmaIds: (a.turmaIds || []).filter((x) => x !== id) }))
@@ -73,14 +87,28 @@ function criarAcoes(setState, getState) {
       set((s) => {
         const antes = s.alunos.find((x) => x.id === item.id)
         // guarda quando o aluno saiu (para o relatório de alunos)
-        if (item.status !== 'ativo' && (!antes || antes.status === 'ativo')) item.inativadoEm = hoje()
-        if (item.status === 'ativo') item.inativadoEm = null
+        if (item.status === 'inativo' && (!antes || antes.status !== 'inativo')) item.inativadoEm = hoje()
+        if (item.status !== 'inativo') item.inativadoEm = null
+        if (item.status === 'inativo') item.trancamento = null
         return { ...s, alunos: upsert(s.alunos, item) }
       })
       return item.id
     },
+    trancarAluno: (id, opcoes) =>
+      set((s) => ({ ...s, alunos: s.alunos.map((a) => (a.id === id ? trancar(a, s.lancamentos, opcoes) : a)) })),
+    destrancarAluno: (id) => set((s) => ({ ...s, alunos: s.alunos.map((a) => (a.id === id ? destrancar(a) : a)) })),
+
+    // Lista de espera ------------------------------------------------------------
+    salvarEspera: (e) => {
+      const item = { ...e, id: e.id || newId(), criadoEm: e.criadoEm || new Date().toISOString() }
+      set((s) => ({ ...s, espera: upsert(s.espera, item) }))
+      return item.id
+    },
+    tirarDaEspera: (id) => set((s) => ({ ...s, espera: s.espera.filter((e) => e.id !== id) })),
+    excluirEspera: (id) => apagando((s) => ({ ...s, espera: s.espera.filter((e) => e.id !== id) })),
+
     excluirAluno: (id) =>
-      set((s) => ({
+      apagando((s) => ({
         ...s,
         alunos: s.alunos.filter((a) => a.id !== id),
         reposicoes: s.reposicoes.filter((r) => r.alunoId !== id)
@@ -116,6 +144,9 @@ function criarAcoes(setState, getState) {
         alunos: s.alunos.map((a) => (a.id === alunoId ? { ...a, ultimoLembrete: hoje(), lembretes: [...(a.lembretes || []).slice(-30), { data: hoje(), tipo, vencimento }] } : a))
       })),
 
+    /** Marca que a arena já procurou o aluno que está faltando (some da lista por 7 dias). */
+    registrarContatoFalta: (alunoId) => set((s) => ({ ...s, alunos: s.alunos.map((a) => (a.id === alunoId ? { ...a, contatoFalta: hoje() } : a)) })),
+
     // Financeiro -------------------------------------------------------------
     registrarPagamento: ({ ref, valor, forma, data, categoria, descricao, extratoId }) => {
       const id = newId()
@@ -131,7 +162,7 @@ function criarAcoes(setState, getState) {
       set((s) => novoLancamento(s, { ...l, id }).state)
       return { id }
     },
-    excluirLancamento: (id) => set((s) => ({ ...s, lancamentos: s.lancamentos.filter((l) => l.id !== id) })),
+    excluirLancamento: (id) => apagando((s) => ({ ...s, lancamentos: s.lancamentos.filter((l) => l.id !== id) })),
 
     // Contas a pagar ---------------------------------------------------------
     salvarConta: (c) => {
@@ -140,7 +171,7 @@ function criarAcoes(setState, getState) {
       set((s) => ({ ...s, contas: upsert(s.contas, item) }))
       return item.id
     },
-    excluirConta: (id) => set((s) => ({ ...s, contas: s.contas.filter((c) => c.id !== id) })),
+    excluirConta: (id) => apagando((s) => ({ ...s, contas: s.contas.filter((c) => c.id !== id) })),
     pagarConta: ({ contaId, competencia, valor, forma, data, extratoId }) =>
       set((s) => {
         const conta = s.contas.find((c) => c.id === contaId)
@@ -163,7 +194,7 @@ function criarAcoes(setState, getState) {
       set((s) => ({ ...s, professores: upsert(s.professores, item) }))
       return item.id
     },
-    excluirProfessor: (id) => set((s) => ({ ...s, professores: s.professores.filter((p) => p.id !== id) })),
+    excluirProfessor: (id) => apagando((s) => ({ ...s, professores: s.professores.filter((p) => p.id !== id) })),
     pagarProfessor: ({ professorId, competencia, valor, forma, data, descricao }) =>
       set((s) => novoLancamento(s, { tipo: 'saida', categoria: 'professores', valor, forma, data, descricao, ref: { tipo: 'professor', id: professorId, competencia } }).state),
 
@@ -177,7 +208,7 @@ function criarAcoes(setState, getState) {
     cancelarAluguel: (id) => set((s) => ({ ...s, alugueis: s.alugueis.map((a) => (a.id === id ? { ...a, status: 'cancelado' } : a)) })),
     reativarAluguel: (id) => set((s) => ({ ...s, alugueis: s.alugueis.map((a) => (a.id === id ? { ...a, status: 'ativo' } : a)) })),
     excluirAluguel: (id) =>
-      set((s) => ({ ...s, alugueis: s.alugueis.filter((a) => a.id !== id), lancamentos: s.lancamentos.filter((l) => l.ref?.id !== id) })),
+      apagando((s) => ({ ...s, alugueis: s.alugueis.filter((a) => a.id !== id), lancamentos: s.lancamentos.filter((l) => l.ref?.id !== id) })),
 
     // Aulas experimentais e avulsas -------------------------------------------
     salvarExtra: (e) => {
@@ -186,7 +217,7 @@ function criarAcoes(setState, getState) {
       set((s) => ({ ...s, extras: upsert(s.extras, item) }))
       return item.id
     },
-    excluirExtra: (id) => set((s) => ({ ...s, extras: s.extras.filter((e) => e.id !== id), lancamentos: s.lancamentos.filter((l) => l.ref?.id !== id) })),
+    excluirExtra: (id) => apagando((s) => ({ ...s, extras: s.extras.filter((e) => e.id !== id), lancamentos: s.lancamentos.filter((l) => l.ref?.id !== id) })),
 
     // Presença e reposições ---------------------------------------------------
     marcarPresenca: (turmaId, data, alunoId, status) => set((s) => aplicarPresenca(s, turmaId, data, alunoId, status)),
@@ -197,15 +228,28 @@ function criarAcoes(setState, getState) {
     desagendarReposicao: (id) =>
       set((s) => ({ ...s, reposicoes: s.reposicoes.map((r) => (r.id === id ? { ...r, status: 'pendente', reposTurmaId: null, reposData: null } : r)) })),
     statusReposicao: (id, status) => set((s) => ({ ...s, reposicoes: s.reposicoes.map((r) => (r.id === id ? { ...r, status } : r)) })),
-    excluirReposicao: (id) => set((s) => ({ ...s, reposicoes: s.reposicoes.filter((r) => r.id !== id) })),
+    excluirReposicao: (id) => apagando((s) => ({ ...s, reposicoes: s.reposicoes.filter((r) => r.id !== id) })),
 
     // Cancelamento de aula ------------------------------------------------------
     cancelarAula: (turmaId, data, motivo, gerarReposicao) => set((s) => aplicarCancelamentoAula(s, turmaId, data, motivo, gerarReposicao)),
     reativarAula: (cancelamentoId) => set((s) => desfazerCancelamentoAula(s, cancelamentoId)),
 
     // Dados ----------------------------------------------------------------------
-    importar: (obj) => setState(normalizarEstado(obj)),
-    resetar: () => setState(estadoInicial()),
+    importar: (obj) => {
+      anterior.current = getState()
+      setState(normalizarEstado(obj))
+    },
+    resetar: () => {
+      anterior.current = getState()
+      setState(estadoInicial())
+    },
+    desfazer: () => {
+      if (!anterior.current) return false
+      setState(anterior.current)
+      anterior.current = null
+      return true
+    },
+    marcarBackup: () => set((s) => ({ ...s, ultimoBackup: hoje() })),
     carregarExemplo: () =>
       setState((s) => {
         const demo = dadosDeExemplo()
@@ -215,38 +259,93 @@ function criarAcoes(setState, getState) {
 }
 
 export function ArenaProvider({ children }) {
-  const [state, setState] = useState(carregar)
+  const [state, setState] = useState(null) // null enquanto carrega
   const [erroSalvar, setErroSalvar] = useState(false)
   const ref = useRef(state)
   ref.current = state
+  const anterior = useRef(null)
+  const deFora = useRef(false)
+  const idAba = useRef(newId())
+  const ultimoSalvo = useRef(null)
+  const diaDaCopia = useRef(null)
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
-      setErroSalvar(false)
-    } catch {
-      setErroSalvar(true)
-    }
-  }, [state])
+  // Cópia automática do dia: guarda como os dados estavam antes da primeira mudança do dia
+  const copiaDoDia = (base) => {
+    const dia = hoje()
+    if (diaDaCopia.current === dia || !base || !(base.alunos.length || base.lancamentos.length)) return
+    diaDaCopia.current = dia
+    gravarCopiaDoDia(base, dia)
+  }
 
-  // Mantém abas do mesmo navegador sincronizadas
+  // Carrega os dados e guarda a cópia automática do dia
   useEffect(() => {
-    const onStorage = (e) => {
-      if (e.key !== STORAGE_KEY || !e.newValue) return
-      try {
-        setState(normalizarEstado(JSON.parse(e.newValue)))
-      } catch {
-        /* ignora */
-      }
+    let vivo = true
+    carregar().then((inicial) => {
+      if (!vivo) return
+      ultimoSalvo.current = inicial
+      setState(inicial)
+      copiaDoDia(inicial)
+    })
+    return () => {
+      vivo = false
     }
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
   }, [])
 
-  const acoes = useMemo(() => criarAcoes(setState, () => ref.current), [])
-  const idx = useMemo(() => indicePagamentos(state.lancamentos), [state.lancamentos])
+  // Salva (com um pequeno atraso para juntar várias mudanças) e avisa as outras abas
+  useEffect(() => {
+    if (!state) return
+    if (deFora.current) {
+      deFora.current = false
+      return
+    }
+    const t = setTimeout(async () => {
+      copiaDoDia(ultimoSalvo.current?.alunos.length || ultimoSalvo.current?.lancamentos.length ? ultimoSalvo.current : state)
+      const onde = await gravarEstado(state)
+      if (onde) ultimoSalvo.current = state
+      setErroSalvar(onde === null)
+      if (onde && canal) canal.postMessage({ tipo: 'salvo', aba: idAba.current })
+    }, 250)
+    return () => clearTimeout(t)
+  }, [state])
+
+  // Ao fechar/esconder o app, grava na hora
+  useEffect(() => {
+    const salvarAgora = () => ref.current && gravarEstado(ref.current)
+    const onVis = () => document.visibilityState === 'hidden' && salvarAgora()
+    window.addEventListener('pagehide', salvarAgora)
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      window.removeEventListener('pagehide', salvarAgora)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [])
+
+  // Outra aba do mesmo aparelho salvou: recarrega
+  useEffect(() => {
+    if (!canal) return
+    const onMsg = async (e) => {
+      if (e.data?.tipo !== 'salvo' || e.data.aba === idAba.current) return
+      const salvo = await lerEstadoSalvo()
+      if (salvo) {
+        deFora.current = true
+        setState(normalizarEstado(salvo))
+      }
+    }
+    canal.addEventListener('message', onMsg)
+    return () => canal.removeEventListener('message', onMsg)
+  }, [])
+
+  const acoes = useMemo(() => criarAcoes(setState, () => ref.current, anterior), [])
+  const idx = useMemo(() => (state ? indicePagamentos(state.lancamentos) : new Map()), [state?.lancamentos])
   const value = useMemo(() => ({ state, idx, erroSalvar, ...acoes }), [state, idx, erroSalvar, acoes])
 
+  if (!state)
+    return (
+      <div className="splash" role="status">
+        <div className="splash-ponto" />
+        <span>Abrindo a arena...</span>
+      </div>
+    )
   return <ArenaCtx.Provider value={value}>{children}</ArenaCtx.Provider>
 }
 

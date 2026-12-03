@@ -47,7 +47,18 @@ function useTema(tema) {
 }
 
 function Janelas() {
-  const { sheets, fecharSheet, toast } = useUi()
+  const { sheets, fecharSheet, toast, fecharAviso, avisar } = useUi()
+  const { desfazer } = useArena()
+  const abertas = sheets.length
+  // Esc fecha a janela de cima (útil no computador da recepção)
+  useEffect(() => {
+    if (!abertas) return
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) fecharSheet()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [abertas, fecharSheet])
   return (
     <>
       {sheets.map((s) => (
@@ -62,8 +73,19 @@ function Janelas() {
         </div>
       ))}
       {toast && (
-        <div key={toast.id} className={`toast ${toast.tipo === 'erro' ? 'erro' : ''}`} role="status">
-          {toast.msg}
+        <div key={toast.id} className={`toast ${toast.tipo === 'erro' ? 'erro' : ''} ${toast.desfazer ? 'com-acao' : ''}`} role="status">
+          <span>{toast.msg}</span>
+          {toast.desfazer && (
+            <button
+              className="toast-acao"
+              onClick={() => {
+                fecharAviso()
+                if (desfazer()) avisar('Desfeito')
+              }}
+            >
+              Desfazer
+            </button>
+          )}
         </div>
       )}
     </>

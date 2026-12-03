@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react'
-import { ArrowLeft, Database, Download, Plus, Trash2, Upload } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, Database, Download, History, Plus, Trash2, Upload } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
 import { Alert, Chips, ConfirmSheet, CopiarSheet, Field, MoneyInput, Segmented } from '../components/ui.jsx'
-import { baixarArquivo, emMoldura, hoje, newId } from '../lib/utils.js'
+import { baixarArquivo, diffDias, emMoldura, fmtData, hoje, newId } from '../lib/utils.js'
+import { lerCopia, listarCopias } from '../lib/armazenamento.js'
 import { useAcesso } from '../components/Bloqueio.jsx'
 import { acessoAtual, conferirSenha, criarSenha, definirBloqueioAutomatico } from '../lib/acesso.js'
 import { horariosDoDia } from '../sheets/Aluguel.jsx'
@@ -11,8 +12,12 @@ import { PixSheet } from '../sheets/Pix.jsx'
 import { MODELOS_LEMBRETE } from '../lib/constants.js'
 
 export function Ajustes() {
-  const { state, salvarConfig, importar, resetar, carregarExemplo } = useArena()
-  const { navegar, abrirSheet, avisar } = useUi()
+  const { state, salvarConfig, importar, resetar, carregarExemplo, marcarBackup } = useArena()
+  const { rota, navegar, abrirSheet, avisar } = useUi()
+  const secaoBackup = useRef(null)
+  useEffect(() => {
+    if (rota.params?.secao === 'backup') secaoBackup.current?.scrollIntoView({ block: 'start' })
+  }, [rota.params?.secao])
   const { config } = state
   const arquivo = useRef(null)
   const todasHoras = horariosDoDia({ abertura: '00:00', fechamento: '23:59' }, 60)
@@ -27,8 +32,9 @@ export function Ajustes() {
   const setLemb = (patch) => salvarConfig({ lembretes: { ...config.lembretes, ...patch } })
 
   const exportar = () => {
-    const json = JSON.stringify(state, null, 2)
-    if (baixarArquivo(`backup-${config.nomeArena.replace(/\W+/g, '-').toLowerCase()}-${hoje()}.json`, json, 'application/json')) return avisar('Backup baixado')
+    const json = JSON.stringify({ ...state, ultimoBackup: hoje() }, null, 2)
+    marcarBackup()
+    if (baixarArquivo(`backup-${config.nomeArena.replace(/\W+/g, '-').toLowerCase()}-${hoje()}.json`, json, 'application/json')) return avisar('Backup baixado. Guarde o arquivo fora do celular.')
     abrirSheet(() => (
       <CopiarSheet title="Backup dos dados" texto={json} dica="Nesta versão de teste não dá para baixar arquivos. Copie o texto abaixo e guarde (por exemplo, numa conversa sua no WhatsApp). Para restaurar, cole o texto num arquivo .json." />
     ))
@@ -91,6 +97,17 @@ export function Ajustes() {
         <div className="card-title">Arena</div>
         <Field label="Nome da arena">
           <input className="input" value={config.nomeArena} onChange={(e) => salvarConfig({ nomeArena: e.target.value })} />
+        </Field>
+        <div className="grid-2">
+          <Field label="CNPJ ou CPF" hint="Sai no recibo">
+            <input id="cfg-doc" className="input" inputMode="numeric" value={config.documento || ''} onChange={(e) => salvarConfig({ documento: e.target.value })} placeholder="00.000.000/0001-00" />
+          </Field>
+          <Field label="Telefone da arena">
+            <input id="cfg-tel" className="input" inputMode="tel" value={config.telefoneArena || ''} onChange={(e) => salvarConfig({ telefoneArena: e.target.value })} placeholder="(11) 99999-9999" />
+          </Field>
+        </div>
+        <Field label="Endereço">
+          <input id="cfg-end" className="input" value={config.endereco || ''} onChange={(e) => salvarConfig({ endereco: e.target.value })} placeholder="Rua, número, bairro, cidade" />
         </Field>
         <div className="grid-2">
           <Field label="Abre às">
@@ -317,7 +334,7 @@ export function Ajustes() {
         </div>
       </section>
 
-      <section className="card card-pad stack">
+      <section className="card card-pad stack" ref={secaoBackup} style={{ scrollMarginTop: 80 }}>
         <div className="card-title">Dados e backup</div>
         <Alert tone="info">
           {emMoldura && <><b>Versão de teste:</b> o que você lançar aqui fica só neste navegador e pode se perder. </>}
@@ -331,8 +348,12 @@ export function Ajustes() {
             <Upload size={16} /> Restaurar
           </button>
         </div>
+        <div className="small muted">
+          {state.ultimoBackup ? <>Último backup: <b>{fmtData(state.ultimoBackup)}</b>{diffDias(state.ultimoBackup, hoje()) >= 7 ? ' · já passou de 7 dias' : ''}</> : 'Nenhum backup feito ainda.'}
+        </div>
         <input ref={arquivo} type="file" accept="application/json,.json" style={{ display: 'none' }} onChange={lerArquivo} />
         {emMoldura && <ColarBackup onRestaurar={restaurarDeTexto} />}
+        <CopiasAutomaticas />
         <button
           className="btn btn-ghost"
           onClick={() =>
@@ -374,6 +395,68 @@ export function Ajustes() {
         </button>
       </section>
       <div className="tiny faint center">Arena Vôlei · versão 1.0</div>
+    </div>
+  )
+}
+
+/** Cópias que o app guarda sozinho, uma por dia (últimos 14 dias), para voltar atrás em caso de erro. */
+function CopiasAutomaticas() {
+  const { importar } = useArena()
+  const { abrirSheet, avisar } = useUi()
+  const [copias, setCopias] = useState(null)
+  const [aberto, setAberto] = useState(false)
+
+  useEffect(() => {
+    if (aberto) listarCopias().then(setCopias)
+  }, [aberto])
+
+  if (!aberto)
+    return (
+      <button className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setAberto(true)}>
+        <History size={15} /> Cópias automáticas (últimos 14 dias)
+      </button>
+    )
+
+  const restaurar = (c) =>
+    abrirSheet(() => (
+      <ConfirmSheet
+        title={`Voltar para ${fmtData(c.dia)}?`}
+        message={`Os dados voltam a ser como estavam no começo do dia ${fmtData(c.dia)} (${c.alunos} alunos ativos, ${c.lancamentos} lançamentos). O que foi lançado depois disso será perdido. Se tiver dúvida, faça um backup antes.`}
+        confirmLabel="Voltar para esta cópia"
+        danger
+        onConfirm={async () => {
+          const estado = await lerCopia(c.dia)
+          if (!estado) return avisar('Não foi possível ler esta cópia.', 'erro')
+          importar(estado)
+          avisar(`Dados de ${fmtData(c.dia)} restaurados`, 'ok', { desfazer: true })
+        }}
+      />
+    ))
+
+  return (
+    <div className="stack-sm">
+      <div className="small muted">O app guarda sozinho uma cópia por dia neste aparelho. Use só se algo foi apagado ou lançado errado e você quer voltar atrás.</div>
+      {copias === null ? (
+        <div className="small faint">Carregando...</div>
+      ) : copias.length === 0 ? (
+        <div className="small faint">Nenhuma cópia ainda. A primeira é feita ao abrir o app.</div>
+      ) : (
+        <div className="card list">
+          {copias.map((c) => (
+            <div key={c.dia} className="list-item">
+              <div className="grow">
+                <div className="bold">{fmtData(c.dia)}{c.dia === hoje() ? ' · hoje' : ''}</div>
+                <div className="small muted">
+                  {c.alunos} alunos ativos · {c.lancamentos} lançamentos
+                </div>
+              </div>
+              <button className="btn btn-secondary btn-sm" onClick={() => restaurar(c)}>
+                Restaurar
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

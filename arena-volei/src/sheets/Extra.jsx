@@ -269,7 +269,7 @@ export function ExtraDetalhe({ id }) {
                   fechar={2}
                   onConfirm={() => {
                     excluirExtra(e.id)
-                    avisar('Registro excluído')
+                    avisar('Registro excluído', 'ok', { desfazer: true })
                   }}
                 />
               ))

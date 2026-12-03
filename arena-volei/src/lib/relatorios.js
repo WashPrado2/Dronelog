@@ -7,7 +7,7 @@ const fimDoMes = (comp) => `${comp}-${String(diasNoMes(comp)).padStart(2, '0')}`
 /** Aluno era ativo nesta data? (já tinha começado e ainda não tinha saído) */
 export function ativoEm(aluno, data) {
   if (!aluno.dataInicio || aluno.dataInicio > data) return false
-  if (aluno.status === 'ativo') return true
+  if (aluno.status === 'ativo' || aluno.status === 'trancado') return true
   return !!aluno.inativadoEm && aluno.inativadoEm > data
 }
 
@@ -62,6 +62,7 @@ export function relatorioAlunos(state, comp, hojeISO = hoje()) {
 
   return {
     ativos: ativos.length,
+    trancados: state.alunos.filter((a) => a.status === 'trancado').length,
     ativosInicio: ativosInicio.length,
     novos,
     saidas,

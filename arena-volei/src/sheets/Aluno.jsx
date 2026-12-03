@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { CalendarPlus, Pencil, QrCode, Receipt, RotateCcw, Trash2, UserCheck, UserX, Wallet } from 'lucide-react'
+import { CalendarPlus, ChevronDown, Pause, Pencil, Phone, Play, QrCode, Receipt, RotateCcw, Trash2, UserCheck, UserX, Wallet } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
 import { Alert, Badge, Chips, ConfirmSheet, Field, KV, MoneyInput, Sheet } from '../components/ui.jsx'
 import { Pagina } from '../components/Pagina.jsx'
-import { aulasPorSemana, ocupacaoSessao, situacaoAluno, statusReposicao } from '../lib/domain.js'
+import { aulasPorSemana, diasAGuardar, ocupacaoSessao, situacaoAluno, statusReposicao } from '../lib/domain.js'
 import { FORMAS_PAGAMENTO, formaLabel, nivelLabel } from '../lib/constants.js'
-import { addDias, DIAS_SEMANA, fmtBRL, fmtData, fmtDataCurta, fmtTelefone, hoje } from '../lib/utils.js'
+import { addDias, cpfValido, DIAS_SEMANA, diffDias, emailValido, fmtBRL, fmtCPF, fmtData, fmtDataCurta, fmtTelefone, hoje, soDigitos } from '../lib/utils.js'
 import { BadgeSituacao, BotaoLembrete, ReceberMensalidade, ReciboSheet } from './Mensalidade.jsx'
 import { AgendarReposicao, BadgeReposicao, ReposicaoForm } from './Reposicao.jsx'
 import { PixSheet } from './Pix.jsx'
@@ -41,6 +41,7 @@ export function AlunoForm({ alunoId, inicial = {}, onSalvo }) {
   const [forma, setForma] = useState('pix')
   const [pagoAte, setPagoAte] = useState(addDias(hoje(), 30))
   const [erros, setErros] = useState({})
+  const [maisDados, setMaisDados] = useState(() => !!(existente && (existente.cpf || existente.email || existente.emergenciaNome || existente.emergenciaTel || existente.saude)))
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }))
 
   const turmasAtivas = state.turmas.filter((t) => t.ativa || f.turmaIds.includes(t.id))
@@ -56,9 +57,13 @@ export function AlunoForm({ alunoId, inicial = {}, onSalvo }) {
     const e = {}
     if (!f.nome.trim()) e.nome = 'Informe o nome do aluno.'
     if (!f.dataInicio) e.inicio = 'Informe quando começou.'
+    if (f.cpf && !cpfValido(f.cpf)) e.cpf = 'CPF inválido. Confira os números.'
+    if (f.email && !emailValido(f.email)) e.email = 'E-mail inválido.'
+    if (f.cpf && cpfValido(f.cpf) && state.alunos.some((x) => x.id !== f.id && soDigitos(x.cpf) === soDigitos(f.cpf))) e.cpf = 'Já existe um aluno com este CPF.'
     setErros(e)
-    if (Object.keys(e).length) return
-    const dados = { ...f, nome: f.nome.trim() }
+    if (e.cpf || e.email) setMaisDados(true)
+    if (Object.keys(e).length) return setTimeout(() => [...document.querySelectorAll('.sheet .invalid')].pop()?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50)
+    const dados = { ...f, nome: f.nome.trim(), cpf: f.cpf ? fmtCPF(f.cpf) : '', email: (f.email || '').trim().toLowerCase() }
     if (!existente && primeira === 'pago_ate') dados.pagoAte = pagoAte
     const id = salvarAluno(dados)
     if (!existente && primeira === 'agora' && Number(f.valorMensalidade) > 0) {
@@ -173,7 +178,94 @@ export function AlunoForm({ alunoId, inicial = {}, onSalvo }) {
           </Field>
         )}
         <Field label="Observações">
-          <textarea id="aluno-obs" className="input" rows={2} value={f.obs} onChange={(e) => set('obs', e.target.value)} placeholder="Ex.: desconto de irmão, restrição médica..." />
+          <textarea id="aluno-obs" className="input" rows={2} value={f.obs} onChange={(e) => set('obs', e.target.value)} placeholder="Ex.: desconto de irmão, prefere ser chamado de..." />
+        </Field>
+
+        <button type="button" className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setMaisDados((v) => !v)} aria-expanded={maisDados}>
+          <ChevronDown size={15} style={{ transform: maisDados ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }} /> Ficha completa (CPF, e-mail, emergência, saúde)
+        </button>
+        {maisDados && (
+          <div className="card card-pad stack-sm">
+            <div className="grid-2">
+              <Field label="CPF" error={erros.cpf}>
+                <input id="aluno-cpf" className={`input ${erros.cpf ? 'invalid' : ''}`} inputMode="numeric" value={f.cpf || ''} onChange={(e) => set('cpf', e.target.value)} placeholder="000.000.000-00" />
+              </Field>
+              <Field label="E-mail" error={erros.email}>
+                <input id="aluno-email" className={`input ${erros.email ? 'invalid' : ''}`} type="email" inputMode="email" value={f.email || ''} onChange={(e) => set('email', e.target.value)} placeholder="nome@email.com" />
+              </Field>
+            </div>
+            <div className="grid-2">
+              <Field label="Contato de emergência">
+                <input id="aluno-emerg-nome" className="input" value={f.emergenciaNome || ''} onChange={(e) => set('emergenciaNome', e.target.value)} placeholder="Nome (ex.: mãe)" />
+              </Field>
+              <Field label="Telefone de emergência">
+                <input id="aluno-emerg-tel" className="input" inputMode="tel" value={f.emergenciaTel || ''} onChange={(e) => set('emergenciaTel', e.target.value)} placeholder="(11) 99999-9999" />
+              </Field>
+            </div>
+            <Field label="Saúde" hint="Lesões, alergias, remédios, restrições. Aparece em destaque na ficha.">
+              <textarea id="aluno-saude" className="input" rows={2} value={f.saude || ''} onChange={(e) => set('saude', e.target.value)} placeholder="Ex.: tendinite no ombro direito, asma (usa bombinha)" />
+            </Field>
+          </div>
+        )}
+      </div>
+    </Sheet>
+  )
+}
+
+function idade(nascimento, h) {
+  const [a, m, d] = nascimento.split('-').map(Number)
+  const [ha, hm, hd] = h.split('-').map(Number)
+  return ha - a - (hm < m || (hm === m && hd < d) ? 1 : 0)
+}
+
+/** Trancar a matrícula: o aluno pausa e os dias já pagos ficam guardados para quando voltar. */
+export function TrancarSheet({ alunoId }) {
+  const { state, trancarAluno } = useArena()
+  const { fecharSheet, avisar } = useUi()
+  const a = state.alunos.find((x) => x.id === alunoId)
+  const [ate, setAte] = useState('')
+  const [motivo, setMotivo] = useState('Viagem')
+  const [outro, setOutro] = useState('')
+  if (!a) return null
+  const dias = diasAGuardar(a, state.lancamentos)
+  const confirmar = () => {
+    trancarAluno(a.id, { ate: ate || null, motivo: motivo === 'Outro' ? outro.trim() : motivo })
+    avisar('Matrícula trancada')
+    fecharSheet()
+  }
+  return (
+    <Sheet
+      title="Trancar matrícula"
+      subtitle={a.nome}
+      onClose={() => fecharSheet()}
+      footer={
+        <>
+          <button className="btn btn-secondary" onClick={() => fecharSheet()}>
+            Cancelar
+          </button>
+          <button className="btn btn-primary" onClick={confirmar}>
+            Trancar
+          </button>
+        </>
+      }
+    >
+      <div className="stack">
+        <Alert tone="info">
+          {a.nome.split(' ')[0]} sai das chamadas e das cobranças enquanto estiver trancado.{' '}
+          {dias > 0 ? (
+            <>
+              Os <b>{dias} dia(s)</b> que ainda faltavam da mensalidade ficam guardados e voltam a contar quando destrancar.
+            </>
+          ) : (
+            'A mensalidade não tem dias sobrando: quando voltar, vence no mesmo dia.'
+          )}
+        </Alert>
+        <Field label="Motivo">
+          <Chips options={['Viagem', 'Lesão / saúde', 'Financeiro', 'Trabalho / estudo', 'Outro'].map((x) => ({ id: x, label: x }))} value={motivo} onChange={setMotivo} />
+        </Field>
+        {motivo === 'Outro' && <input className="input" value={outro} onChange={(e) => setOutro(e.target.value)} placeholder="Descreva o motivo" />}
+        <Field label="Volta prevista (opcional)" hint={ate ? `${diffDias(hoje(), ate)} dia(s) de pausa. No dia, o app lembra você na tela Hoje.` : 'Se souber, o app lembra você no dia.'}>
+          <input id="trancar-ate" type="date" className="input" min={addDias(hoje(), 1)} value={ate} onChange={(e) => setAte(e.target.value)} />
         </Field>
       </div>
     </Sheet>
@@ -182,7 +274,7 @@ export function AlunoForm({ alunoId, inicial = {}, onSalvo }) {
 
 /** Ficha do aluno: abre como página (com voltar) ou como janela. */
 export function AlunoDetalhe({ id, pagina = false }) {
-  const { state, salvarAluno, excluirAluno, excluirLancamento } = useArena()
+  const { state, salvarAluno, excluirAluno, excluirLancamento, destrancarAluno } = useArena()
   const { abrirSheet, fecharSheet, voltar, avisar } = useUi()
   const Moldura = pagina ? Pagina : Sheet
   const fechar = pagina ? voltar : () => fecharSheet()
@@ -211,8 +303,52 @@ export function AlunoDetalhe({ id, pagina = false }) {
   return (
     <Moldura title={a.nome} subtitle={plano ? `${plano.nome} · ${fmtBRL(a.valorMensalidade)}` : fmtBRL(a.valorMensalidade)} onClose={fechar}>
       <div className="stack">
+        {a.saude && (
+          <Alert tone="warning">
+            <b>Saúde:</b> {a.saude}
+          </Alert>
+        )}
+
+        {/* matrícula trancada */}
+        {a.status === 'trancado' && (
+          <div className="venc-card trancado">
+            <div className="row-between" style={{ alignItems: 'flex-start' }}>
+              <div>
+                <div className="stat-label">Matrícula trancada desde</div>
+                <div className="stat-value lg">{fmtData(a.trancamento?.desde)}</div>
+              </div>
+              <BadgeSituacao s={s} />
+            </div>
+            <div className="small muted" style={{ marginTop: 6 }}>
+              {Number(a.trancamento?.dias) > 0 ? `${a.trancamento.dias} dia(s) de mensalidade guardados` : 'Sem dias de mensalidade guardados'}
+              {a.trancamento?.ate && ` · volta prevista em ${fmtData(a.trancamento.ate)}`}
+              {a.trancamento?.motivo && ` · ${a.trancamento.motivo}`}
+            </div>
+            <div className="row wrap" style={{ marginTop: 12 }}>
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={() =>
+                  abrirSheet(() => (
+                    <ConfirmSheet
+                      title="Voltar às aulas?"
+                      message={`${a.nome.split(' ')[0]} volta para as chamadas e cobranças. Próximo vencimento: ${fmtData(addDias(hoje(), Number(a.trancamento?.dias) || 0))}${Number(a.trancamento?.dias) > 0 ? ` (os ${a.trancamento.dias} dias guardados)` : ' (hoje)'}.`}
+                      confirmLabel="Destrancar"
+                      onConfirm={() => {
+                        destrancarAluno(a.id)
+                        avisar('Matrícula destrancada')
+                      }}
+                    />
+                  ))
+                }
+              >
+                <Play size={15} /> Destrancar
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* situação da mensalidade */}
-        <div className={`venc-card ${s.status}`}>
+        {a.status !== 'trancado' && <div className={`venc-card ${s.status}`}>
           <div className="row-between" style={{ alignItems: 'flex-start' }}>
             <div>
               <div className="stat-label">{s.status === 'vencida' ? 'Venceu em' : 'Próximo vencimento'}</div>
@@ -237,14 +373,32 @@ export function AlunoDetalhe({ id, pagina = false }) {
               </button>
             </div>
           )}
-        </div>
+        </div>}
 
         <div className="card card-pad">
           {a.telefone && <KV k="Telefone" v={fmtTelefone(a.telefone)} />}
           {a.dataInicio && <KV k="Aluno desde" v={fmtData(a.dataInicio)} />}
-          {a.nascimento && <KV k="Nascimento" v={fmtData(a.nascimento)} />}
+          {a.nascimento && <KV k="Nascimento" v={`${fmtData(a.nascimento)} · ${idade(a.nascimento, h)} anos`} />}
+          {a.cpf && <KV k="CPF" v={fmtCPF(a.cpf)} />}
+          {a.email && <KV k="E-mail" v={<a href={`mailto:${a.email}`}>{a.email}</a>} />}
+          {(a.emergenciaNome || a.emergenciaTel) && (
+            <KV
+              k="Emergência"
+              v={
+                <span className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
+                  <span>{[a.emergenciaNome, fmtTelefone(a.emergenciaTel)].filter(Boolean).join(' · ')}</span>
+                  {a.emergenciaTel && (
+                    <a className="icon-btn plain" href={`tel:${soDigitos(a.emergenciaTel)}`} aria-label="Ligar para o contato de emergência" title="Ligar">
+                      <Phone size={15} />
+                    </a>
+                  )}
+                </span>
+              }
+            />
+          )}
           <KV k="Frequência (30 dias)" v={`${presentes} presença(s) · ${faltas} falta(s)`} />
           <KV k="Total já pago" v={fmtBRL(totalPago)} />
+          {(a.trancamentos || []).length > 0 && <KV k="Trancamentos" v={a.trancamentos.map((t) => `${fmtDataCurta(t.desde)} a ${fmtDataCurta(t.ate)}`).join(' · ')} />}
           {a.obs && <KV k="Obs." v={a.obs} />}
         </div>
 
@@ -277,7 +431,7 @@ export function AlunoDetalhe({ id, pagina = false }) {
                         danger
                         onConfirm={() => {
                           excluirLancamento(p.id)
-                          avisar('Pagamento apagado')
+                          avisar('Pagamento apagado', 'ok', { desfazer: true })
                         }}
                       />
                     ))
@@ -350,7 +504,12 @@ export function AlunoDetalhe({ id, pagina = false }) {
               <CalendarPlus size={15} /> Vai faltar
             </button>
           )}
-          {a.status === 'ativo' ? (
+          {a.status === 'ativo' && (
+            <button className="btn btn-secondary btn-sm" onClick={() => abrirSheet(() => <TrancarSheet alunoId={a.id} />)}>
+              <Pause size={15} /> Trancar
+            </button>
+          )}
+          {a.status !== 'inativo' ? (
             <button
               className="btn btn-secondary btn-sm"
               onClick={() =>
@@ -386,7 +545,7 @@ export function AlunoDetalhe({ id, pagina = false }) {
                   fechar={pagina ? 1 : 2}
                   onConfirm={() => {
                     excluirAluno(a.id)
-                    avisar('Aluno excluído')
+                    avisar('Aluno excluído', 'ok', { desfazer: true })
                     if (pagina) voltar()
                   }}
                 />

@@ -57,7 +57,7 @@ export function ContaForm({ contaId }) {
                     fechar={2}
                     onConfirm={() => {
                       excluirConta(existente.id)
-                      avisar('Conta excluída')
+                      avisar('Conta excluída', 'ok', { desfazer: true })
                     }}
                   />
                 ))

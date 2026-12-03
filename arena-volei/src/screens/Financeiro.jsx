@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowDownLeft, ArrowUpRight, FileUp, CalendarClock, ChevronRight, Copy, Download, Plus, Settings2, Wallet } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, FileUp, CalendarClock, ChevronRight, Copy, Download, Plus, Printer, Search, Settings2, Wallet, X } from 'lucide-react'
 import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
 import { Chips, CopiarSheet, Empty, KV, MonthNav, PageHead, Segmented, Sheet } from '../components/ui.jsx'
 import { BarrasHorizontais, EntradasSaidasMensal } from '../components/charts.jsx'
-import { categoriaLabel, formaLabel } from '../lib/constants.js'
+import { CATEGORIAS_ENTRADA, CATEGORIAS_SAIDA, categoriaLabel, FORMAS_PAGAMENTO, formaLabel } from '../lib/constants.js'
 import { contasDoMes, fechamentoDoDia, lancamentosDoMes, receitaMensalPrevista, resumoFinanceiro } from '../lib/domain.js'
-import { addMeses, baixarArquivo, competenciaAtual, fmtBRL, fmtBRLCurto, fmtCompetencia, fmtCompetenciaCurta, fmtData, fmtDiaSemanaData, hoje, somar } from '../lib/utils.js'
+import { htmlRelatorioMes, imprimirDocumento } from '../lib/impressao.js'
+import { addMeses, baixarArquivo, competenciaAtual, emMoldura, normalizar, fmtBRL, fmtBRLCurto, fmtCompetencia, fmtCompetenciaCurta, fmtData, fmtDiaSemanaData, hoje, somar } from '../lib/utils.js'
 import { BadgeConta, ContaForm, PagarConta } from '../sheets/Conta.jsx'
 import { LancamentoForm } from '../sheets/Lancamento.jsx'
 import { Lancar } from '../sheets/Lancar.jsx'
@@ -130,18 +131,30 @@ function Resumo({ comp }) {
 
 function BotaoExportar({ comp }) {
   const { state } = useArena()
-  const { abrirSheet } = useUi()
+  const { abrirSheet, avisar } = useUi()
   const doMes = lancamentosDoMes(state.lancamentos, comp)
   if (!doMes.length) return null
+  const imprimir = () => {
+    const r = resumoFinanceiro(state.lancamentos, comp, state.config)
+    const html = htmlRelatorioMes(state.config, comp, r, contasDoMes(state, comp, hoje()), doMes)
+    if (!imprimirDocumento(`Relatório ${fmtCompetencia(comp)} - ${state.config.nomeArena}`, html)) avisar('Permita janelas (pop-ups) para imprimir.', 'erro')
+  }
   const exportar = () => {
     const csv = gerarCSV(doMes, state.config)
     if (baixarArquivo(`${state.config.nomeArena.replace(/\W+/g, '-').toLowerCase()}-caixa-${comp}.csv`, '\ufeff' + csv, 'text/csv;charset=utf-8')) return
     abrirSheet(() => <CopiarSheet title="Lançamentos do mês" texto={csv} dica="Nesta versão de teste não dá para baixar arquivos. Copie e cole numa planilha (Excel ou Google Planilhas)." />)
   }
   return (
-    <button className="btn btn-secondary" onClick={exportar}>
-      <Download size={16} /> Exportar planilha do mês (para o contador)
-    </button>
+    <div className="stack-sm">
+      {!emMoldura && (
+        <button className="btn btn-secondary" onClick={imprimir}>
+          <Printer size={16} /> Relatório do mês em PDF
+        </button>
+      )}
+      <button className="btn btn-secondary" onClick={exportar}>
+        <Download size={16} /> Exportar planilha do mês (para o contador)
+      </button>
+    </div>
   )
 }
 
@@ -159,9 +172,38 @@ function Movimento({ comp }) {
   const { state } = useArena()
   const { abrirSheet } = useUi()
   const [filtro, setFiltro] = useState('todos')
+  const [busca, setBusca] = useState('')
+  const [forma, setForma] = useState('')
+  const [categoria, setCategoria] = useState('')
+  const [todosMeses, setTodosMeses] = useState(false)
   const r = resumoFinanceiro(state.lancamentos, comp, state.config)
   const doMes = lancamentosDoMes(state.lancamentos, comp)
-  const lista = doMes.filter((l) => filtro === 'todos' || l.tipo === filtro).sort((a, b) => b.data.localeCompare(a.data) || (b.criadoEm || '').localeCompare(a.criadoEm || ''))
+  const filtrando = !!(busca.trim() || forma || categoria)
+  const base = filtrando && todosMeses ? state.lancamentos : doMes
+  const lista = useMemo(() => {
+    const q = normalizar(busca.trim())
+    const valorBusca = /^[\d.,]+$/.test(busca.trim()) ? Number(busca.trim().replace(/\./g, '').replace(',', '.')) : null
+    const nomes = new Map(state.alunos.map((a) => [a.id, normalizar(a.nome)]))
+    return base
+      .filter((l) => filtro === 'todos' || l.tipo === filtro)
+      .filter((l) => !forma || l.forma === forma)
+      .filter((l) => !categoria || l.categoria === categoria)
+      .filter((l) => {
+        if (!q) return true
+        if (valorBusca !== null && (Number(l.valor) === valorBusca || String(l.recibo || '') === busca.trim().replace(/^0+/, ''))) return true
+        return normalizar(l.descricao).includes(q) || normalizar(categoriaLabel(l.categoria)).includes(q) || (l.ref?.alunoId && nomes.get(l.ref.alunoId)?.includes(q))
+      })
+      .sort((a, b) => b.data.localeCompare(a.data) || (b.criadoEm || '').localeCompare(a.criadoEm || ''))
+  }, [base, filtro, forma, categoria, busca, state.alunos])
+  const totalEnt = somar(lista.filter((l) => l.tipo === 'entrada'), (l) => l.valor)
+  const totalSai = somar(lista.filter((l) => l.tipo === 'saida'), (l) => l.valor)
+  const categorias = filtro === 'saida' ? CATEGORIAS_SAIDA : filtro === 'entrada' ? CATEGORIAS_ENTRADA : [...CATEGORIAS_ENTRADA, ...CATEGORIAS_SAIDA]
+  const limpar = () => {
+    setBusca('')
+    setForma('')
+    setCategoria('')
+    setTodosMeses(false)
+  }
   const porDia = []
   for (const l of lista) {
     const g = porDia.find((x) => x.data === l.data)
@@ -200,19 +242,70 @@ function Movimento({ comp }) {
         </button>
       </div>
 
-      <Chips
-        options={[
-          { id: 'todos', label: 'Tudo', count: doMes.length },
-          { id: 'entrada', label: 'Entrou' },
-          { id: 'saida', label: 'Saiu' }
-        ]}
-        value={filtro}
-        onChange={setFiltro}
-      />
+      <div className="stack-sm">
+        <div style={{ position: 'relative' }}>
+          <Search size={17} className="faint" style={{ position: 'absolute', left: 14, top: 14 }} />
+          <input id="busca-caixa" className="input" style={{ paddingLeft: 40, paddingRight: 40, borderRadius: 999 }} placeholder="Buscar: nome, descrição, valor ou nº do recibo" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          {busca && (
+            <button className="icon-btn plain" style={{ position: 'absolute', right: 6, top: 5 }} onClick={() => setBusca('')} aria-label="Limpar busca">
+              <X size={16} />
+            </button>
+          )}
+        </div>
+        <Chips
+          options={[
+            { id: 'todos', label: 'Tudo', count: filtrando ? undefined : doMes.length },
+            { id: 'entrada', label: 'Entrou' },
+            { id: 'saida', label: 'Saiu' }
+          ]}
+          value={filtro}
+          onChange={(v) => {
+            setFiltro(v)
+            setCategoria('')
+          }}
+        />
+        <div className="grid-2">
+          <select id="filtro-forma" className="input input-sm" value={forma} onChange={(e) => setForma(e.target.value)} aria-label="Forma de pagamento">
+            <option value="">Todas as formas</option>
+            {FORMAS_PAGAMENTO.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+          <select id="filtro-categoria" className="input input-sm" value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Categoria">
+            <option value="">Todas as categorias</option>
+            {categorias.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        {filtrando && (
+          <div className="card card-pad stack-sm filtro-resumo">
+            <div className="row-between">
+              <span className="small bold">
+                {lista.length} lançamento(s) {todosMeses ? 'em todos os meses' : `em ${fmtCompetencia(comp)}`}
+              </span>
+              <button className="btn btn-ghost btn-sm" onClick={limpar}>
+                Limpar
+              </button>
+            </div>
+            <div className="row wrap small num" style={{ gap: 14 }}>
+              {totalEnt > 0 && <span className="tone-success bold">+ {fmtBRL(totalEnt)}</span>}
+              {totalSai > 0 && <span className="tone-danger bold">− {fmtBRL(totalSai)}</span>}
+            </div>
+            <label className="check small">
+              <input type="checkbox" checked={todosMeses} onChange={(e) => setTodosMeses(e.target.checked)} /> Procurar em todos os meses
+            </label>
+          </div>
+        )}
+      </div>
       {porDia.length === 0 && (
         <div className="card">
-          <Empty icon={Wallet} title="Nada lançado neste mês">
-            Use os botões Recebi e Paguei sempre que entrar ou sair dinheiro.
+          <Empty icon={filtrando ? Search : Wallet} title={filtrando ? 'Nada encontrado' : 'Nada lançado neste mês'}>
+            {filtrando ? 'Tente outro nome ou valor, ou marque "Procurar em todos os meses".' : 'Use os botões Recebi e Paguei sempre que entrar ou sair dinheiro.'}
           </Empty>
         </div>
       )}
@@ -224,6 +317,7 @@ function Movimento({ comp }) {
             <button className="dia-head" onClick={() => abrirSheet(() => <FechamentoDia data={g.data} />)}>
               <span className="section-title" style={{ margin: 0 }}>
                 {g.data === hoje() ? 'Hoje' : fmtDiaSemanaData(g.data)}
+                {todosMeses && filtrando && g.data.slice(0, 7) !== comp ? ` · ${g.data.slice(0, 4)}` : ''}
               </span>
               <span className="tiny num">
                 {ent > 0 && <span className="tone-success">+{fmtBRL(ent)}</span>} {sai > 0 && <span className="tone-danger">−{fmtBRL(sai)}</span>}

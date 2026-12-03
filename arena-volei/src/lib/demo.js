@@ -78,6 +78,14 @@ export function dadosDeExemplo() {
     aluno.dataInicio = fim
     return aluno
   })
+  // ficha completa de alguns alunos
+  Object.assign(s.alunos[0], { cpf: '529.982.247-25', email: 'aluno1@exemplo.com', emergenciaNome: 'Mãe (Sônia)', emergenciaTel: '11987650001' })
+  Object.assign(s.alunos[2], { email: 'aluno3@exemplo.com', emergenciaNome: 'Esposo', emergenciaTel: '11987650003', saude: 'Tendinite no ombro direito: evitar saque viagem.' })
+  Object.assign(s.alunos[6], { saude: 'Asma leve, usa bombinha (fica na mochila).' })
+  // um aluno com a matrícula trancada (viagem), volta prevista em 10 dias
+  const tr = s.alunos[s.alunos.length - 1]
+  tr.status = 'trancado'
+  tr.trancamento = { desde: addDias(h, -12), ate: addDias(h, 10), motivo: 'Viagem', dias: 9 }
   s.alunos[1].ultimoLembrete = addDias(h, -2)
   s.alunos[1].lembretes = [{ data: addDias(h, -2), tipo: 'atrasado', vencimento: addDias(h, -6) }]
   s.alunos.push({ id: 'a99', nome: 'Vitor Hugo', telefone: '11988887777', planoId: 'p1', turmaIds: [], valorMensalidade: 180, dataInicio: addDias(h, -200), pagoAte: addDias(h, -80), status: 'inativo', inativadoEm: addDias(h, -80), obs: 'Mudou de cidade' })
@@ -162,8 +170,19 @@ export function dadosDeExemplo() {
   for (const l of lanc) if (l.tipo === 'entrada') l.recibo = n++
   s.lancamentos = lanc.reverse()
   s.seqRecibo = n
+  s.ultimoBackup = addDias(h, -9)
+
+  // lista de espera da turma mais cheia
+  const cheia = turmas.reduce((m, t) => (s.alunos.filter((a) => a.status === 'ativo' && a.turmaIds.includes(t.id)).length / (t.capacidade || 1) > s.alunos.filter((a) => a.status === 'ativo' && a.turmaIds.includes(m.id)).length / (m.capacidade || 1) ? t : m), turmas[0])
+  cheia.capacidade = Math.max(4, s.alunos.filter((a) => a.status === 'ativo' && a.turmaIds.includes(cheia.id)).length)
+  s.espera = [
+    { id: newId(), turmaId: cheia.id, nome: 'Letícia Moura', telefone: '11976543210', obs: 'Indicação da Camila', criadoEm: new Date(Date.now() - 9 * 86400000).toISOString() },
+    { id: newId(), turmaId: cheia.id, nome: 'Caio Prates', telefone: '11965432109', obs: '', criadoEm: new Date(Date.now() - 3 * 86400000).toISOString() }
+  ]
 
   // Chamadas das últimas duas semanas (algumas faltas geram reposição)
+  // um aluno da turma avançada parou de vir (aparece em "alunos faltando")
+  const sumidoId = s.alunos.find((a) => a.status === 'ativo' && a.turmaIds.includes('t4'))?.id
   for (let i = -14; i < 0; i++) {
     const data = addDias(h, i)
     for (const t of turmas) {
@@ -171,7 +190,7 @@ export function dadosDeExemplo() {
       s.alunos
         .filter((a) => a.status === 'ativo' && a.turmaIds.includes(t.id))
         .forEach((a, k) => {
-          s = aplicarPresenca(s, t.id, data, a.id, (k + i + 30) % 7 === 0 ? 'F' : 'P')
+          s = aplicarPresenca(s, t.id, data, a.id, (a.id === sumidoId && i >= -8) || (k + i + 30) % 7 === 0 ? 'F' : 'P')
         })
     }
   }

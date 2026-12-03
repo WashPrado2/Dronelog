@@ -8,7 +8,7 @@ import { fmtBRL, hoje, normalizar, soDigitos } from '../lib/utils.js'
 import { AlunoForm } from '../sheets/Aluno.jsx'
 import { ReceberMensalidade, textoSituacao } from '../sheets/Mensalidade.jsx'
 
-const ORDEM = { vencida: 0, hoje: 1, breve: 2, em_dia: 3, inativo: 4 }
+const ORDEM = { vencida: 0, hoje: 1, breve: 2, em_dia: 3, trancado: 4, inativo: 5 }
 
 export function Alunos() {
   const { state } = useArena()
@@ -32,7 +32,9 @@ export function Alunos() {
 
   const q = normalizar(busca)
   const qDig = soDigitos(busca)
-  const porBusca = linhas.filter((l) => !q || normalizar(l.a.nome).includes(q) || (qDig.length >= 3 && soDigitos(l.a.telefone).includes(qDig)))
+  const porBusca = linhas.filter(
+    (l) => !q || normalizar(l.a.nome).includes(q) || normalizar(l.a.email).includes(q) || (qDig.length >= 3 && (soDigitos(l.a.telefone).includes(qDig) || soDigitos(l.a.cpf).includes(qDig)))
+  )
   const grupos = {
     ativos: porBusca.filter((l) => l.a.status === 'ativo'),
     atrasados: porBusca.filter((l) => l.s.status === 'vencida' || l.s.status === 'hoje'),
@@ -40,10 +42,11 @@ export function Alunos() {
   }
   const lista = [...(grupos[filtro] || grupos.ativos)].sort((x, y) => ORDEM[x.s.status] - ORDEM[y.s.status] || x.s.dias - y.s.dias || x.a.nome.localeCompare(y.a.nome, 'pt-BR'))
   const ativos = linhas.filter((l) => l.a.status === 'ativo')
+  const trancados = linhas.filter((l) => l.a.status === 'trancado').length
 
   return (
     <div className="stack">
-      <PageHead title="Alunos" sub={`${ativos.length} ativo(s) · ~${fmtBRL(receitaMensalPrevista(state))} por mês`}>
+      <PageHead title="Alunos" sub={`${ativos.length} ativo(s)${trancados ? ` · ${trancados} trancado(s)` : ''} · ~${fmtBRL(receitaMensalPrevista(state))} por mês`}>
         <div className="row" style={{ gap: 6 }}>
           <button className="icon-btn" onClick={() => abrirPagina('relatorio-alunos')} aria-label="Relatório de alunos" title="Relatório de alunos">
             <BarChart3 size={18} />
@@ -56,13 +59,13 @@ export function Alunos() {
 
       <div style={{ position: 'relative' }}>
         <Search size={18} className="faint" style={{ position: 'absolute', left: 14, top: 15 }} />
-        <input id="busca-alunos" className="input" style={{ paddingLeft: 42, borderRadius: 999 }} placeholder="Buscar por nome ou telefone" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <input id="busca-alunos" className="input" style={{ paddingLeft: 42, borderRadius: 999 }} placeholder="Buscar por nome, telefone ou CPF" value={busca} onChange={(e) => setBusca(e.target.value)} />
       </div>
       <Segmented
         options={[
           { id: 'ativos', label: `Ativos (${grupos.ativos.length})` },
           { id: 'atrasados', label: `Atrasados (${grupos.atrasados.length})` },
-          { id: 'inativos', label: `Inativos (${grupos.inativos.length})` }
+          { id: 'inativos', label: `${trancados ? 'Parados' : 'Inativos'} (${grupos.inativos.length})` }
         ]}
         value={filtro}
         onChange={setFiltro}
