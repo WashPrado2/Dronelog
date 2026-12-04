@@ -11,6 +11,14 @@ import { horariosDoDia } from '../sheets/Aluguel.jsx'
 import { PixSheet } from '../sheets/Pix.jsx'
 import { MODELOS_LEMBRETE } from '../lib/constants.js'
 
+const CORES_DESTAQUE = [
+  { id: 'azul', label: 'Azul', cor: '#1f5fd6' },
+  { id: 'verde', label: 'Verde', cor: '#0f7a57' },
+  { id: 'laranja', label: 'Laranja', cor: '#c4500c' },
+  { id: 'roxo', label: 'Roxo', cor: '#5b45c9' },
+  { id: 'grafite', label: 'Grafite', cor: '#1f242d' }
+]
+
 export function Ajustes() {
   const { state, salvarConfig, importar, resetar, carregarExemplo, marcarBackup } = useArena()
   const { rota, navegar, abrirSheet, avisar } = useUi()
@@ -84,7 +92,7 @@ export function Ajustes() {
   return (
     <div className="stack-lg">
       <div className="row">
-        <button className="icon-btn" onClick={() => navegar('inicio')} aria-label="Voltar">
+        <button className="icon-btn so-celular" onClick={() => navegar('inicio')} aria-label="Voltar">
           <ArrowLeft size={18} />
         </button>
         <div>
@@ -93,6 +101,7 @@ export function Ajustes() {
         </div>
       </div>
 
+      <div className="ajustes-grid">
       <section className="card card-pad stack">
         <div className="card-title">Arena</div>
         <Field label="Nome da arena">
@@ -135,6 +144,15 @@ export function Ajustes() {
             value={config.tema || 'auto'}
             onChange={(v) => salvarConfig({ tema: v })}
           />
+        </Field>
+        <Field label="Cor de destaque" hint="Usada nos botões principais e no menu.">
+          <div className="cores" role="radiogroup" aria-label="Cor de destaque">
+            {CORES_DESTAQUE.map((c) => (
+              <button key={c.id} type="button" role="radio" aria-checked={(config.corDestaque || 'azul') === c.id} className={`cor ${(config.corDestaque || 'azul') === c.id ? 'on' : ''}`} onClick={() => salvarConfig({ corDestaque: c.id })}>
+                <i style={{ background: c.cor }} /> {c.label}
+              </button>
+            ))}
+          </div>
         </Field>
       </section>
 
@@ -205,7 +223,7 @@ export function Ajustes() {
         <div className="small muted">Mudar o valor do plano não altera a mensalidade de quem já é aluno.</div>
       </section>
 
-      <section className="card card-pad stack" style={{ borderColor: 'var(--gold-line)' }}>
+      <section className="card card-pad stack">
         <div className="card-title">Vencimento da mensalidade</div>
         <div className="small muted">Cada pagamento vale um ciclo de dias. O próximo vencimento é contado a partir do pagamento.</div>
         <div className="grid-2">
@@ -394,7 +412,8 @@ export function Ajustes() {
           <Trash2 size={16} /> Apagar todos os dados
         </button>
       </section>
-      <div className="tiny faint center">Arena Vôlei · versão 1.0</div>
+      </div>
+      <div className="tiny faint center">Arena Vôlei · versão 1.1</div>
     </div>
   )
 }

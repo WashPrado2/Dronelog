@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { House, Plus, Settings, Users, Volleyball, Wallet } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { House, Lock, Plus, Settings, Users, Volleyball, Wallet } from 'lucide-react'
 import { ArenaProvider, useArena } from './store.jsx'
 import { UiProvider, useUi } from './app-context.jsx'
 import { Inicio } from './screens/Inicio.jsx'
@@ -12,7 +12,9 @@ import { Lancar } from './sheets/Lancar.jsx'
 import { AlunoDetalhe } from './sheets/Aluno.jsx'
 import logo from './assets/logo.svg'
 import { emMoldura } from './lib/utils.js'
-import { AcessoProvider, Bloqueio } from './components/Bloqueio.jsx'
+import { AcessoProvider, Bloqueio, useAcesso } from './components/Bloqueio.jsx'
+import { situacaoAluno } from './lib/domain.js'
+import { hoje } from './lib/utils.js'
 import { ConfirmSheet } from './components/ui.jsx'
 import { acessoAtual, apagarAcesso } from './lib/acesso.js'
 
@@ -38,12 +40,63 @@ function PaginaAluno() {
   return <AlunoDetalhe id={rota.params.id} pagina />
 }
 
-function useTema(tema) {
+function useTema(tema, cor) {
   useEffect(() => {
     if (tema === 'light' || tema === 'dark') document.documentElement.setAttribute('data-theme', tema)
     else if (temaInicial) document.documentElement.setAttribute('data-theme', temaInicial)
     else document.documentElement.removeAttribute('data-theme')
   }, [tema])
+  useEffect(() => {
+    if (cor && cor !== 'azul') document.documentElement.setAttribute('data-accent', cor)
+    else document.documentElement.removeAttribute('data-accent')
+  }, [cor])
+}
+
+/** Menu lateral do computador (no celular fica escondido; a navegação é a barra de baixo). */
+function MenuLateral({ ativo }) {
+  const { state } = useArena()
+  const { navegar, abrirSheet } = useUi()
+  const { bloquear } = useAcesso()
+  const h = hoje()
+  const atrasados = useMemo(
+    () => state.alunos.filter((a) => a.status === 'ativo' && ['vencida', 'hoje'].includes(situacaoAluno(a, state.lancamentos, state.config, h).status)).length,
+    [state.alunos, state.lancamentos, state.config, h]
+  )
+  const Item = ({ id, label, icon: Icon, conta }) => (
+    <button className={`side-item ${ativo === id ? 'on' : ''}`} onClick={() => navegar(id)} aria-current={ativo === id ? 'page' : undefined}>
+      <Icon size={18} strokeWidth={ativo === id ? 2.3 : 2} />
+      <span>{label}</span>
+      {conta > 0 && <span className="side-conta">{conta}</span>}
+    </button>
+  )
+  return (
+    <aside className="sidebar" aria-label="Menu">
+      <button className="brand" onClick={() => navegar('inicio')}>
+        <img src={logo} alt="" className="brand-logo" />
+        <div style={{ minWidth: 0 }}>
+          <div className="brand-name ellipsis">{state.config.nomeArena}</div>
+          <div className="brand-sub">Gestão da arena</div>
+        </div>
+      </button>
+      <button className="btn btn-primary" onClick={() => abrirSheet(() => <Lancar />)}>
+        <Plus size={17} strokeWidth={2.4} /> Lançar
+      </button>
+      <nav className="side-nav" aria-label="Navegação principal">
+        <Item id="inicio" label="Hoje" icon={House} />
+        <Item id="alunos" label="Alunos" icon={Users} conta={atrasados} />
+        <Item id="financeiro" label="Caixa" icon={Wallet} />
+        <Item id="aulas" label="Aulas" icon={Volleyball} />
+      </nav>
+      <div className="side-foot">
+        <Item id="ajustes" label="Ajustes" icon={Settings} />
+        <button className="side-item" onClick={bloquear}>
+          <Lock size={18} />
+          <span>Bloquear</span>
+        </button>
+        <div className="side-nota">Atalhos: Esc fecha a janela aberta.</div>
+      </div>
+    </aside>
+  )
 }
 
 function Janelas() {
@@ -116,6 +169,7 @@ function Arena() {
 
   return (
     <div className="app">
+      <MenuLateral ativo={ativo} />
       {!ehPagina && (
         <header className="topbar">
           <button className="brand" onClick={() => navegar('inicio')}>
@@ -142,7 +196,7 @@ function Arena() {
       {state.exemplo && rota.tela === 'inicio' && (
         <div className="alert alert-gold" style={{ margin: '0 16px 14px', alignItems: 'center' }}>
           <div className="grow">
-            <b>Dados de exemplo.</b> Mexa à vontade.
+            <b>Dados de exemplo.</b> Mexa à vontade, nada aqui é real.
           </div>
           <button
             className="btn btn-secondary btn-sm"
@@ -185,7 +239,7 @@ function Raiz() {
   const { abrirSheet, fecharTodas, navegar } = useUi()
   const [acesso, setAcesso] = useState(acessoAtual)
   const [liberado, setLiberado] = useState(false)
-  useTema(state.config.tema)
+  useTema(state.config.tema, state.config.corDestaque)
 
   const bloquear = () => {
     fecharTodas()

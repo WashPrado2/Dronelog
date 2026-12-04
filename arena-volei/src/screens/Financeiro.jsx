@@ -212,7 +212,8 @@ function Movimento({ comp }) {
   }
 
   return (
-    <div className="stack-lg">
+    <div className="mov">
+      <div className="mov-side">
       <div className="card card-pad stack">
         <div className="resumo-mes">
           <div>
@@ -230,24 +231,24 @@ function Movimento({ comp }) {
         </div>
         {r.taxas > 0 && <div className="tiny muted">"Sobrou" já desconta {fmtBRL(r.taxas)} de taxas da maquininha.</div>}
         <div className="grid-2">
-          <button className="btn btn-success" onClick={() => abrirSheet(() => <Lancar passo="recebi" />)}>
-            <ArrowDownLeft size={17} /> Recebi
+          <button className="btn btn-secondary" onClick={() => abrirSheet(() => <Lancar passo="recebi" />)}>
+            <ArrowDownLeft size={17} className="ico-entrada" /> Recebi
           </button>
-          <button className="btn btn-danger" onClick={() => abrirSheet(() => <Lancar passo="paguei" />)}>
-            <ArrowUpRight size={17} /> Paguei
+          <button className="btn btn-secondary" onClick={() => abrirSheet(() => <Lancar passo="paguei" />)}>
+            <ArrowUpRight size={17} className="ico-saida" /> Paguei
           </button>
         </div>
-        <button className="btn btn-secondary btn-sm" onClick={() => abrirSheet(() => <ConferirExtrato />)}>
+        <button className="btn btn-ghost btn-sm" onClick={() => abrirSheet(() => <ConferirExtrato />)}>
           <FileUp size={15} /> Conferir extrato do banco (baixa automática)
         </button>
       </div>
 
       <div className="stack-sm">
         <div style={{ position: 'relative' }}>
-          <Search size={17} className="faint" style={{ position: 'absolute', left: 14, top: 14 }} />
-          <input id="busca-caixa" className="input" style={{ paddingLeft: 40, paddingRight: 40, borderRadius: 999 }} placeholder="Buscar: nome, descrição, valor ou nº do recibo" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          <Search size={17} className="faint" style={{ position: 'absolute', left: 13, top: 13 }} />
+          <input id="busca-caixa" className="input" style={{ paddingLeft: 38, paddingRight: 40 }} placeholder="Buscar nome, valor ou recibo" value={busca} onChange={(e) => setBusca(e.target.value)} />
           {busca && (
-            <button className="icon-btn plain" style={{ position: 'absolute', right: 6, top: 5 }} onClick={() => setBusca('')} aria-label="Limpar busca">
+            <button className="icon-btn plain" style={{ position: 'absolute', right: 4, top: 3 }} onClick={() => setBusca('')} aria-label="Limpar busca">
               <X size={16} />
             </button>
           )}
@@ -266,7 +267,7 @@ function Movimento({ comp }) {
         />
         <div className="grid-2">
           <select id="filtro-forma" className="input input-sm" value={forma} onChange={(e) => setForma(e.target.value)} aria-label="Forma de pagamento">
-            <option value="">Todas as formas</option>
+            <option value="">Forma: todas</option>
             {FORMAS_PAGAMENTO.map((f) => (
               <option key={f.id} value={f.id}>
                 {f.label}
@@ -274,7 +275,7 @@ function Movimento({ comp }) {
             ))}
           </select>
           <select id="filtro-categoria" className="input input-sm" value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Categoria">
-            <option value="">Todas as categorias</option>
+            <option value="">Categoria: todas</option>
             {categorias.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.label}
@@ -302,6 +303,8 @@ function Movimento({ comp }) {
           </div>
         )}
       </div>
+      </div>
+      <div className="mov-lista">
       {porDia.length === 0 && (
         <div className="card">
           <Empty icon={filtrando ? Search : Wallet} title={filtrando ? 'Nada encontrado' : 'Nada lançado neste mês'}>
@@ -344,6 +347,7 @@ function Movimento({ comp }) {
           </section>
         )
       })}
+      </div>
     </div>
   )
 }
@@ -456,7 +460,7 @@ function textoFechamento(config, data, f) {
 }
 
 /** Fechamento de um dia: quanto entrou e saiu em cada forma de pagamento. */
-function FechamentoDia({ data }) {
+export function FechamentoDia({ data }) {
   const { state } = useArena()
   const { fecharSheet } = useUi()
   const [copiado, setCopiado] = useState(false)

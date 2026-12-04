@@ -98,7 +98,7 @@ export function Segmented({ options, value, onChange }) {
   )
 }
 
-/** Abas da página (texto com sublinhado dourado). */
+/** Abas da página (texto com sublinhado na cor de destaque). */
 export function Tabs({ options, value, onChange }) {
   return (
     <div className="tabs" role="tablist">

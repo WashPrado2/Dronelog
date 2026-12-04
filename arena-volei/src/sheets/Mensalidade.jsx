@@ -59,8 +59,8 @@ function EscolherAluno({ onEscolher }) {
   return (
     <div className="stack">
       <div style={{ position: 'relative' }}>
-        <Search size={18} className="faint" style={{ position: 'absolute', left: 14, top: 15 }} />
-        <input id="busca-aluno" className="input" style={{ paddingLeft: 42, borderRadius: 999 }} placeholder="Buscar aluno" value={busca} onChange={(e) => setBusca(e.target.value)} autoFocus />
+        <Search size={17} className="faint" style={{ position: 'absolute', left: 13, top: 13 }} />
+        <input id="busca-aluno" className="input" style={{ paddingLeft: 38 }} placeholder="Buscar aluno" value={busca} onChange={(e) => setBusca(e.target.value)} autoFocus />
       </div>
       <div className="card list">
         {lista.length === 0 && <div className="list-item small muted">Nenhum aluno encontrado</div>}

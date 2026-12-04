@@ -48,6 +48,11 @@ export function normalizarEstado(raw) {
   delete cfg.contato
   delete cfg.reservaOnline
   delete cfg.diaVencimentoPadrao
+  // visual novo (claro e limpo): quem ainda estava no tema escuro antigo passa para o claro uma vez
+  if (!(Number(cfg.visual) >= 2)) {
+    if (cfg.tema === 'dark' || !cfg.tema) cfg.tema = 'light'
+    cfg.visual = 2
+  }
   out.config = {
     ...base.config,
     ...cfg,

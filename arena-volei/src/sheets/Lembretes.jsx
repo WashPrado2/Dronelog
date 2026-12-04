@@ -22,7 +22,7 @@ export function EnviarLembretes() {
           </Alert>
         )}
         {proximo ? (
-          <div className="card card-pad stack-sm" style={{ borderColor: 'var(--gold-line)' }}>
+          <div className="card card-pad stack-sm">
             <div className="row" style={{ gap: 10 }}>
               <Avatar nome={proximo.aluno.nome} />
               <div className="grow">

@@ -10,10 +10,10 @@ const titulo = 'Arena Vôlei'
 const saida = 'dist-teste/arena-volei-teste.html'
 
 const html = `<title>${titulo}</title>
-<meta name="theme-color" content="#061518">
+<meta name="theme-color" content="#f4f5f7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
 ${css}
 </style>

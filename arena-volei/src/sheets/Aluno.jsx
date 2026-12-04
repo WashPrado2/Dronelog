@@ -302,269 +302,273 @@ export function AlunoDetalhe({ id, pagina = false }) {
 
   return (
     <Moldura title={a.nome} subtitle={plano ? `${plano.nome} · ${fmtBRL(a.valorMensalidade)}` : fmtBRL(a.valorMensalidade)} onClose={fechar}>
-      <div className="stack">
-        {a.saude && (
-          <Alert tone="warning">
-            <b>Saúde:</b> {a.saude}
-          </Alert>
-        )}
+      <div className={pagina ? 'ficha' : 'stack'}>
+        <div className={pagina ? 'ficha-col' : 'contents'}>
+          {a.saude && (
+            <Alert tone="warning">
+              <b>Saúde:</b> {a.saude}
+            </Alert>
+          )}
 
-        {/* matrícula trancada */}
-        {a.status === 'trancado' && (
-          <div className="venc-card trancado">
-            <div className="row-between" style={{ alignItems: 'flex-start' }}>
-              <div>
-                <div className="stat-label">Matrícula trancada desde</div>
-                <div className="stat-value lg">{fmtData(a.trancamento?.desde)}</div>
+          {/* matrícula trancada */}
+          {a.status === 'trancado' && (
+            <div className="venc-card trancado">
+              <div className="row-between" style={{ alignItems: 'flex-start' }}>
+                <div>
+                  <div className="stat-label">Matrícula trancada desde</div>
+                  <div className="stat-value lg">{fmtData(a.trancamento?.desde)}</div>
+                </div>
+                <BadgeSituacao s={s} />
               </div>
-              <BadgeSituacao s={s} />
-            </div>
-            <div className="small muted" style={{ marginTop: 6 }}>
-              {Number(a.trancamento?.dias) > 0 ? `${a.trancamento.dias} dia(s) de mensalidade guardados` : 'Sem dias de mensalidade guardados'}
-              {a.trancamento?.ate && ` · volta prevista em ${fmtData(a.trancamento.ate)}`}
-              {a.trancamento?.motivo && ` · ${a.trancamento.motivo}`}
-            </div>
-            <div className="row wrap" style={{ marginTop: 12 }}>
-              <button
-                className="btn btn-primary btn-sm"
-                onClick={() =>
-                  abrirSheet(() => (
-                    <ConfirmSheet
-                      title="Voltar às aulas?"
-                      message={`${a.nome.split(' ')[0]} volta para as chamadas e cobranças. Próximo vencimento: ${fmtData(addDias(hoje(), Number(a.trancamento?.dias) || 0))}${Number(a.trancamento?.dias) > 0 ? ` (os ${a.trancamento.dias} dias guardados)` : ' (hoje)'}.`}
-                      confirmLabel="Destrancar"
-                      onConfirm={() => {
-                        destrancarAluno(a.id)
-                        avisar('Matrícula destrancada')
-                      }}
-                    />
-                  ))
-                }
-              >
-                <Play size={15} /> Destrancar
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* situação da mensalidade */}
-        {a.status !== 'trancado' && <div className={`venc-card ${s.status}`}>
-          <div className="row-between" style={{ alignItems: 'flex-start' }}>
-            <div>
-              <div className="stat-label">{s.status === 'vencida' ? 'Venceu em' : 'Próximo vencimento'}</div>
-              <div className="stat-value lg">{fmtData(s.vencimento)}</div>
-            </div>
-            <BadgeSituacao s={s} />
-          </div>
-          <div className="small muted" style={{ marginTop: 6 }}>
-            {s.ultimoPagamento
-              ? `Último pagamento: ${fmtData(s.ultimoPagamento.data)} · ${formaLabel(s.ultimoPagamento.forma)} · ${fmtBRL(s.ultimoPagamento.valor)}`
-              : 'Nenhum pagamento registrado ainda.'}
-            {a.ultimoLembrete && ` · Lembrete enviado em ${fmtDataCurta(a.ultimoLembrete)}`}
-          </div>
-          {a.status === 'ativo' && (
-            <div className="row wrap" style={{ marginTop: 12 }}>
-              <button className="btn btn-success btn-sm" onClick={() => abrirSheet(() => <ReceberMensalidade alunoId={a.id} />)}>
-                <Wallet size={15} /> Receber {s.valorEmAberto > 0 ? fmtBRL(s.valorEmAberto) : 'mensalidade'}
-              </button>
-              {a.telefone && s.status !== 'em_dia' && <BotaoLembrete aluno={a} s={s} />}
-              <button className="btn btn-secondary btn-sm" onClick={() => abrirSheet(() => <PixSheet valor={s.valorEmAberto || a.valorMensalidade} subtitulo={a.nome} identificador={'MENS' + a.id.replace(/[^A-Za-z0-9]/g, '').slice(-10)} />)}>
-                <QrCode size={15} /> Pix
-              </button>
-            </div>
-          )}
-        </div>}
-
-        <div className="card card-pad">
-          {a.telefone && <KV k="Telefone" v={fmtTelefone(a.telefone)} />}
-          {a.dataInicio && <KV k="Aluno desde" v={fmtData(a.dataInicio)} />}
-          {a.nascimento && <KV k="Nascimento" v={`${fmtData(a.nascimento)} · ${idade(a.nascimento, h)} anos`} />}
-          {a.cpf && <KV k="CPF" v={fmtCPF(a.cpf)} />}
-          {a.email && <KV k="E-mail" v={<a href={`mailto:${a.email}`}>{a.email}</a>} />}
-          {(a.emergenciaNome || a.emergenciaTel) && (
-            <KV
-              k="Emergência"
-              v={
-                <span className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
-                  <span>{[a.emergenciaNome, fmtTelefone(a.emergenciaTel)].filter(Boolean).join(' · ')}</span>
-                  {a.emergenciaTel && (
-                    <a className="icon-btn plain" href={`tel:${soDigitos(a.emergenciaTel)}`} aria-label="Ligar para o contato de emergência" title="Ligar">
-                      <Phone size={15} />
-                    </a>
-                  )}
-                </span>
-              }
-            />
-          )}
-          <KV k="Frequência (30 dias)" v={`${presentes} presença(s) · ${faltas} falta(s)`} />
-          <KV k="Total já pago" v={fmtBRL(totalPago)} />
-          {(a.trancamentos || []).length > 0 && <KV k="Trancamentos" v={a.trancamentos.map((t) => `${fmtDataCurta(t.desde)} a ${fmtDataCurta(t.ate)}`).join(' · ')} />}
-          {a.obs && <KV k="Obs." v={a.obs} />}
-        </div>
-
-        <div>
-          <div className="section-title">Pagamentos</div>
-          <div className="card list">
-            {s.pagamentos.length === 0 && <div className="list-item small muted">Nenhum pagamento registrado</div>}
-            {s.pagamentos.slice(0, 12).map((p) => (
-              <div key={p.id} className="list-item">
-                <button className="grow" style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', minWidth: 0 }} onClick={() => abrirSheet(() => <ReciboSheet lancamentoId={p.id} />)}>
-                  <div className="bold num">
-                    {fmtDataCurta(p.ref.de)} a {fmtDataCurta(addDias(p.ref.ate, -1))}
-                    {p.ref.meses > 1 ? ` · ${p.ref.meses} meses` : ''}
-                  </div>
-                  <div className="small muted">
-                    Pago em {fmtData(p.data)} · {formaLabel(p.forma)}
-                  </div>
-                </button>
-                <div className="bold num tone-success">{fmtBRL(p.valor)}</div>
+              <div className="small muted" style={{ marginTop: 6 }}>
+                {Number(a.trancamento?.dias) > 0 ? `${a.trancamento.dias} dia(s) de mensalidade guardados` : 'Sem dias de mensalidade guardados'}
+                {a.trancamento?.ate && ` · volta prevista em ${fmtData(a.trancamento.ate)}`}
+                {a.trancamento?.motivo && ` · ${a.trancamento.motivo}`}
+              </div>
+              <div className="row wrap" style={{ marginTop: 12 }}>
                 <button
-                  className="icon-btn plain"
-                  aria-label="Apagar pagamento"
-                  title="Apagar pagamento"
+                  className="btn btn-primary btn-sm"
                   onClick={() =>
                     abrirSheet(() => (
                       <ConfirmSheet
-                        title="Apagar este pagamento?"
-                        message="Ele sai do caixa e o vencimento do aluno volta para a data anterior. Use quando o pagamento foi lançado por engano."
-                        confirmLabel="Apagar"
-                        danger
+                        title="Voltar às aulas?"
+                        message={`${a.nome.split(' ')[0]} volta para as chamadas e cobranças. Próximo vencimento: ${fmtData(addDias(hoje(), Number(a.trancamento?.dias) || 0))}${Number(a.trancamento?.dias) > 0 ? ` (os ${a.trancamento.dias} dias guardados)` : ' (hoje)'}.`}
+                        confirmLabel="Destrancar"
                         onConfirm={() => {
-                          excluirLancamento(p.id)
-                          avisar('Pagamento apagado', 'ok', { desfazer: true })
+                          destrancarAluno(a.id)
+                          avisar('Matrícula destrancada')
                         }}
                       />
                     ))
                   }
                 >
-                  <Trash2 size={16} />
+                  <Play size={15} /> Destrancar
                 </button>
               </div>
-            ))}
-          </div>
-        </div>
+            </div>
+          )}
 
-        <div>
-          <div className="section-title">Turmas</div>
-          <div className="card list">
-            {turmas.length === 0 && <div className="list-item small muted">Sem turma</div>}
-            {turmas.map((t) => (
-              <div key={t.id} className="list-item">
-                <div className="grow">
-                  <div className="bold">{t.nome}</div>
-                  <div className="small muted">{[descricaoTurma(t), state.config.quadras.find((q) => q.id === t.quadraId)?.nome, t.professor].filter(Boolean).join(' · ')}</div>
-                </div>
+          {/* situação da mensalidade */}
+          {a.status !== 'trancado' && <div className={`venc-card ${s.status}`}>
+            <div className="row-between" style={{ alignItems: 'flex-start' }}>
+              <div>
+                <div className="stat-label">{s.status === 'vencida' ? 'Venceu em' : 'Próximo vencimento'}</div>
+                <div className="stat-value lg">{fmtData(s.vencimento)}</div>
               </div>
-            ))}
-          </div>
-        </div>
+              <BadgeSituacao s={s} />
+            </div>
+            <div className="small muted" style={{ marginTop: 6 }}>
+              {s.ultimoPagamento
+                ? `Último pagamento: ${fmtData(s.ultimoPagamento.data)} · ${formaLabel(s.ultimoPagamento.forma)} · ${fmtBRL(s.ultimoPagamento.valor)}`
+                : 'Nenhum pagamento registrado ainda.'}
+              {a.ultimoLembrete && ` · Lembrete enviado em ${fmtDataCurta(a.ultimoLembrete)}`}
+            </div>
+            {a.status === 'ativo' && (
+              <div className="row wrap" style={{ marginTop: 12 }}>
+                <button className="btn btn-success btn-sm" onClick={() => abrirSheet(() => <ReceberMensalidade alunoId={a.id} />)}>
+                  <Wallet size={15} /> Receber {s.valorEmAberto > 0 ? fmtBRL(s.valorEmAberto) : 'mensalidade'}
+                </button>
+                {a.telefone && s.status !== 'em_dia' && <BotaoLembrete aluno={a} s={s} />}
+                <button className="btn btn-secondary btn-sm" onClick={() => abrirSheet(() => <PixSheet valor={s.valorEmAberto || a.valorMensalidade} subtitulo={a.nome} identificador={'MENS' + a.id.replace(/[^A-Za-z0-9]/g, '').slice(-10)} />)}>
+                  <QrCode size={15} /> Pix
+                </button>
+              </div>
+            )}
+          </div>}
 
-        <div>
-          <div className="row-between">
-            <div className="section-title">Reposições</div>
-            <button className="btn btn-ghost btn-sm" onClick={() => abrirSheet(() => <ReposicaoForm alunoId={a.id} />)}>
-              + Crédito
-            </button>
-          </div>
-          <div className="card list">
-            {reposicoes.length === 0 && <div className="list-item small muted">Nenhuma reposição</div>}
-            {reposicoes.slice(0, 6).map((r) => {
-              const st = statusReposicao(r, h)
-              const turmaDest = state.turmas.find((t) => t.id === r.reposTurmaId)
-              return (
-                <div key={r.id} className="list-item">
-                  <div className="grow small">
-                    <div>
-                      Falta {r.faltaData ? fmtDataCurta(r.faltaData) : '—'} · válida até {fmtDataCurta(r.validade)}
-                    </div>
-                    {r.reposData && (
-                      <div className="muted">
-                        Repõe em {fmtDataCurta(r.reposData)} · {turmaDest?.nome || 'turma'} {turmaDest?.hora}
-                      </div>
+          <div className="card card-pad">
+            {a.telefone && <KV k="Telefone" v={fmtTelefone(a.telefone)} />}
+            {a.dataInicio && <KV k="Aluno desde" v={fmtData(a.dataInicio)} />}
+            {a.nascimento && <KV k="Nascimento" v={`${fmtData(a.nascimento)} · ${idade(a.nascimento, h)} anos`} />}
+            {a.cpf && <KV k="CPF" v={fmtCPF(a.cpf)} />}
+            {a.email && <KV k="E-mail" v={<a href={`mailto:${a.email}`}>{a.email}</a>} />}
+            {(a.emergenciaNome || a.emergenciaTel) && (
+              <KV
+                k="Emergência"
+                v={
+                  <span className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
+                    <span>{[a.emergenciaNome, fmtTelefone(a.emergenciaTel)].filter(Boolean).join(' · ')}</span>
+                    {a.emergenciaTel && (
+                      <a className="icon-btn plain" href={`tel:${soDigitos(a.emergenciaTel)}`} aria-label="Ligar para o contato de emergência" title="Ligar">
+                        <Phone size={15} />
+                      </a>
                     )}
-                  </div>
-                  <BadgeReposicao status={st} />
-                  {st === 'pendente' && (
-                    <button className="btn btn-primary btn-sm" onClick={() => abrirSheet(() => <AgendarReposicao id={r.id} />)}>
-                      Agendar
-                    </button>
-                  )}
-                </div>
-              )
-            })}
+                  </span>
+                }
+              />
+            )}
+            <KV k="Frequência (30 dias)" v={`${presentes} presença(s) · ${faltas} falta(s)`} />
+            <KV k="Total já pago" v={fmtBRL(totalPago)} />
+            {(a.trancamentos || []).length > 0 && <KV k="Trancamentos" v={a.trancamentos.map((t) => `${fmtDataCurta(t.desde)} a ${fmtDataCurta(t.ate)}`).join(' · ')} />}
+            {a.obs && <KV k="Obs." v={a.obs} />}
           </div>
-        </div>
 
-        <div className="row wrap">
-          <button className="btn btn-secondary btn-sm" onClick={() => abrirSheet(() => <AlunoForm alunoId={a.id} />)}>
-            <Pencil size={15} /> Editar
-          </button>
-          {ativas.length === 0 && a.status === 'ativo' && turmas.length > 0 && (
-            <button className="btn btn-secondary btn-sm" onClick={() => abrirSheet(() => <ReposicaoForm alunoId={a.id} aviso />)}>
-              <CalendarPlus size={15} /> Vai faltar
+          <div className="row wrap">
+            <button className="btn btn-secondary btn-sm" onClick={() => abrirSheet(() => <AlunoForm alunoId={a.id} />)}>
+              <Pencil size={15} /> Editar
             </button>
-          )}
-          {a.status === 'ativo' && (
-            <button className="btn btn-secondary btn-sm" onClick={() => abrirSheet(() => <TrancarSheet alunoId={a.id} />)}>
-              <Pause size={15} /> Trancar
-            </button>
-          )}
-          {a.status !== 'inativo' ? (
+            {ativas.length === 0 && a.status === 'ativo' && turmas.length > 0 && (
+              <button className="btn btn-secondary btn-sm" onClick={() => abrirSheet(() => <ReposicaoForm alunoId={a.id} aviso />)}>
+                <CalendarPlus size={15} /> Vai faltar
+              </button>
+            )}
+            {a.status === 'ativo' && (
+              <button className="btn btn-secondary btn-sm" onClick={() => abrirSheet(() => <TrancarSheet alunoId={a.id} />)}>
+                <Pause size={15} /> Trancar
+              </button>
+            )}
+            {a.status !== 'inativo' ? (
+              <button
+                className="btn btn-secondary btn-sm"
+                onClick={() =>
+                  abrirSheet(() => (
+                    <ConfirmSheet
+                      title="Inativar aluno?"
+                      message="O aluno sai das chamadas e dos avisos de vencimento. O histórico de pagamentos é mantido e você pode reativar depois."
+                      confirmLabel="Inativar"
+                      onConfirm={() => {
+                        salvarAluno({ ...a, status: 'inativo' })
+                        avisar('Aluno inativado')
+                      }}
+                    />
+                  ))
+                }
+              >
+                <UserX size={15} /> Inativar
+              </button>
+            ) : (
+              <button className="btn btn-secondary btn-sm" onClick={() => { salvarAluno({ ...a, status: 'ativo' }); avisar('Aluno reativado') }}>
+                <UserCheck size={15} /> Reativar
+              </button>
+            )}
             <button
-              className="btn btn-secondary btn-sm"
+              className="btn btn-danger-ghost btn-sm"
               onClick={() =>
                 abrirSheet(() => (
                   <ConfirmSheet
-                    title="Inativar aluno?"
-                    message="O aluno sai das chamadas e dos avisos de vencimento. O histórico de pagamentos é mantido e você pode reativar depois."
-                    confirmLabel="Inativar"
+                    title="Excluir aluno?"
+                    message="Apaga o cadastro e as reposições. Pagamentos já recebidos continuam no caixa. Se ele apenas parou, prefira inativar."
+                    confirmLabel="Excluir"
+                    danger
+                    fechar={pagina ? 1 : 2}
                     onConfirm={() => {
-                      salvarAluno({ ...a, status: 'inativo' })
-                      avisar('Aluno inativado')
+                      excluirAluno(a.id)
+                      avisar('Aluno excluído', 'ok', { desfazer: true })
+                      if (pagina) voltar()
                     }}
                   />
                 ))
               }
             >
-              <UserX size={15} /> Inativar
+              <Trash2 size={15} /> Excluir
             </button>
-          ) : (
-            <button className="btn btn-secondary btn-sm" onClick={() => { salvarAluno({ ...a, status: 'ativo' }); avisar('Aluno reativado') }}>
-              <UserCheck size={15} /> Reativar
-            </button>
+          </div>
+          {ativas.length > 0 && (
+            <div className="small muted row">
+              <RotateCcw size={14} /> {ativas.length} reposição(ões) em aberto
+            </div>
           )}
-          <button
-            className="btn btn-danger-ghost btn-sm"
-            onClick={() =>
-              abrirSheet(() => (
-                <ConfirmSheet
-                  title="Excluir aluno?"
-                  message="Apaga o cadastro e as reposições. Pagamentos já recebidos continuam no caixa. Se ele apenas parou, prefira inativar."
-                  confirmLabel="Excluir"
-                  danger
-                  fechar={pagina ? 1 : 2}
-                  onConfirm={() => {
-                    excluirAluno(a.id)
-                    avisar('Aluno excluído', 'ok', { desfazer: true })
-                    if (pagina) voltar()
-                  }}
-                />
-              ))
-            }
-          >
-            <Trash2 size={15} /> Excluir
-          </button>
+          {!a.telefone && (
+            <div className="small muted row">
+              <Receipt size={14} /> Cadastre o WhatsApp para mandar lembretes e recibos.
+            </div>
+          )}
         </div>
-        {ativas.length > 0 && (
-          <div className="small muted row">
-            <RotateCcw size={14} /> {ativas.length} reposição(ões) em aberto
+
+        <div className={pagina ? 'ficha-col' : 'contents'}>
+          <div>
+            <div className="section-title">Pagamentos</div>
+            <div className="card list">
+              {s.pagamentos.length === 0 && <div className="list-item small muted">Nenhum pagamento registrado</div>}
+              {s.pagamentos.slice(0, 12).map((p) => (
+                <div key={p.id} className="list-item">
+                  <button className="grow" style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', minWidth: 0 }} onClick={() => abrirSheet(() => <ReciboSheet lancamentoId={p.id} />)}>
+                    <div className="bold num">
+                      {fmtDataCurta(p.ref.de)} a {fmtDataCurta(addDias(p.ref.ate, -1))}
+                      {p.ref.meses > 1 ? ` · ${p.ref.meses} meses` : ''}
+                    </div>
+                    <div className="small muted">
+                      Pago em {fmtData(p.data)} · {formaLabel(p.forma)}
+                    </div>
+                  </button>
+                  <div className="bold num tone-success">{fmtBRL(p.valor)}</div>
+                  <button
+                    className="icon-btn plain"
+                    aria-label="Apagar pagamento"
+                    title="Apagar pagamento"
+                    onClick={() =>
+                      abrirSheet(() => (
+                        <ConfirmSheet
+                          title="Apagar este pagamento?"
+                          message="Ele sai do caixa e o vencimento do aluno volta para a data anterior. Use quando o pagamento foi lançado por engano."
+                          confirmLabel="Apagar"
+                          danger
+                          onConfirm={() => {
+                            excluirLancamento(p.id)
+                            avisar('Pagamento apagado', 'ok', { desfazer: true })
+                          }}
+                        />
+                      ))
+                    }
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
-        )}
-        {!a.telefone && (
-          <div className="small muted row">
-            <Receipt size={14} /> Cadastre o WhatsApp para mandar lembretes e recibos.
+
+          <div>
+            <div className="section-title">Turmas</div>
+            <div className="card list">
+              {turmas.length === 0 && <div className="list-item small muted">Sem turma</div>}
+              {turmas.map((t) => (
+                <div key={t.id} className="list-item">
+                  <div className="grow">
+                    <div className="bold">{t.nome}</div>
+                    <div className="small muted">{[descricaoTurma(t), state.config.quadras.find((q) => q.id === t.quadraId)?.nome, t.professor].filter(Boolean).join(' · ')}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-        )}
+
+          <div>
+            <div className="row-between">
+              <div className="section-title">Reposições</div>
+              <button className="btn btn-ghost btn-sm" onClick={() => abrirSheet(() => <ReposicaoForm alunoId={a.id} />)}>
+                + Crédito
+              </button>
+            </div>
+            <div className="card list">
+              {reposicoes.length === 0 && <div className="list-item small muted">Nenhuma reposição</div>}
+              {reposicoes.slice(0, 6).map((r) => {
+                const st = statusReposicao(r, h)
+                const turmaDest = state.turmas.find((t) => t.id === r.reposTurmaId)
+                return (
+                  <div key={r.id} className="list-item">
+                    <div className="grow small">
+                      <div>
+                        Falta {r.faltaData ? fmtDataCurta(r.faltaData) : '—'} · válida até {fmtDataCurta(r.validade)}
+                      </div>
+                      {r.reposData && (
+                        <div className="muted">
+                          Repõe em {fmtDataCurta(r.reposData)} · {turmaDest?.nome || 'turma'} {turmaDest?.hora}
+                        </div>
+                      )}
+                    </div>
+                    <BadgeReposicao status={st} />
+                    {st === 'pendente' && (
+                      <button className="btn btn-primary btn-sm" onClick={() => abrirSheet(() => <AgendarReposicao id={r.id} />)}>
+                        Agendar
+                      </button>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </div>
       </div>
     </Moldura>
   )

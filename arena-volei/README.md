@@ -2,7 +2,7 @@
 
 Sistema de gestão para arena de vôlei de areia, feito para o **proprietário**: mensalidades com aviso de vencimento,
 caixa (entradas, saídas, contas a pagar, fechamento do dia), aulas, chamada e reposições.
-Funciona no celular, sem internet, e pode ser instalado na tela inicial.
+Funciona no **celular** e no **computador**, sem internet, e pode ser instalado como aplicativo nos dois.
 
 > A reserva de quadras pelos clientes será um **aplicativo separado**, feito depois deste.
 > Aqui o aluguel de quadra entra só como lançamento financeiro (quem alugou, quadra, dia, valor e pagamento).
@@ -11,17 +11,33 @@ Funciona no celular, sem internet, e pode ser instalado na tela inicial.
 
 ## 🧭 Como o app é organizado
 
-A barra de baixo tem sempre os mesmos 5 botões, com o nome escrito:
+No celular, a barra de baixo tem sempre os mesmos 5 botões, com o nome escrito.
+No computador (tela a partir de 1024 px), os mesmos itens ficam num **menu à esquerda**, com o botão **Lançar** no topo:
 
 | Botão | Para quê |
 |---|---|
 | **Hoje** | O que fazer hoje: quem **cobrar**, o que **pagar**, as **aulas** do dia e lembretes. Cada item já tem o botão da ação (Receber, Pagar, Chamada). |
 | **Alunos** | Lista de mensalistas (Ativos, Atrasados, Inativos). Tocar no aluno abre a página dele, com vencimento, pagamentos, turmas e reposições. |
-| **Lançar** (botão dourado do meio) | Pergunta "O que aconteceu?": **Recebi dinheiro** (mensalidade, aluguel de quadra, aula avulsa, outra) ou **Paguei algo** (conta do mês, outra despesa). Também cadastra aluno e aula experimental. |
+| **Lançar** (botão do meio) | Pergunta "O que aconteceu?": **Recebi dinheiro** (mensalidade, aluguel de quadra, aula avulsa, outra) ou **Paguei algo** (conta do mês, outra despesa). Também cadastra aluno e aula experimental. |
 | **Caixa** | **Movimento** do mês (entrou, saiu, sobrou, dia a dia; toque no dia para o resumo/fechamento), **Contas a pagar** e **Relatório** (gráficos, bruto x líquido, planilha para o contador). |
 | **Aulas** | Turmas e chamada, reposições, aulas avulsas/experimentais e pagamento dos professores. |
 
-A engrenagem no topo abre os **Ajustes** (planos, regras de vencimento, taxas, senha, backup).
+A engrenagem no topo (no computador, **Ajustes** no pé do menu) abre os **Ajustes**: planos, regras de vencimento, taxas, senha,
+backup e **aparência** (claro, escuro ou automático, e a cor de destaque: azul, verde, laranja, roxo ou grafite).
+
+## 🖥️ Versão para computador
+
+O mesmo link abre no computador com uma tela pensada para monitor:
+
+- **Hoje** com os números do dia e do mês lado a lado (entrou hoje, resultado do mês, em atraso, contas a pagar)
+  e duas colunas: o que cobrar e pagar à esquerda, aulas e lembretes à direita.
+- **Alunos** em tabela (turma, mensalidade, situação, vencimento) com os botões Lembrete e Receber na própria linha.
+- **Ficha do aluno** em duas colunas: vencimento e dados à esquerda, pagamentos, turmas e reposições à direita.
+- **Caixa** com o resumo e os filtros fixos à esquerda e os lançamentos à direita.
+- Janelas (receber, pagar, cadastrar) abrem no centro da tela; **Esc** fecha. A senha pode ser digitada no teclado.
+
+Os dados ficam em cada aparelho: o que for lançado no computador não aparece no celular (e vice-versa) até termos a nuvem.
+Use um aparelho como principal e mantenha o backup em dia.
 
 ## 🔐 Acesso só do proprietário
 
@@ -131,10 +147,12 @@ Este app fica na pasta `arena-volei` do repositório.
 3. Em **Root Directory**, clique em **Edit** e escolha a pasta **`arena-volei`**.
 4. Clique em **Deploy**. Em cerca de 2 minutos você terá um link do tipo `https://arena-volei.vercel.app`.
 
-## 📱 Como instalar no celular
+## 📱 Como instalar no celular e no computador
 
 **Android (Chrome):** abra o link → menu (⋮) → **Adicionar à tela inicial**.
 **iPhone (Safari):** abra o link → Compartilhar (□↑) → **Adicionar à Tela de Início**.
+**Computador (Chrome ou Edge):** abra o link → clique no ícone de instalar na barra de endereço (ou menu ⋮ → **Instalar o app**).
+O app ganha atalho na área de trabalho e abre em janela própria, como um programa.
 
 ## 🧪 Primeiro uso
 

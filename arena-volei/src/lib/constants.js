@@ -90,7 +90,10 @@ export const DEFAULT_CONFIG = {
   documento: '',
   endereco: '',
   telefoneArena: '',
-  tema: 'dark',
+  tema: 'light',
+  // cor de destaque dos botões e do menu: azul, verde, laranja, roxo ou grafite
+  corDestaque: 'azul',
+  visual: 2,
   quadras: [
     { id: 'q1', nome: 'Quadra 1', tipo: 'interna' },
     { id: 'q2', nome: 'Quadra 2', tipo: 'interna' },

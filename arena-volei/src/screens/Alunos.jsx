@@ -4,9 +4,10 @@ import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
 import { Avatar, Empty, PageHead, Segmented } from '../components/ui.jsx'
 import { receitaMensalPrevista, situacaoAluno } from '../lib/domain.js'
-import { fmtBRL, hoje, normalizar, soDigitos } from '../lib/utils.js'
+import { fmtBRL, fmtData, fmtTelefone, hoje, normalizar, soDigitos } from '../lib/utils.js'
+import { useComputador } from '../lib/useTela.js'
 import { AlunoForm } from '../sheets/Aluno.jsx'
-import { ReceberMensalidade, textoSituacao } from '../sheets/Mensalidade.jsx'
+import { BotaoLembrete, ReceberMensalidade, textoSituacao } from '../sheets/Mensalidade.jsx'
 
 const ORDEM = { vencida: 0, hoje: 1, breve: 2, em_dia: 3, trancado: 4, inativo: 5 }
 
@@ -15,6 +16,7 @@ export function Alunos() {
   const { abrirSheet, abrirAluno, abrirPagina, rota } = useUi()
   const [busca, setBusca] = useState('')
   const [filtro, setFiltro] = useState(rota.params.filtro || 'ativos')
+  const computador = useComputador()
   useEffect(() => {
     if (rota.params.filtro) setFiltro(rota.params.filtro)
   }, [rota.params.filtro])
@@ -57,9 +59,10 @@ export function Alunos() {
         </div>
       </PageHead>
 
+      <div className="barra-filtros">
       <div style={{ position: 'relative' }}>
-        <Search size={18} className="faint" style={{ position: 'absolute', left: 14, top: 15 }} />
-        <input id="busca-alunos" className="input" style={{ paddingLeft: 42, borderRadius: 999 }} placeholder="Buscar por nome, telefone ou CPF" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <Search size={17} className="faint" style={{ position: 'absolute', left: 13, top: 13 }} />
+        <input id="busca-alunos" className="input" style={{ paddingLeft: 38 }} placeholder="Buscar por nome, telefone ou CPF" value={busca} onChange={(e) => setBusca(e.target.value)} />
       </div>
       <Segmented
         options={[
@@ -70,10 +73,57 @@ export function Alunos() {
         value={filtro}
         onChange={setFiltro}
       />
+      </div>
 
       {lista.length === 0 ? (
         <div className="card">
           <Empty icon={Users} title={busca ? 'Nenhum aluno encontrado' : filtro === 'atrasados' ? 'Ninguém atrasado 🎉' : 'Ninguém por aqui'} action={!busca && filtro === 'ativos' ? <button className="btn btn-primary" onClick={() => abrirSheet(() => <AlunoForm />)}>Cadastrar aluno</button> : null} />
+        </div>
+      ) : computador ? (
+        <div className="card tabela-wrap">
+          <table className="tabela">
+            <thead>
+              <tr>
+                <th>Aluno</th>
+                <th>Turma</th>
+                <th className="col-num">Mensalidade</th>
+                <th>Situação</th>
+                <th>Vencimento</th>
+                <th className="col-acao"><span className="sr-only">Ações</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {lista.map(({ a, s, turmas }) => (
+                <tr key={a.id} className="linha-aluno" onClick={() => abrirAluno(a.id)}>
+                  <td>
+                    <div className="row" style={{ gap: 12 }}>
+                      <Avatar nome={a.nome} />
+                      <div style={{ minWidth: 0 }}>
+                        <div className="bold">{a.nome}</div>
+                        <div className="tiny muted">{a.telefone ? fmtTelefone(a.telefone) : 'Sem telefone'}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="muted">{turmas.length ? turmas.join(', ') : 'Sem turma'}</td>
+                  <td className="col-num">{fmtBRL(a.valorMensalidade)}</td>
+                  <td>
+                    <span className={`status-txt ${s.status}`}>{textoSituacao(s)}</span>
+                  </td>
+                  <td className="num muted">{a.status === 'ativo' ? fmtData(s.vencimento) : '—'}</td>
+                  <td className="col-acao" onClick={(e) => e.stopPropagation()}>
+                    <div className="row" style={{ justifyContent: 'flex-end', gap: 6 }}>
+                      {a.telefone && ['vencida', 'hoje', 'breve'].includes(s.status) && <BotaoLembrete aluno={a} s={s} compacto />}
+                      {['vencida', 'hoje', 'breve'].includes(s.status) && (
+                        <button className="btn btn-success btn-sm" onClick={() => abrirSheet(() => <ReceberMensalidade alunoId={a.id} />)}>
+                          Receber
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       ) : (
         <div className="card list">

@@ -5,7 +5,7 @@ import { useArena } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
 import { Avatar } from '../components/ui.jsx'
 import { alunosDaTurma, aReceber, contasDoMes, fechamentoDoDia, resumoFinanceiro, sessoesDoDia, situacaoAluno, alunosSumidos, statusReposicao, turmasComVagaEEspera, voltasDeTrancamento } from '../lib/domain.js'
-import { addDias, addMeses, competenciaAtual, diffDias, DIAS_SEMANA_LONGO, fmtBRL, fmtBRLCurto, fmtData, fmtDiaSemanaData, hoje, MESES, MESES_LONGO, minParaHora, parseISODate } from '../lib/utils.js'
+import { addDias, addMeses, competenciaAtual, diffDias, DIAS_SEMANA_LONGO, fmtBRL, fmtBRLCurto, fmtData, fmtDiaSemanaData, hoje, MESES_LONGO, minParaHora, parseISODate, somar } from '../lib/utils.js'
 import { ChamadaSheet, TurmaDetalhe, TurmaForm } from '../sheets/Turma.jsx'
 import { BotaoLembrete, ReceberMensalidade, textoSituacao } from '../sheets/Mensalidade.jsx'
 import { PagarConta } from '../sheets/Conta.jsx'
@@ -14,6 +14,7 @@ import { ExtraDetalhe } from '../sheets/Extra.jsx'
 import { EnviarLembretes } from '../sheets/Lembretes.jsx'
 import { lembretesDoDia } from '../lib/cobranca.js'
 import { SumidosSheet } from '../sheets/Sumidos.jsx'
+import { FechamentoDia } from './Financeiro.jsx'
 
 function saudacao() {
   const h = new Date().getHours()
@@ -70,6 +71,8 @@ export function Inicio() {
   const sumidos = alunosSumidos(state, h)
 
   const fila = lembretesDoDia(state, h)
+  const valorAtraso = somar(paraCobrar, (x) => x.s.valorEmAberto) + somar(outrosReceber, (x) => x.s.restante)
+  const valorContas = somar(contas, (c) => c.conta.valor)
   const dia = fechamentoDoDia(state.lancamentos, h, config)
   const mes = resumoFinanceiro(state.lancamentos, comp, config)
 
@@ -107,45 +110,47 @@ export function Inicio() {
 
   return (
     <div className="stack-lg">
-      {/* Resumo do dia e do mês */}
-      <section className="hero">
-        <div className="eyebrow">
-          {DIAS_SEMANA_LONGO[d.getDay()]} · {d.getDate()} {MESES[d.getMonth()]}
-        </div>
-        <div className="hero-title">{saudacao()}</div>
-        <div className="hero-sub">
-          Hoje entrou <b style={{ color: 'var(--hero-text)' }}>{fmtBRL(dia.entradas)}</b>
-          {dia.saidas > 0 && (
-            <>
-              {' '}e saiu <b style={{ color: 'var(--hero-text)' }}>{fmtBRL(dia.saidas)}</b>
-            </>
-          )}
-          .
-        </div>
-        <div className="score-label" style={{ marginTop: 16 }}>
-          No mês de {MESES_LONGO[d.getMonth()].toLowerCase()}
-        </div>
-        <button className="score" style={{ width: '100%', background: 'none', border: 'none', borderTop: '1px solid var(--hero-line)', color: 'inherit', textAlign: 'left', cursor: 'pointer', marginTop: 6 }} onClick={() => navegar('financeiro')}>
-          <div>
-            <div className="score-label">Entrou</div>
-            <div className="score-value sm">{fmtBRLCurto(mes.entradas)}</div>
+      {/* Cabeçalho do dia e números principais */}
+      <div className="page-head">
+        <div className="grow">
+          <div className="eyebrow">
+            {DIAS_SEMANA_LONGO[d.getDay()]}, {d.getDate()} de {MESES_LONGO[d.getMonth()].toLowerCase()}
           </div>
-          <div>
-            <div className="score-label">Saiu</div>
-            <div className="score-value sm">{fmtBRLCurto(mes.saidas)}</div>
-          </div>
-          <div>
-            <div className="score-label">Sobrou</div>
-            <div className="score-value sm">{fmtBRLCurto(mes.resultado)}</div>
-          </div>
+          <h1 className="page-title">{saudacao()}</h1>
+        </div>
+      </div>
+      <div className="kpis">
+        <button className="kpi" onClick={() => abrirSheet(() => <FechamentoDia data={h} />)}>
+          <span className="kpi-label">Entrou hoje</span>
+          <span className="kpi-value tone-success">{fmtBRL(dia.entradas)}</span>
+          <span className="kpi-sub">{dia.saidas > 0 ? `Saiu ${fmtBRL(dia.saidas)}` : 'Toque para o resumo do dia'}</span>
         </button>
-      </section>
+        <button className="kpi" onClick={() => navegar('financeiro')}>
+          <span className="kpi-label">Resultado de {MESES_LONGO[d.getMonth()].toLowerCase()}</span>
+          <span className={`kpi-value ${mes.resultado < 0 ? 'tone-danger' : ''}`}>{fmtBRLCurto(mes.resultado)}</span>
+          <span className="kpi-sub">
+            Entrou {fmtBRLCurto(mes.entradas)} · saiu {fmtBRLCurto(mes.saidas)}
+          </span>
+        </button>
+        <button className="kpi" onClick={() => navegar('alunos', { filtro: 'atrasados' })}>
+          <span className="kpi-label">Em atraso</span>
+          <span className={`kpi-value ${valorAtraso > 0 ? 'tone-danger' : ''}`}>{fmtBRLCurto(valorAtraso)}</span>
+          <span className="kpi-sub">{paraCobrar.length + outrosReceber.length === 0 ? 'Ninguém devendo' : `${paraCobrar.length + outrosReceber.length} para cobrar`}</span>
+        </button>
+        <button className="kpi" onClick={() => navegar('financeiro', { aba: 'contas' })}>
+          <span className="kpi-label">Contas a pagar</span>
+          <span className={`kpi-value ${contas.some((c) => c.status === 'vencida') ? 'tone-danger' : ''}`}>{fmtBRLCurto(valorContas)}</span>
+          <span className="kpi-sub">{contas.length === 0 ? `Nada nos próximos ${aviso} dias` : `${contas.length} conta(s) · próximos ${aviso} dias`}</span>
+        </button>
+      </div>
 
+      <div className="dash">
+      <div className="dash-main">
       {/* 1. Cobrar */}
       <Grupo titulo="Para cobrar" qtd={paraCobrar.length + outrosReceber.length} alerta>
         {fila.length > 0 && (
-          <button className="opcao" style={{ marginBottom: 10, borderColor: 'var(--gold-line)', background: 'var(--gold-soft)' }} onClick={() => abrirSheet(() => <EnviarLembretes />)}>
-            <span className="icon-tile" style={{ background: '#25a35a', color: '#fff' }}>
+          <button className="opcao" style={{ marginBottom: 10 }} onClick={() => abrirSheet(() => <EnviarLembretes />)}>
+            <span className="icon-tile" style={{ color: 'var(--whats)' }}>
               <MessageCircle size={20} />
             </span>
             <span className="grow">
@@ -184,7 +189,7 @@ export function Inicio() {
               const data = ehAluguel ? x.a.data : x.e.data
               return (
                 <button key={x.tipo + (ehAluguel ? x.a.id : x.e.id)} className="list-item" onClick={() => abrirSheet(() => (ehAluguel ? <AluguelDetalhe id={x.a.id} /> : <ExtraDetalhe id={x.e.id} />))}>
-                  <div className="icon-tile" style={{ background: 'var(--gold-soft)', color: 'var(--gold-text)' }}>
+                  <div className="icon-tile">
                     {ehAluguel ? <CalendarDays size={18} /> : <Ticket size={18} />}
                   </div>
                   <div className="grow">
@@ -239,7 +244,7 @@ export function Inicio() {
           <div className="card list">
             {contas.map((c) => (
               <div key={c.conta.id + c.competencia} className="list-item">
-                <div className="icon-tile" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}>
+                <div className="icon-tile" style={{ color: c.status === 'vencida' ? 'var(--danger)' : undefined }}>
                   <CalendarClock size={18} />
                 </div>
                 <div className="grow">
@@ -257,6 +262,8 @@ export function Inicio() {
         )}
       </Grupo>
 
+      </div>
+      <div className="dash-side">
       {/* 3. Aulas */}
       {aulas.length > 0 && (
         <Grupo titulo="Aulas de hoje" qtd={aulas.length}>
@@ -289,7 +296,7 @@ export function Inicio() {
           <div className="card list">
             {sumidos.length > 0 && (
               <button className="list-item" onClick={() => abrirSheet(() => <SumidosSheet />)}>
-                <div className="icon-tile" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}>
+                <div className="icon-tile" style={{ color: 'var(--danger)' }}>
                   <HeartHandshake size={18} />
                 </div>
                 <div className="grow">
@@ -301,7 +308,7 @@ export function Inicio() {
             )}
             {voltas.map((a) => (
               <button key={a.id} className="list-item" onClick={() => abrirAluno(a.id)}>
-                <div className="icon-tile" style={{ background: 'var(--info-soft)', color: 'var(--info)' }}>
+                <div className="icon-tile">
                   <Play size={18} />
                 </div>
                 <div className="grow">
@@ -313,7 +320,7 @@ export function Inicio() {
             ))}
             {vagasComFila.map(({ turma, fila, vagas }) => (
               <button key={turma.id} className="list-item" onClick={() => abrirSheet(() => <TurmaDetalhe id={turma.id} />)}>
-                <div className="icon-tile" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}>
+                <div className="icon-tile">
                   <ListOrdered size={18} />
                 </div>
                 <div className="grow">
@@ -327,7 +334,7 @@ export function Inicio() {
             ))}
             {pedirBackup && (
               <button className="list-item" onClick={() => navegar('ajustes', { secao: 'backup' })}>
-                <div className="icon-tile" style={{ background: 'var(--gold-soft)', color: 'var(--gold-text)' }}>
+                <div className="icon-tile">
                   <HardDriveDownload size={18} />
                 </div>
                 <div className="grow">
@@ -339,7 +346,7 @@ export function Inicio() {
             )}
             {repPend.length > 0 && (
               <button className="list-item" onClick={() => navegar('aulas', { aba: 'reposicoes' })}>
-                <div className="icon-tile" style={{ background: 'var(--sea-soft)', color: 'var(--sea-text)' }}>
+                <div className="icon-tile">
                   <RotateCcw size={18} />
                 </div>
                 <div className="grow">
@@ -351,7 +358,7 @@ export function Inicio() {
             )}
             {expRetorno.length > 0 && (
               <button className="list-item" onClick={() => navegar('aulas', { aba: 'extras', filtro: 'retorno' })}>
-                <div className="icon-tile" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}>
+                <div className="icon-tile">
                   <Sparkles size={18} />
                 </div>
                 <div className="grow">
@@ -365,9 +372,12 @@ export function Inicio() {
         </Grupo>
       )}
 
+      </div>
+      </div>
+
       {state.turmas.length === 0 && (
         <button className="opcao" onClick={() => abrirSheet(() => <TurmaForm />)}>
-          <span className="icon-tile" style={{ background: 'var(--sea-soft)', color: 'var(--sea-text)' }}>
+          <span className="icon-tile">
             <Users size={20} />
           </span>
           <span className="grow">

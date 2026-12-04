@@ -1,31 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <linearGradient id="noite" x1="0" y1="0" x2="0.4" y2="1">
-      <stop offset="0" stop-color="#145057"/>
-      <stop offset="0.6" stop-color="#0a262a"/>
-      <stop offset="1" stop-color="#061518"/>
-    </linearGradient>
-    <linearGradient id="areia" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#f3d394"/>
-      <stop offset="1" stop-color="#c99442"/>
-    </linearGradient>
-    <radialGradient id="luz" cx="0.78" cy="0.18" r="0.6">
-      <stop offset="0" stop-color="#e3b867" stop-opacity="0.45"/>
-      <stop offset="1" stop-color="#e3b867" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect width="512" height="512" rx="116" fill="url(#noite)"/>
-  <rect width="512" height="512" rx="116" fill="url(#luz)"/>
-  <path d="M0 384 Q140 344 270 362 T512 350 V396 Q512 512 396 512 H116 Q0 512 0 396 Z" fill="url(#areia)"/>
-  <rect x="84" y="222" width="344" height="9" rx="4.5" fill="#f3eee4" opacity=".92"/>
-  <rect x="95" y="222" width="8" height="146" rx="4" fill="#f3eee4" opacity=".92"/>
-  <rect x="409" y="222" width="8" height="146" rx="4" fill="#f3eee4" opacity=".92"/>
-  <g stroke="#f3eee4" stroke-width="3" opacity=".35">
-    <line x1="103" y1="246" x2="409" y2="246"/>
-    <line x1="103" y1="268" x2="409" y2="268"/>
-  </g>
-  <g transform="translate(232 70) scale(5.667)" fill="none" stroke="#0a262a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="12" cy="12" r="10" fill="#f6f1e7"/>
+  <rect width="512" height="512" rx="116" fill="#14181f"/>
+  <g transform="translate(256 256) scale(13.2) translate(-12 -12)" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="10"/>
     <path d="M11.1 7.1a16.55 16.55 0 0 1 10.9 4"/>
     <path d="M12 12a12.6 12.6 0 0 1-8.7 5"/>
     <path d="M16.8 13.6a16.55 16.55 0 0 1-9 7.5"/>

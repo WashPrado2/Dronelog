@@ -118,10 +118,10 @@ export function Bloqueio({ modo, tamanho = 4, nomeArena, onLiberar, onEsqueci })
   const titulo = modo === 'entrar' ? 'Área do proprietário' : primeira ? 'Confirme a senha' : 'Crie sua senha'
   const sub =
     modo === 'entrar'
-      ? 'Digite sua senha para abrir agenda, alunos e caixa.'
+      ? 'Digite sua senha para abrir alunos, aulas e caixa.'
       : primeira
         ? 'Digite a mesma senha mais uma vez.'
-        : 'Só quem tiver esta senha abre o app da arena. Seus clientes usam outro link, só para reservar.'
+        : 'Só quem tiver esta senha abre o app da arena. No computador, dá para digitar os números no teclado.'
 
   return (
     <div className="lock">
