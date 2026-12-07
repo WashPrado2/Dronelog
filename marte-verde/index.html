@@ -47,19 +47,29 @@ button{font-family:inherit;color:inherit}
 .cred .rate{font:600 .9rem/1 var(--ui);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .iconbtn{width:40px;height:40px;flex:none;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);display:grid;place-items:center;cursor:pointer;padding:0}
 .iconbtn svg{width:20px;height:20px}
-.chips{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:6px;margin-top:8px}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
 .chip{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:6px 8px;
   font:700 .92rem/1 var(--display);font-variant-numeric:tabular-nums;min-width:0;white-space:nowrap}
 .chip svg{width:16px;height:16px;flex:none}
 .chip.bad{border-color:rgba(255,122,106,.7);color:var(--danger)}
-.chip .tb{flex:1;height:6px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;min-width:20px}
-.chip .tb i{display:block;height:100%;background:var(--life);border-radius:4px}
+.chip .lbl{font:600 .75rem/1 var(--ui);color:var(--muted)}
+.goal{margin-top:8px;display:grid;grid-template-columns:auto 1fr auto;gap:3px 8px;align-items:center;background:rgba(92,214,164,.10);
+  border:1px solid rgba(92,214,164,.38);border-radius:12px;padding:8px 10px}
+.goal svg{width:18px;height:18px;display:block}
+.goal .gt{font:700 .92rem/1.2 var(--ui);min-width:0}
+.goal .gp{font:700 1.1rem/1 var(--display);color:var(--life);font-variant-numeric:tabular-nums}
+.gbar{grid-column:1/-1;position:relative;height:8px;border-radius:5px;background:rgba(255,255,255,.12);margin-top:3px}
+.gbar i{display:block;height:100%;background:var(--life);border-radius:5px;min-width:2px}
+.gbar b{position:absolute;top:-3px;width:2px;height:14px;background:var(--cream);border-radius:1px}
+.goal .gs{grid-column:1/-1;font:600 .8rem/1.3 var(--ui);color:var(--muted)}
 .warn{font:600 .86rem/1.3 var(--ui);color:var(--cream);background:rgba(120,30,24,.86);border:1px solid rgba(255,122,106,.55);border-radius:12px;padding:7px 11px}
 .mission{display:flex;align-items:center;gap:10px;text-align:left;width:100%;box-sizing:border-box;cursor:pointer;
   background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:8px 12px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .mission .ml{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
 .mission .k{font:700 .68rem/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-.mission .t{font:600 .92rem/1.25 var(--ui)}
+.mission .t{font:700 .95rem/1.25 var(--ui)}
+.mission .why{font:500 .82rem/1.3 var(--ui);color:var(--muted)}
+.mission .why:empty{display:none}
 .mission .r{font:700 .95rem/1 var(--display);color:var(--amber);white-space:nowrap;display:flex;align-items:center;gap:4px}
 .mission .r svg{width:15px;height:15px}
 .mission.done{background:var(--life);color:var(--life-ink);border-color:transparent;animation:pulse 1.4s ease-in-out infinite}
@@ -95,6 +105,8 @@ button{font-family:inherit;color:inherit}
 .card.lock{opacity:.5;cursor:default}
 .card.lock .cs{color:var(--muted)}
 .badge{position:absolute;top:8px;right:8px;font:700 .72rem/1 var(--display);letter-spacing:.04em;background:var(--life);color:var(--life-ink);border-radius:7px;padding:4px 6px 3px}
+.card.rec{border-color:var(--amber);box-shadow:inset 0 0 0 2px rgba(244,185,64,.55)}
+.tag-rec{position:absolute;top:8px;left:8px;font:700 .68rem/1 var(--display);letter-spacing:.08em;text-transform:uppercase;background:var(--amber);color:#3A2705;border-radius:7px;padding:4px 6px 3px}
 .stats{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:4px 0 12px;font:600 .95rem/1.25 var(--ui)}
 .stats dt{color:var(--muted);font-weight:600}
 .stats dd{margin:0;font-variant-numeric:tabular-nums}
@@ -117,6 +129,9 @@ button{font-family:inherit;color:inherit}
 .mcard p{margin:0;font:500 1rem/1.45 var(--ui);color:var(--muted)}
 .mcard .big{font:700 1.5rem/1.2 var(--display);color:var(--amber)}
 .mcard .btn{margin-top:6px}
+.mcard b{color:var(--cream)}
+.mcard ol{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:7px;font:500 1rem/1.4 var(--ui);color:var(--muted)}
+.mcard ol li::marker{color:var(--life);font-weight:800}
 @media (orientation:landscape) and (max-height:560px){
   #hud{right:auto;width:330px;margin:0}
   .cred b{font-size:1.45rem}
@@ -138,14 +153,18 @@ button{font-family:inherit;color:inherit}
         <button class="iconbtn" id="btnMenu" type="button" aria-label="Menu"><span data-icon="menu"></span></button>
       </div>
       <div class="chips">
-        <div class="chip" id="cE" title="Energia usada / produzida"><span data-icon="bolt"></span><span id="hE">0/0</span></div>
-        <div class="chip" id="cP" title="Colonos / vagas em casas"><span data-icon="person"></span><span id="hP">0/0</span></div>
-        <div class="chip" title="Terraformação"><span data-icon="leaf"></span><span id="hT">0%</span><span class="tb"><i id="hTb" style="width:0%"></i></span></div>
+        <div class="chip" id="cE" title="Energia usada / produzida"><span data-icon="bolt"></span><span id="hE">0/0</span><span class="lbl">energia</span></div>
+        <div class="chip" id="cP" title="Colonos / moradia"><span data-icon="person"></span><span id="hP">0/0</span><span class="lbl">colonos</span></div>
+      </div>
+      <div class="goal" id="goal">
+        <span data-icon="leaf"></span><span class="gt">Objetivo: deixar Marte verde</span><b class="gp" id="hT">0%</b>
+        <span class="gbar"><i id="hTb" style="width:0%"></i><b id="gMark" hidden></b></span>
+        <span class="gs" id="gSub"></span>
       </div>
     </div>
     <div class="warn" id="warn" hidden></div>
     <button class="mission" id="mission" type="button">
-      <span class="ml"><span class="k" id="mK">Missão</span><span class="t" id="mT"></span></span>
+      <span class="ml"><span class="k" id="mK">Missão</span><span class="t" id="mT"></span><span class="why" id="mW"></span></span>
       <span class="r" id="mR"></span>
     </button>
   </header>
@@ -200,25 +219,25 @@ const B={
   habitat:{n:'Habitat',c:30,e:-1,cap:6,d:'Casa pra 6 colonos. Mais colonos, mais vagas preenchidas.'},
   mine:{n:'Mina',c:40,e:-2,jobs:2,inc:2,dep:'ore',d:'+2 créditos/s. Rende o dobro em depósito de minério.'},
   ice:{n:'Extrator de gelo',c:90,e:-2,jobs:2,inc:4,dep:'ice',u:{pop:10},d:'+4 créditos/s. Rende o dobro em gelo.'},
-  farm:{n:'Estufa',c:160,e:-2,jobs:3,ter:0.008,u:{pop:16},d:'Terraforma o planeta. +50% ao lado de extrator de gelo.'},
-  lab:{n:'Laboratório',c:400,e:-3,jobs:3,u:{terra:1},d:'+20% de produção pras construções vizinhas.'},
-  terra:{n:'Terraformador',c:900,e:-6,jobs:4,ter:0.05,u:{terra:4},d:'Terraforma rápido. Gasta muita energia.'},
-  port:{n:'Porto espacial',c:2500,e:-4,jobs:4,inc:30,u:{terra:10},d:'+30 créditos/s com o comércio com a Terra.'},
-  park:{n:'Parque',c:1500,e:0,jobs:1,ter:0.02,u:{terra:25},d:'+3 colonos em cada habitat vizinho. Terraforma.'},
+  farm:{n:'Estufa',c:80,e:-2,jobs:2,ter:0.02,rad:1,d:'Deixa verde o chão em volta dela. Esverdeia mais rápido ao lado de extrator de gelo.'},
+  lab:{n:'Laboratório',c:400,e:-3,jobs:3,u:{pop:16},d:'+20% pras construções vizinhas: mais créditos e mais verde.'},
+  terra:{n:'Terraformador',c:900,e:-6,jobs:4,ter:0.03,rad:2,u:{terra:5},d:'Esverdeia uma área grande em volta. Gasta muita energia.'},
+  port:{n:'Porto espacial',c:2500,e:-4,jobs:4,inc:30,u:{terra:12},d:'+30 créditos/s com o comércio com a Terra.'},
+  park:{n:'Parque',c:1500,e:0,jobs:1,ter:0.015,rad:1,u:{terra:25},d:'+3 colonos em cada habitat vizinho. Esverdeia em volta.'},
   fusion:{n:'Usina de fusão',c:20000,e:60,jobs:6,u:{terra:40},d:'+60 de energia.'}
 };
-const ORDER=['solar','habitat','mine','ice','farm','lab','terra','port','park','fusion'];
+const ORDER=['solar','mine','habitat','farm','ice','lab','terra','port','park','fusion'];
 const PRODUCERS=new Set(['mine','ice','farm','terra','port','park']);
 const MAXL=10;
 const MILES=[
-  {p:1,t:'Primeiro sinal de vida',d:'Os líquens das estufas sobreviveram do lado de fora. Laboratório liberado.'},
-  {p:4,t:'A atmosfera engrossa',d:'O ar ainda não dá pra respirar, mas já segura calor. Terraformador liberado.'},
-  {p:10,t:'Céu mais limpo',d:'A poeira assentou e foguetes já pousam com segurança. Porto espacial liberado.'},
-  {p:25,t:'Primeira chuva',d:'Choveu em Marte pela primeira vez. Lagos começam a se formar. Parque liberado.'},
-  {p:40,t:'Rios correm',d:'A água desce pelos vales. Usina de fusão liberada.'},
-  {p:60,t:'Florestas',d:'Árvores crescem sozinhas fora das cúpulas.'},
-  {p:80,t:'Céu azul',d:'O céu de Marte ficou azul como o da Terra.'},
-  {p:100,t:'Marte Verde',d:'Você transformou um deserto vermelho num planeta vivo. A colônia continua crescendo.'}
+  {p:1,s:'primeiro verde',t:'O primeiro verde',d:'Um pedaço de Marte ficou verde pela primeira vez. Continue: o objetivo é cobrir a ilha inteira.'},
+  {p:5,s:'libera o Terraformador',t:'A atmosfera engrossa',d:'O ar já segura calor. Terraformador liberado: ele esverdeia uma área bem maior.'},
+  {p:12,s:'libera o Porto espacial',t:'Céu mais limpo',d:'A poeira assentou e foguetes já pousam. Porto espacial liberado.'},
+  {p:25,s:'primeira chuva',t:'Primeira chuva',d:'Choveu em Marte! Lagos começam a se formar. Parque liberado.'},
+  {p:40,s:'libera a Usina de fusão',t:'Rios correm',d:'A água desce pelos vales. Usina de fusão liberada.'},
+  {p:60,s:'florestas',t:'Florestas',d:'Árvores crescem sozinhas nos terrenos verdes.'},
+  {p:80,s:'céu azul',t:'Céu azul',d:'O céu de Marte ficou azul como o da Terra.'},
+  {p:100,s:'vitória',t:'Marte Verde!',d:'Você cumpriu o objetivo: a ilha inteira está verde.'}
 ];
 
 /* ---------- mapa ---------- */
@@ -233,7 +252,7 @@ const EXPAND=[0,0,0,250,2000,12000,80000];
 /* ---------- estado salvo ---------- */
 const KEY='marteVerde.v1';
 function freshState(){
-  const s={v:1,seed:(Math.random()*1e9)|0,credits:60,pop:4,maxPop:4,terra:0,radius:2,tiles:{},mi:0,gen:null,miles:[],muted:false,intro:false,
+  const s={v:2,green:new Array(N*N).fill(0),seed:(Math.random()*1e9)|0,credits:60,pop:4,maxPop:4,terra:0,radius:2,tiles:{},mi:0,gen:null,miles:[],muted:false,intro:false,
     lastSeen:Date.now(),started:Date.now(),stats:{built:0,up:0,earned:0}};
   s.tiles[key(CEN,CEN)]={t:'base',l:1};
   return s;
@@ -252,7 +271,9 @@ function buildDeposits(){
   if(!near('ice')) DEP[key(CEN-1,CEN+2)]='ice';
 }
 function load(){
-  try{ const raw=localStorage.getItem(KEY); if(raw){ const d=JSON.parse(raw); if(d&&d.v===1&&d.tiles){ S=Object.assign(freshState(),d); S.stats=Object.assign({built:0,up:0,earned:0},d.stats||{}); } } }catch(e){}
+  try{ const raw=localStorage.getItem(KEY); if(raw){ const d=JSON.parse(raw); if(d&&(d.v===1||d.v===2)&&d.tiles){ S=Object.assign(freshState(),d); S.stats=Object.assign({built:0,up:0,earned:0},d.stats||{});
+      if(!Array.isArray(S.green)||S.green.length!==N*N) S.green=new Array(N*N).fill(clamp((d.terra||0)/100,0,1));
+      if(d.v===1){ S.mi=0; S.gen=null; S.intro=false; S.miles=S.miles.filter(p=>p<=S.terra); } S.v=2; } } }catch(e){}
   buildDeposits();
 }
 function persist(){ S.lastSeen=Date.now(); try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} }
@@ -264,9 +285,11 @@ const countOf=t=>{ let n=0; for(const k in S.tiles) if(S.tiles[k].t===t) n++; re
 const buildCost=t=>Math.round(B[t].c*Math.pow(1.18,countOf(t)));
 const upCost=b=>Math.round(B[b.t].c*1.2*Math.pow(1.9,b.l));
 const isOpen=t=>{ const u=B[t].u; if(!u) return true; if(u.pop) return S.maxPop>=u.pop; return S.terra>=u.terra; };
-const reqText=t=>{ const u=B[t].u; return u.pop?`Libera com ${u.pop} colonos`:`Libera com ${u.terra}% de terraformação`; };
-const terraDiv=()=>Math.pow(1+S.terra/10,1.6);
-let D={eProd:0,eUse:0,cap:0,jobs:0,baseInc:0,inc:0,ter:0,per:{},eff:1,eR:1,staff:1,income:0,terraRate:0};
+const reqText=t=>{ const u=B[t].u; return u.pop?`Libera com ${u.pop} colonos`:`Libera com ${u.terra}% de Marte verde`; };
+const greenCount=()=>{ let n=0; for(const v of S.green) if(v>=0.98) n++; return n; };
+const maxGreen=()=>{ let m=0; for(const v of S.green) if(v>m) m=v; return m; };
+let diffT=0, newGreen=[];
+let D={greeners:[],eProd:0,eUse:0,cap:0,jobs:0,baseInc:0,inc:0,ter:0,per:{},eff:1,eR:1,staff:1,income:0,terraRate:0};
 
 function buildingOut(i,j,b){
   const d=B[b.t], m=Math.pow(1.6,b.l-1);
@@ -290,7 +313,7 @@ function buildingOut(i,j,b){
   };
 }
 function recalc(){
-  let eProd=0,eUse=0,cap=0,jobs=0,baseInc=0,inc=0,ter=0; const per={};
+  let eProd=0,eUse=0,cap=0,jobs=0,baseInc=0,inc=0,ter=0; const per={}, greeners=[];
   for(const k in S.tiles){
     const [i,j]=k.split(',').map(Number), b=S.tiles[k], o=buildingOut(i,j,b);
     per[k]=o;
@@ -298,8 +321,9 @@ function recalc(){
     cap+=o.cap; jobs+=o.jobs;
     if(b.t==='base') baseInc+=o.inc; else inc+=o.inc;
     ter+=o.ter;
+    if(o.ter>0) greeners.push({i,j,pow:o.ter,rad:(B[b.t].rad||1)+(b.l>=5?1:0)});
   }
-  Object.assign(D,{eProd,eUse,cap,jobs,baseInc,inc,ter,per});
+  Object.assign(D,{eProd,eUse,cap,jobs,baseInc,inc,ter,per,greeners});
   liveRates();
 }
 function liveRates(){
@@ -317,39 +341,62 @@ function step(dt,offline){
   const mul=offline?0.5:1;
   const earn=D.income*dt*mul;
   S.credits+=earn; S.stats.earned+=earn;
-  S.terra=Math.min(100,S.terra+D.terraRate*dt*mul/terraDiv());
+  // estufas e terraformadores esverdeiam os terrenos em volta
+  const g=S.green, ge=D.eff*mul;
+  if(ge>0) for(const q of D.greeners){
+    for(let di=-q.rad;di<=q.rad;di++) for(let dj=-q.rad;dj<=q.rad;dj++){
+      const i=q.i+di, j=q.j+dj; if(!inMap(i,j)) continue;
+      const k=i*N+j; if(g[k]>=1) continue;
+      const f=1-Math.max(Math.abs(di),Math.abs(dj))/(q.rad+1), before=g[k];
+      g[k]=Math.min(1,g[k]+q.pow*f*ge*dt);
+      if(!offline&&before<0.98&&g[k]>=0.98) newGreen.push(k);
+    }
+  }
+  // o verde se espalha devagar pros vizinhos
+  diffT+=dt;
+  if(diffT>=0.5){
+    const t=diffT; diffT=0; const add=new Array(N*N).fill(0);
+    for(let i=0;i<N;i++) for(let j=0;j<N;j++){ const k=i*N+j; if(g[k]>=1) continue; let sm=0; for(const [a,c] of nb4(i,j)) sm+=g[a*N+c]; add[k]=0.0025*(sm/4)*t*mul; }
+    for(let k=0;k<N*N;k++) if(add[k]>0){ const before=g[k]; g[k]=Math.min(1,g[k]+add[k]); if(!offline&&before<0.98&&g[k]>=0.98) newGreen.push(k); }
+  }
+  let sum=0; for(const v of g) sum+=v;
+  S.terra=Math.min(100,sum/(N*N)*100); if(S.terra>99.95) S.terra=100;
 }
 
 /* ---------- missões ---------- */
 const maxLevel=()=>{ let m=0; for(const k in S.tiles) m=Math.max(m,S.tiles[k].l); return m; };
 const labNextTo=t=>Object.keys(S.tiles).some(k=>{ if(S.tiles[k].t!=='lab') return false; const [i,j]=k.split(',').map(Number); return nb4(i,j).some(([a,c])=>{ const o=tileAt(a,c); return o&&o.t===t; }); });
+const nearestEmpty=pred=>{ let best=null,bd=1e9; for(let i=0;i<N;i++) for(let j=0;j<N;j++){ if(!unlockedTile(i,j)||tileAt(i,j)||!pred(i,j)) continue; const d=Math.abs(i-CEN)+Math.abs(j-CEN)+(i<CEN||j<CEN?0.5:0); if(d<bd){ bd=d; best={i,j}; } } return best; };
+const firstOf=t=>{ for(const k in S.tiles) if(S.tiles[k].t===t){ const [i,j]=k.split(',').map(Number); return {i,j}; } return null; };
+const hasOn=(t,dep)=>Object.keys(S.tiles).some(k=>S.tiles[k].t===t&&DEP[k]===dep);
+const plain=(i,j)=>!DEP[key(i,j)];
 const MISSIONS=[
-  {t:'Construa um painel solar',ok:()=>countOf('solar')>=1,r:20},
-  {t:'Construa uma mina num depósito de minério',ok:()=>Object.keys(S.tiles).some(k=>S.tiles[k].t==='mine'&&DEP[k]==='ore'),r:40},
-  {t:'Construa um habitat',ok:()=>countOf('habitat')>=1,r:40},
-  {t:'Tenha 10 colonos',ok:()=>Math.floor(S.pop)>=10,r:60,p:()=>`${Math.floor(S.pop)}/10`},
-  {t:'Construa um extrator de gelo',ok:()=>countOf('ice')>=1,r:90},
-  {t:'Melhore uma construção pro nível 2',ok:()=>maxLevel()>=2,r:120},
-  {t:'Construa uma estufa ao lado de um extrator',ok:()=>Object.keys(S.tiles).some(k=>{ if(S.tiles[k].t!=='farm') return false; const [i,j]=k.split(',').map(Number); return nb4(i,j).some(([a,c])=>{ const o=tileAt(a,c); return o&&o.t==='ice'; }); }),r:180},
-  {t:'Chegue a 1% de terraformação',ok:()=>S.terra>=1,r:250,p:()=>fmtPct(S.terra)},
-  {t:'Expanda o território',ok:()=>S.radius>=3,r:400},
-  {t:'Construa um laboratório ao lado de uma mina',ok:()=>labNextTo('mine'),r:600},
-  {t:'Chegue a 4% de terraformação',ok:()=>S.terra>=4,r:900,p:()=>fmtPct(S.terra)},
-  {t:'Construa um terraformador',ok:()=>countOf('terra')>=1,r:1500}
+  {t:'Construa um painel solar',w:'Tudo na colônia gasta energia. O painel produz energia.',ok:()=>countOf('solar')>=1,r:20,hint:'solar',at:()=>nearestEmpty(plain)},
+  {t:'Construa uma mina no minério (pedras escuras)',w:'A mina dá créditos, o dinheiro do jogo. No minério ela rende o dobro.',ok:()=>hasOn('mine','ore'),r:40,hint:'mine',at:()=>nearestEmpty((i,j)=>DEP[key(i,j)]==='ore')},
+  {t:'Construa um habitat',w:'Os colonos moram no habitat e trabalham nas construções.',ok:()=>countOf('habitat')>=1,r:40,hint:'habitat',at:()=>nearestEmpty(plain)},
+  {t:'Construa uma estufa',w:'A estufa deixa o chão verde em volta. Esse é o objetivo do jogo!',ok:()=>countOf('farm')>=1,r:60,hint:'farm',at:()=>nearestEmpty(plain)},
+  {t:'Deixe o primeiro terreno verde',w:'Espere um pouco e veja o verde nascer em volta da estufa.',ok:()=>greenCount()>=1,r:80,p:()=>Math.round(maxGreen()*100)+'%'},
+  {t:'Melhore a mina pro nível 2',w:'Toque numa construção pra melhorar. Ela rende 60% a mais.',ok:()=>Object.keys(S.tiles).some(k=>S.tiles[k].t==='mine'&&S.tiles[k].l>=2),r:100,hint:'up',at:()=>firstOf('mine')},
+  {t:'Tenha 12 colonos',w:'Construa mais habitats: mais gente pra trabalhar.',ok:()=>Math.floor(S.pop)>=12,r:120,p:()=>`${Math.floor(S.pop)}/12`},
+  {t:'Construa um extrator no gelo (manchas brancas)',w:'Dá créditos e, ao lado de uma estufa, faz ela esverdear mais rápido.',ok:()=>countOf('ice')>=1,r:150,hint:'ice',at:()=>nearestEmpty((i,j)=>DEP[key(i,j)]==='ice')},
+  {t:'Deixe 5% de Marte verde',w:'Construa mais estufas nas partes ainda vermelhas.',ok:()=>S.terra>=5,r:250,p:()=>fmtPct(S.terra)},
+  {t:'Expanda o território',w:'Toque fora da linha tracejada pra levar o verde mais longe.',ok:()=>S.radius>=3,r:400,hint:'expand',at:()=>inMap(CEN+S.radius+1,CEN)?{i:CEN+S.radius+1,j:CEN}:null},
+  {t:'Construa um terraformador',w:'Ele esverdeia uma área bem maior que a estufa.',ok:()=>countOf('terra')>=1,r:800,hint:'terra',at:()=>nearestEmpty(()=>true)},
+  {t:'Deixe 25% de Marte verde',w:'Com 25% chove em Marte pela primeira vez.',ok:()=>S.terra>=25,r:1500,p:()=>fmtPct(S.terra)}
 ];
 function niceNum(x){ const p=Math.pow(10,Math.floor(Math.log10(Math.max(1,x)))); return Math.ceil(x/p*2)/2*p; }
 function makeGen(){
   const k=S.mi%4, inc=Math.max(5,D.income);
-  if(k===0){ const n=niceNum(inc*1.8); return {kind:'inc',n,t:`Produza ${fmt(n)} créditos por segundo`,r:Math.round(inc*80)}; }
-  if(k===1){ const n=Math.floor(S.pop)+12; return {kind:'pop',n,t:`Tenha ${n} colonos`,r:Math.round(inc*70)}; }
-  if(k===2){ const n=Math.min(100,Math.floor(S.terra)+(S.terra<20?2:S.terra<60?4:3)); return {kind:'terra',n,t:`Chegue a ${n}% de terraformação`,r:Math.round(inc*120)}; }
-  return {kind:'up',n:S.stats.up+3,t:'Faça 3 melhorias',r:Math.round(inc*90),s:S.stats.up};
+  if(k===0){ const n=niceNum(inc*1.8); return {kind:'inc',n,t:`Produza ${fmt(n)} créditos por segundo`,w:'Construa e melhore minas, extratores e portos.',r:Math.round(inc*80)}; }
+  if(k===1){ const n=Math.floor(S.pop)+12; return {kind:'pop',n,t:`Tenha ${n} colonos`,w:'Construa habitats e parques.',r:Math.round(inc*70)}; }
+  if(k===2){ const n=Math.min(100,Math.floor(S.terra)+(S.terra<20?2:S.terra<60?4:3)); return {kind:'terra',n,t:`Deixe ${n}% de Marte verde`,w:'Espalhe estufas e terraformadores pelas partes vermelhas.',r:Math.round(inc*120)}; }
+  return {kind:'up',n:S.stats.up+3,t:'Faça 3 melhorias',w:'Toque nas construções e melhore.',r:Math.round(inc*90),s:S.stats.up};
 }
 function mission(){
   if(S.mi<MISSIONS.length) return MISSIONS[S.mi];
   if(!S.gen) S.gen=makeGen();
   const g=S.gen;
-  return {t:g.t,r:g.r,
+  return {t:g.t,r:g.r,w:g.w,
     ok:()=>g.kind==='inc'?D.income>=g.n:g.kind==='pop'?Math.floor(S.pop)>=g.n:g.kind==='terra'?S.terra>=g.n:S.stats.up>=g.n,
     p:()=>g.kind==='inc'?`${fmtRate(D.income)}/${fmt(g.n)}`:g.kind==='pop'?`${Math.floor(S.pop)}/${g.n}`:g.kind==='terra'?fmtPct(S.terra):`${S.stats.up-g.s}/3`};
 }
@@ -357,7 +404,7 @@ function claimMission(){
   const m=mission(); if(!m.ok()) return;
   S.credits+=m.r; sfx.mission(); toast(`Missão cumprida! +${fmt(m.r)} créditos`);
   floatAt(CEN,CEN,`+${fmt(m.r)}`,'#F4B940',40);
-  S.mi++; S.gen=null; persist(); updateHud(true);
+  S.mi++; S.gen=null; persist(); updateHud(); updateMission();
 }
 
 /* ---------- som ---------- */
@@ -373,6 +420,7 @@ const sfx={
   err:()=>tone(180,140,0.18,'square',0.06),
   tap:()=>tone(720,0,0.04,'triangle',0.05),
   expand:()=>{ noise(0.6,0.2,300); [392,523,659,784].forEach((f,i)=>tone(f,0,0.3,'sine',0.09,i*0.1)); },
+  green:()=>tone(880,1320,0.16,'sine',0.05),
   mile:()=>[523,659,784,1046,1318].forEach((f,i)=>tone(f,0,0.4,'sine',0.08,i*0.12))
 };
 
@@ -582,9 +630,10 @@ const toWorld=(sx,sy)=>[(sx-VW/2)/cam.z+cam.x,(sy-VH/2)/cam.z+cam.y];
 const tileXY=(i,j)=>[(i-j)*TW/2,(i+j)*TH/2];
 
 /* ---------- efeitos ---------- */
-let parts=[], floats=[], anims={}, capsule=null, capsuleT=rand(22,40), rainT=0, sel=null, prodT={}, time=0;
+let TARGET=null, parts=[], floats=[], anims={}, capsule=null, capsuleT=rand(22,40), rainT=0, sel=null, prodT={}, time=0;
 function floatAt(i,j,text,color,lift){ const [x,y]=tileXY(i,j); floats.push({x,y:y-(lift||30),text,color,life:1.4}); }
 function puff(i,j,n,color){ const [x,y]=tileXY(i,j); for(let k=0;k<n;k++){ const a=rand(0,TAU); parts.push({x:x+Math.cos(a)*14,y:y+Math.sin(a)*7,vx:Math.cos(a)*rand(10,40),vy:-rand(10,40),r:rand(3,7),life:rand(0.6,1.1),max:1.1,c:color||'rgba(150,90,60,',grow:6}); } }
+function greenSpark(i,j){ const [x,y]=tileXY(i,j); for(let k=0;k<8;k++){ const a=rand(0,TAU); parts.push({x:x+Math.cos(a)*10,y:y+Math.sin(a)*5,vx:Math.cos(a)*rand(10,30),vy:-rand(20,50),r:rand(1.5,3),life:0.9,max:0.9,c:'rgba(120,235,170,',grow:0}); } }
 function sparkle(i,j){ const [x,y]=tileXY(i,j); for(let k=0;k<14;k++){ const a=rand(0,TAU); parts.push({x,y:y-20,vx:Math.cos(a)*rand(30,80),vy:Math.sin(a)*rand(30,80)-30,r:rand(1.5,3),life:0.8,max:0.8,c:'rgba(244,185,64,',grow:0}); } }
 
 /* ---------- cores do planeta ---------- */
@@ -630,16 +679,16 @@ function render(){
   }
   // chão
   for(let i=0;i<N;i++) for(let j=0;j<N;j++){
-    const [x,y]=tileXY(i,j), lk=!unlockedTile(i,j), n=hash2(i,j,7)*0.08-0.04;
-    poly(ctx,[[x,y-TH/2],[x+TW/2,y],[x,y+TH/2],[x-TW/2,y]],rgb(grd,n+(lk?-0.2:0)));
+    const [x,y]=tileXY(i,j), lk=!unlockedTile(i,j), n=hash2(i,j,7)*0.08-0.04, gv=S.green[i*N+j];
+    poly(ctx,[[x,y-TH/2],[x+TW/2,y],[x,y+TH/2],[x-TW/2,y]],rgb(groundRGB(gv*100),n+(lk?-0.16:0)));
     if(!lk){ ctx.strokeStyle='rgba(40,16,8,0.16)'; ctx.lineWidth=0.8; ctx.stroke(); }
-    else if(T>=25&&hash2(i,j,3)<0.2){
-      const f=smooth(25,55,T); ctx.fillStyle='rgba(70,140,200,0.9)'; ctx.beginPath(); ctx.ellipse(x,y,TW*0.36*f,TH*0.36*f,0,0,TAU); ctx.fill();
+    else if(T>=25&&hash2(i,j,3)<0.2&&gv>0.7){
+      const f=smooth(25,50,T)*smooth(0.7,1,gv); ctx.fillStyle='rgba(70,140,200,0.9)'; ctx.beginPath(); ctx.ellipse(x,y,TW*0.36*f,TH*0.36*f,0,0,TAU); ctx.fill();
       ctx.fillStyle='rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.ellipse(x-4*f,y-2*f,TW*0.12*f,TH*0.07*f,0,0,TAU); ctx.fill();
     }
     const dep=DEP[key(i,j)];
     if(dep==='ice'&&!tileAt(i,j)){
-      if(T<25){ ctx.fillStyle='rgba(240,248,255,0.85)'; for(const [du,dv,s] of [[-0.15,-0.1,7],[0.12,0.05,5],[-0.02,0.18,4]]){ const [px,py]=P3(du,dv,0); ctx.beginPath(); ctx.ellipse(x+px,y+py,s*1.6,s*0.8,0,0,TAU); ctx.fill(); } }
+      if(gv<0.5){ ctx.fillStyle='rgba(240,248,255,0.85)'; for(const [du,dv,s] of [[-0.15,-0.1,7],[0.12,0.05,5],[-0.02,0.18,4]]){ const [px,py]=P3(du,dv,0); ctx.beginPath(); ctx.ellipse(x+px,y+py,s*1.6,s*0.8,0,0,TAU); ctx.fill(); } }
       else { ctx.fillStyle='rgba(90,165,225,0.95)'; ctx.beginPath(); ctx.ellipse(x,y,TW*0.25,TH*0.25,0,0,TAU); ctx.fill(); ctx.strokeStyle='rgba(240,248,255,0.8)'; ctx.lineWidth=1.2; ctx.stroke(); }
     }
   }
@@ -651,6 +700,10 @@ function render(){
   // seleção
   if(sel){ const [x,y]=tileXY(sel.i,sel.j), pz=0.5+0.5*Math.sin(time*5);
     poly(ctx,[[x,y-TH/2],[x+TW/2,y],[x,y+TH/2],[x-TW/2,y]],`rgba(255,244,225,${0.18+0.12*pz})`,'rgba(255,244,225,0.95)',2); }
+  // área que a construção selecionada esverdeia
+  if(sheetKind==='building'&&sel){ const sb=tileAt(sel.i,sel.j); if(sb&&B[sb.t].ter){ const rad=(B[sb.t].rad||1)+(sb.l>=5?1:0);
+    for(let di=-rad;di<=rad;di++) for(let dj=-rad;dj<=rad;dj++){ const i=sel.i+di,j=sel.j+dj; if(!inMap(i,j)) continue; const [x,y]=tileXY(i,j); poly(ctx,[[x,y-TH/2],[x+TW/2,y],[x,y+TH/2],[x-TW/2,y]],'rgba(92,214,164,0.22)'); }
+    poly(ctx,[W2([sel.i-rad-0.5,sel.j-rad-0.5]),W2([sel.i+rad+0.5,sel.j-rad-0.5]),W2([sel.i+rad+0.5,sel.j+rad+0.5]),W2([sel.i-rad-0.5,sel.j+rad+0.5])],null,'rgba(150,245,195,0.95)',1.5/cam.z+0.8); } }
   // objetos, de trás pra frente
   for(let d=0;d<=2*(N-1);d++){
     for(let i=Math.max(0,d-N+1);i<=Math.min(N-1,d);i++){
@@ -661,13 +714,13 @@ function render(){
         if(a!=null&&a<1){ const e=1-Math.pow(1-a,3); ctx.globalAlpha=clamp(a*2,0,1); ctx.scale(1,Math.max(0.05,e)); }
         drawBuilding(ctx,b.t,b.l,time,hash2(i,j,11));
       } else {
-        const dep=DEP[k], lk=!unlockedTile(i,j);
+        const dep=DEP[k], lk=!unlockedTile(i,j), gv=S.green[i*N+j];
         if(dep==='ore'){ rock(ctx,-0.12,-0.08,1.1,'#4E3F3D','#382D2C'); rock(ctx,0.14,0.04,0.8,'#564644','#3E3231'); rock(ctx,-0.02,0.2,0.7,'#4E3F3D','#382D2C'); ctx.fillStyle='#C4B2EE'; for(const [du,dv] of [[-0.12,-0.12],[0.15,0.0],[0.0,0.17]]){ const [px,py]=P3(du,dv,4); ctx.fillRect(px,py,1.8,1.8); } }
         if(lk){
           if(hash2(i,j,9)<0.35) rock(ctx,(hash2(i,j,12)-0.5)*0.4,(hash2(i,j,13)-0.5)*0.4,0.7+hash2(i,j,14)*0.6,'#7A4A36','#5C3727');
-          const dens=smooth(55,95,T)*0.75;
+          const dens=gv>0.95?smooth(30,80,T)*0.75:0;
           if(hash2(i,j,5)<dens&&!(T>=25&&hash2(i,j,3)<0.2)){ tree(ctx,-0.12,-0.1,0.8+hash2(i,j,6)*0.3); if(hash2(i,j,8)<dens) tree(ctx,0.16,0.1,0.7); }
-        } else if(T>45&&!dep&&hash2(i,j,4)<smooth(45,90,T)*0.6){
+        } else if(gv>0.6&&!dep&&hash2(i,j,4)<gv*0.7){
           ctx.strokeStyle='rgba(60,120,50,0.9)'; ctx.lineWidth=1.2; ctx.beginPath();
           for(const [du,dv] of [[-0.15,-0.05],[0.1,0.12],[0.12,-0.15]]){ const [px,py]=P3(du,dv,0); ctx.moveTo(px-2,py); ctx.lineTo(px-3,py-5); ctx.moveTo(px,py); ctx.lineTo(px,py-6); ctx.moveTo(px+2,py); ctx.lineTo(px+3,py-5); }
           ctx.stroke();
@@ -676,6 +729,14 @@ function render(){
       if(capsule&&capsule.i===i&&capsule.j===j) drawCapsule();
       ctx.restore();
     }
+  }
+  // seta do tutorial
+  if(TARGET&&modalPauses<=0&&sheet.hidden){
+    const tb=tileAt(TARGET.i,TARGET.j), [x,y]=tileXY(TARGET.i,TARGET.j), bob=Math.abs(Math.sin(time*3.5))*10, sc=1.3/clamp(cam.z,0.7,1.4), pz=0.5+0.5*Math.sin(time*5);
+    poly(ctx,[[x,y-TH/2],[x+TW/2,y],[x,y+TH/2],[x-TW/2,y]],`rgba(244,185,64,${0.14+0.16*pz})`,'rgba(244,185,64,0.95)',2/cam.z+1);
+    const top=y-(tb?bHeight(tb.t,tb.l):6)-12-bob;
+    ctx.beginPath(); ctx.moveTo(x,top); ctx.lineTo(x-9*sc,top-13*sc); ctx.lineTo(x-3.5*sc,top-13*sc); ctx.lineTo(x-3.5*sc,top-25*sc); ctx.lineTo(x+3.5*sc,top-25*sc); ctx.lineTo(x+3.5*sc,top-13*sc); ctx.lineTo(x+9*sc,top-13*sc); ctx.closePath();
+    ctx.fillStyle='#F4B940'; ctx.fill(); ctx.strokeStyle='rgba(40,25,5,0.85)'; ctx.lineWidth=1.4/cam.z+0.5; ctx.stroke();
   }
   // partículas e números
   for(const p of parts){ ctx.fillStyle=p.c+clamp(p.life/p.max,0,1)*0.6+')'; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,TAU); ctx.fill(); }
@@ -722,6 +783,7 @@ function frame(now){
 let modalPauses=0;
 function simulate(dt){
   step(dt,false);
+  if(newGreen.length){ for(const k of newGreen.slice(0,3)){ const i=Math.floor(k/N), j=k%N; floatAt(i,j,'+1 verde','#7BE7B0',16); greenSpark(i,j); } sfx.green(); newGreen=[]; }
   // vapor dos terraformadores e números de produção
   for(const k in S.tiles){
     const b=S.tiles[k], [i,j]=k.split(',').map(Number);
@@ -763,6 +825,10 @@ function updateHud(){
   $('#cP').classList.toggle('bad',D.jobs>D.cap);
   $('#hT').textContent=fmtPct(S.terra);
   $('#hTb').style.width=Math.min(100,S.terra)+'%';
+  const nx=MILES.find(m=>!S.miles.includes(m.p)), gm=$('#gMark');
+  if(nx&&nx.p<100){ gm.hidden=false; gm.style.left=`calc(${nx.p}% - 1px)`; } else gm.hidden=true;
+  const gc=greenCount();
+  $('#gSub').textContent=`${gc} de ${N*N} terrenos verdes`+(nx?` · em ${nx.p}%: ${nx.s}`:' · objetivo cumprido!');
   const w=$('#warn');
   if(D.eR<0.999){ w.hidden=false; w.textContent=`Falta energia: produção em ${Math.round(D.eff*100)}%. Construa painéis solares.`; }
   else if(D.jobs>D.cap&&D.staff<0.999){ w.hidden=false; w.textContent=`Faltam colonos: produção em ${Math.round(D.eff*100)}%. Construa habitats.`; }
@@ -771,9 +837,11 @@ function updateHud(){
 function updateMission(){
   const m=mission(), done=m.ok(), el=$('#mission');
   el.classList.toggle('done',done);
-  $('#mK').textContent=done?'Missão cumprida':'Missão';
+  $('#mK').textContent=done?'Missão cumprida · toque pra pegar o prêmio':S.mi<MISSIONS.length?`Passo ${S.mi+1} de ${MISSIONS.length}`:'Missão';
   $('#mT').textContent=m.t+(m.p&&!done?` · ${m.p()}`:'');
-  $('#mR').innerHTML=done?`Resgatar +${fmt(m.r)}`:`+${fmt(m.r)} ${ICON.coin}`;
+  $('#mW').textContent=done?'':(m.w||'');
+  $('#mR').innerHTML=`+${fmt(m.r)} ${ICON.coin}`;
+  TARGET=!done&&m.at?m.at():null;
 }
 let toastTimer=0;
 function toast(t){ const el=$('#toast'); el.textContent=t; el.hidden=false; el.style.opacity='1'; clearTimeout(toastTimer); toastTimer=setTimeout(()=>{ el.style.opacity='0'; setTimeout(()=>el.hidden=true,300); },1800); }
@@ -796,7 +864,7 @@ function iconCanvas(cvs,t,L){
 function effectLine(t){
   const d=B[t], parts=[];
   if(d.inc) parts.push(`+${d.inc}/s`);
-  if(d.ter) parts.push('terraforma');
+  if(d.ter) parts.push(`esverdeia ${Math.pow(2*d.rad+1,2)} terrenos`);
   if(d.cap) parts.push(`+${d.cap} colonos`);
   if(d.e>0) parts.push(`+${d.e} energia`); else if(d.e<0) parts.push(`${d.e} energia`);
   if(d.jobs) parts.push(`${d.jobs} vagas`);
@@ -820,8 +888,8 @@ function openBuild(i,j){
   const sub=dep==='ore'?'Depósito de minério: a mina rende o dobro aqui.':dep==='ice'?'Gelo no subsolo: o extrator de gelo rende o dobro aqui.':'Terreno livre. Escolha o que construir.';
   let html=headHTML('Construir aqui',sub)+'<div class="cards">';
   for(const t of ORDER){
-    const open=isOpen(t), bonus=open?previewBonus(t,i,j):'';
-    html+=`<button class="card${open?'':' lock'}" type="button" data-t="${t}">${bonus?`<span class="badge">${bonus}</span>`:''}<canvas data-bicon="${t}"></canvas><span class="nm">${B[t].n}</span><span class="ef">${open?effectLine(t):reqText(t)}</span><span class="cs" data-cost></span></button>`;
+    const open=isOpen(t), bonus=open?previewBonus(t,i,j):'', mm=mission(), rec=open&&mm.hint===t&&!mm.ok();
+    html+=`<button class="card${open?'':' lock'}${rec?' rec':''}" type="button" data-t="${t}">${rec?'<span class="tag-rec">Missão</span>':''}${bonus?`<span class="badge">${bonus}</span>`:''}<canvas data-bicon="${t}"></canvas><span class="nm">${B[t].n}</span><span class="ef">${open?effectLine(t):reqText(t)}</span><span class="cs" data-cost></span></button>`;
   }
   html+='</div>';
   openSheet('build',html);
@@ -835,14 +903,14 @@ function openBuilding(i,j){
   const rows=[];
   const effInc=b.t==='base'?o.inc:o.inc*D.eff;
   if(o.inc) rows.push(['Produz',`+${fmtRate(effInc)} créditos/s`]);
-  if(o.ter) rows.push(['Terraforma',`+${(o.ter*D.eff*60/terraDiv()).toFixed(3).replace('.',',')}% por minuto`]);
+  if(o.ter){ const rad=(d.rad||1)+(b.l>=5?1:0); rows.push(['Esverdeia',`${Math.pow(2*rad+1,2)} terrenos em volta (área verde no mapa)`]); }
   if(o.cap) rows.push(['Moradia',`${fmt(o.cap)} colonos`]);
   if(o.e>0) rows.push(['Energia',`+${fmtRate(o.e)}`]); else if(o.e<0) rows.push(['Energia',`−${fmtRate(-o.e)}`]);
   if(o.jobs) rows.push(['Vagas',String(o.jobs)]);
   if(o.notes.length) rows.push(['Bônus',o.notes.join(', ')]);
   if(PRODUCERS.has(b.t)&&D.eff<0.999) rows.push(['Ritmo',`${Math.round(D.eff*100)}% (falta ${D.eR<0.999?'energia':'gente'})`]);
   const maxed=b.l>=MAXL;
-  const nextTxt=maxed?'Nível máximo.':b.t==='habitat'?'Próximo nível: +60% de moradia e um andar a mais.':d.e>0&&!d.inc?'Próximo nível: +60% de energia.':'Próximo nível: +60% de produção.';
+  const nextTxt=maxed?'Nível máximo.':d.ter?(b.l===4?'Próximo nível: esverdeia 60% mais rápido e numa área maior.':'Próximo nível: esverdeia 60% mais rápido.'+(b.l<4?' No nível 5 a área verde cresce.':'')):b.t==='habitat'?'Próximo nível: +60% de moradia e um andar a mais.':d.e>0&&!d.inc?'Próximo nível: +60% de energia.':'Próximo nível: +60% de produção.';
   let html=headHTML(`${d.n} · nível ${b.l}`,d.d,b.t)+'<dl class="stats">'+rows.map(([a,v])=>`<dt>${a}</dt><dd>${v}</dd>`).join('')+'</dl>';
   html+=`<div class="btnrow"><button class="btn primary" type="button" id="bUp"${maxed?' disabled':''}><span data-icon="up"></span><span id="bUpT"></span></button>${b.t==='base'?'':'<button class="btn danger" type="button" id="bDel">Demolir</button>'}</div><p class="note">${nextTxt}</p>`;
   openSheet('building',html);
@@ -966,29 +1034,34 @@ cv.addEventListener('wheel',e=>{ e.preventDefault(); const w=toWorld(e.clientX,e
 cv.addEventListener('dblclick',()=>refit(true));
 
 /* ---------- janelas ---------- */
+const HOWTO=()=>`<span class="k">Como jogar</span><h2>Deixe Marte verde</h2>
+<p>A ilha começa toda vermelha. <b>O objetivo é deixar os ${N*N} terrenos verdes.</b></p>
+<ol><li><b>Ganhe créditos</b> com minas e extratores de gelo.</li><li><b>Construa estufas</b> e, depois, terraformadores.</li><li><b>Elas esverdeiam o chão em volta</b>, e o verde vai se espalhando.</li></ol>
+<p>Pra tudo funcionar, tenha energia (painéis solares) e gente (habitats). A missão no topo mostra o próximo passo e uma seta amarela aponta onde tocar.</p>`;
 function showModal(html,onBtn){
   modalPauses++;
   const m=$('#modal'), c=$('#mcard'); c.innerHTML=html; m.hidden=false; paintIcons(c);
   const b=c.querySelector('[data-ok]'); if(b){ try{ b.focus({preventScroll:true}); }catch(e){} b.onclick=()=>{ audio(); m.hidden=true; modalPauses=Math.max(0,modalPauses-1); last=0; if(onBtn) onBtn(); }; }
-  c.querySelectorAll('[data-act]').forEach(el=>{ el.onclick=()=>{ const a=el.getAttribute('data-act'); if(a==='sound'){ S.muted=!S.muted; persist(); el.textContent=S.muted?'Ligar som':'Desligar som'; audio(); sfx.tap(); } if(a==='reset'){ if(el.dataset.armed){ localStorage.removeItem(KEY); S=freshState(); S.intro=true; buildDeposits(); recalc(); refit(false); m.hidden=true; modalPauses=0; persist(); updateHud(); updateMission(); toast('Nova colônia criada'); } else { el.dataset.armed='1'; el.textContent='Toque de novo pra apagar tudo'; } } if(a==='fit'){ refit(true); m.hidden=true; modalPauses=Math.max(0,modalPauses-1); } }; });
+  c.querySelectorAll('[data-act]').forEach(el=>{ el.onclick=()=>{ const a=el.getAttribute('data-act'); if(a==='sound'){ S.muted=!S.muted; persist(); el.textContent=S.muted?'Ligar som':'Desligar som'; audio(); sfx.tap(); } if(a==='reset'){ if(el.dataset.armed){ localStorage.removeItem(KEY); S=freshState(); S.intro=true; buildDeposits(); recalc(); refit(false); m.hidden=true; modalPauses=0; persist(); updateHud(); updateMission(); toast('Nova colônia criada'); } else { el.dataset.armed='1'; el.textContent='Toque de novo pra apagar tudo'; } } if(a==='fit'){ refit(true); m.hidden=true; modalPauses=Math.max(0,modalPauses-1); } if(a==='help'){ m.hidden=true; modalPauses=Math.max(0,modalPauses-1); showModal(HOWTO()+'<button class="btn primary" data-ok type="button">Entendi</button>'); } }; });
 }
 function showMilestone(m){
   sfx.mile(); if(m.p===25) rainT=14;
   const unlocked=ORDER.filter(t=>B[t].u&&B[t].u.terra===m.p).map(t=>B[t].n);
-  showModal(`<span class="k">Terraformação ${m.p}%</span><h2>${m.t}</h2><p>${m.d}</p>${unlocked.length?`<p>Nova construção: <b style="color:var(--cream)">${unlocked.join(', ')}</b>.</p>`:''}<button class="btn primary" data-ok type="button">Continuar</button>`);
+  showModal(`<span class="k">Marte ${m.p}% verde</span><h2>${m.t}</h2><p>${m.d}${m.p===100?` Tempo de jogo: ${fmtDur((Date.now()-S.started)/1000)}. A colônia continua e dá pra melhorar tudo até o nível 10.`:''}</p>${unlocked.length?`<p>Nova construção: <b style="color:var(--cream)">${unlocked.join(', ')}</b>.</p>`:''}<button class="btn primary" data-ok type="button">Continuar</button>`);
 }
 $('#btnMenu').onclick=()=>{
   sfx.tap();
   const mins=Math.floor((Date.now()-S.started)/60000);
   showModal(`<span class="k">Colônia</span><h2>Marte Verde</h2>
-    <p>${Object.keys(S.tiles).length} construções · ${Math.floor(S.pop)} colonos · ${fmtPct(S.terra)} terraformado.<br>${fmt(S.stats.earned)} créditos ganhos em ${fmtDur(mins*60)}.</p>
+    <p>${Object.keys(S.tiles).length} construções · ${Math.floor(S.pop)} colonos · ${fmtPct(S.terra)} de Marte verde.<br>${fmt(S.stats.earned)} créditos ganhos em ${fmtDur(mins*60)}.</p>
+    <button class="btn" type="button" data-act="help">Como jogar</button>
     <button class="btn" type="button" data-act="fit">Centralizar o mapa</button>
     <button class="btn" type="button" data-act="sound">${S.muted?'Ligar som':'Desligar som'}</button>
     <button class="btn danger" type="button" data-act="reset">Recomeçar do zero</button>
     <button class="btn primary" data-ok type="button">Voltar ao jogo</button>
     <p class="note">Dica: arraste pra mover o mapa e use dois dedos pra dar zoom. O progresso fica salvo neste aparelho.</p>`);
 };
-$('#mission').onclick=()=>{ const m=mission(); if(m.ok()) claimMission(); else { sfx.tap(); toast(m.t); } };
+$('#mission').onclick=()=>{ const m=mission(); if(m.ok()) claimMission(); else { sfx.tap(); toast(m.w||m.t); } };
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) persist(); else offlineCatchUp(); });
 window.addEventListener('pagehide',persist);
 
@@ -1000,7 +1073,7 @@ function offlineCatchUp(){
   S.lastSeen=Date.now(); persist(); updateHud();
   const dc=S.credits-c0, dtp=S.terra-t0;
   if(dc<1&&dtp<0.001) return;
-  showModal(`<span class="k">Bem-vindo de volta</span><h2>Sua colônia não parou</h2><p>Em ${fmtDur(gone)} longe, a colônia trabalhou na metade do ritmo e produziu:</p><span class="big">+${fmt(dc)} créditos</span>${dtp>=0.001?`<p>e avançou ${dtp.toFixed(3).replace('.',',')}% na terraformação.</p>`:''}<button class="btn primary" data-ok type="button">Coletar</button>`,()=>sfx.coin());
+  showModal(`<span class="k">Bem-vindo de volta</span><h2>Sua colônia não parou</h2><p>Em ${fmtDur(gone)} longe, a colônia trabalhou na metade do ritmo e produziu:</p><span class="big">+${fmt(dc)} créditos</span>${dtp>=0.001?`<p>e deixou mais ${dtp.toFixed(2).replace('.',',')}% de Marte verde.</p>`:''}<button class="btn primary" data-ok type="button">Coletar</button>`,()=>sfx.coin());
 }
 
 /* ---------- início ---------- */
@@ -1011,7 +1084,7 @@ function start(){
   updateHud(); updateMission();
   requestAnimationFrame(t=>{ resize(); refit(false); requestAnimationFrame(frame); });
   if(!S.intro){
-    showModal(`<span class="k">Ano 2091</span><h2>Marte Verde</h2><p>Você comanda a primeira colônia em Marte. Construa, cresça e transforme o planeta vermelho num mundo vivo.</p><p>Toque num terreno pra construir. Toque numa construção pra melhorar. A colônia continua produzindo quando você fecha o jogo.</p><button class="btn primary" data-ok type="button">Começar a colônia</button>`,()=>{ S.intro=true; persist(); });
+    showModal(HOWTO().replace('<span class="k">Como jogar</span>','<span class="k">Ano 2091 · primeira colônia em Marte</span>')+`<button class="btn primary" data-ok type="button">Começar</button>`,()=>{ S.intro=true; persist(); });
   } else offlineCatchUp();
 }
 try{ if(window.claude&&window.claude.hot&&typeof window.claude.hot.ready==='function') window.claude.hot.ready(start); else start(); }catch(e){ start(); }
