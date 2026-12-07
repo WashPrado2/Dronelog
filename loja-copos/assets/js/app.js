@@ -58,11 +58,28 @@
     for (var i = 0; i < 4; i++) s += a[Math.floor(Math.random() * a.length)];
     return prefix + '-' + String(d.getFullYear()).slice(2) + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + s;
   }
+  /* Guarda dados no navegador. Se o armazenamento estiver bloqueado (aba
+     anônima antiga, página dentro de outra), a sacola continua funcionando
+     entre as páginas guardada na própria aba — sem dados pessoais. */
+  var memoria = null;
+  function memoriaAba() {
+    if (memoria) return memoria;
+    try { memoria = window.name.indexOf('LOJA:') === 0 ? JSON.parse(window.name.slice(5)) : {}; } catch (e) { memoria = {}; }
+    return memoria;
+  }
   function store(key, val) {
     try {
       if (val === undefined) return JSON.parse(localStorage.getItem(key) || 'null');
       localStorage.setItem(key, JSON.stringify(val));
-    } catch (e) { return null; }
+    } catch (e) {
+      var naAba = key === 'loja:sacola:v1' || (C.previa && /^loja:(pedido|cliente):/.test(key));
+      if (!naAba) return null;
+      var m = memoriaAba();
+      if (val === undefined) return m[key] === undefined ? null : m[key];
+      m[key] = val;
+      try { window.name = 'LOJA:' + JSON.stringify(m); } catch (e2) { /* sem armazenamento */ }
+    }
+    return val === undefined ? null : undefined;
   }
 
   L.util = {
@@ -109,6 +126,10 @@
     shake: '<path d="M8 4h8l-.8 15a1.5 1.5 0 0 1-1.5 1.4h-3.4a1.5 1.5 0 0 1-1.5-1.4Z"/><path d="M4 8c-1 1.5-1 3.5 0 5M20 8c1 1.5 1 3.5 0 5"/>',
     calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
     heart: '<path d="M12 19.5s-7.5-4.4-7.5-10A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7.5 2.5c0 5.6-7.5 10-7.5 10Z"/>',
+    lock: '<rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><path d="M12 14.5v2.5"/>',
+    shield: '<path d="M12 3.5 19 6v5.5c0 4.4-3 7.8-7 9-4-1.2-7-4.6-7-9V6Z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
+    card: '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>',
+    pix: '<path d="m12 3.5 3.6 3.6a2.2 2.2 0 0 1 0 3.1L12 13.8l-3.6-3.6a2.2 2.2 0 0 1 0-3.1Z"/><path d="m12 10.2 3.6 3.6a2.2 2.2 0 0 1 0 3.1L12 20.5l-3.6-3.6a2.2 2.2 0 0 1 0-3.1Z"/>',
     pin: '<path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 0 1 13 0c0 5.2-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/>',
     mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>',
     cup: '<path d="M7 7.5h10l-.6 11.2a2 2 0 0 1-2 1.8H9.6a2 2 0 0 1-2-1.8Z"/><path d="M6.5 7.5h11M13.5 7.5 15 3"/>',
@@ -214,17 +235,47 @@
 
   /* Abre o WhatsApp já com a mensagem. Se não houver número configurado,
      mostra a mensagem pronta para copiar e enviar pelo Instagram. */
+  /* Cópia do pedido por e-mail (opcional, via Formspree) */
+  L.copiaPorEmail = function (opts) {
+    if (!C.formEndpoint || C.previa) return;
+    try {
+      fetch(C.formEndpoint, {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(Object.assign({ _subject: opts.assunto, mensagem: opts.texto }, opts.dados || {}))
+      }).catch(function () {});
+    } catch (e) { /* cópia por e-mail é opcional */ }
+  };
+
+  /* Pagamento no site (Mercado Pago): só aparece se a função do servidor
+     estiver configurada. Em uma prévia, aparece como demonstração. */
+  L.pagamentoOnline = (function () {
+    var M = C.mercadoPago || {};
+    var teste = null;
+    return {
+      config: M,
+      disponivel: function () {
+        if (!M.ativo) return Promise.resolve(false);
+        if (C.previa) return Promise.resolve(true);
+        if (!teste) {
+          teste = new Promise(function (res) {
+            var t = setTimeout(function () { res(false); }, 4000);
+            fetch((M.endpoint || '/api/pagamento') + '?ping=1', { cache: 'no-store' })
+              .then(function (r) { return r.ok ? r.json() : {}; })
+              .then(function (j) { clearTimeout(t); res(!!(j && j.ativo)); }, function () { clearTimeout(t); res(false); });
+          });
+        }
+        return teste;
+      },
+      textoFormas: function () {
+        return 'Pix ou cartão de crédito em até ' + (M.parcelas || 12) + 'x' + (M.boleto ? ', ou boleto' : '');
+      }
+    };
+  })();
+
   L.enviarParaLoja = function (opts) {
-    if (C.formEndpoint) {
-      try {
-        fetch(C.formEndpoint, {
-          method: 'POST',
-          keepalive: true,
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify(Object.assign({ _subject: opts.assunto, mensagem: opts.texto }, opts.dados || {}))
-        }).catch(function () {});
-      } catch (e) { /* cópia por e-mail é opcional */ }
-    }
+    L.copiaPorEmail(opts);
     var url = L.whatsappUrl(opts.texto);
     if (url) {
       var w = window.open(url, '_blank');
@@ -550,7 +601,20 @@
     $$('[data-marca]').forEach(function (el) { el.textContent = C.marca[el.getAttribute('data-marca')] || ''; });
     $$('[data-instagram]').forEach(function (el) { el.href = L.instagramUrl(); });
     $$('[data-pagamentos]').forEach(function (el) { el.textContent = C.pagamentos.map(function (x) { return /^pix$/i.test(x) ? 'Pix' : x.charAt(0).toLowerCase() + x.slice(1); }).join(', ').replace(/, ([^,]*)$/, ' ou $1'); });
+    L.textosPagamento(document);
   }
+
+  /* Textos que mudam quando o pagamento no site está ligado:
+     data-pag="online" aparece e data-pag="combinar" some */
+  L.textosPagamento = function (root) {
+    $$('[data-formas-online]', root).forEach(function (el) { el.textContent = L.pagamentoOnline.textoFormas(); });
+    if (!$$('[data-pag]', root).length) return;
+    L.pagamentoOnline.disponivel().then(function (ok) {
+      if (!ok) return;
+      $$('[data-pag]', root).forEach(function (el) { el.hidden = el.getAttribute('data-pag') !== 'online'; });
+      if (L.pagamentoOnline.config.combinarPeloWhatsApp === false) $$('[data-se-combinar]', root).forEach(function (el) { el.remove(); });
+    });
+  };
 
   /* Revelação suave ao rolar a página */
   L.reveal = function (root) {
@@ -574,6 +638,12 @@
   /* ---------------------------------------------------------------
      Inicialização
      --------------------------------------------------------------- */
+  if (C.previa) {
+    var pv = document.createElement('div');
+    pv.className = 'previa-bar';
+    pv.innerHTML = L.icon('info') + '<span><strong>Prévia para aprovação</strong> · esta versão ainda não recebe pedidos nem pagamentos de verdade</span>';
+    document.body.insertBefore(pv, document.body.firstChild);
+  }
   renderHeader();
   renderFooter();
   renderDrawer();

@@ -11,14 +11,16 @@ Site estático (HTML, CSS e JavaScript puro, sem dependências e sem etapa de bu
 | Sob encomenda | `encomenda.html` | Modelos do catálogo produzidos sob pedido, com opção de nome na arte |
 | Produto | `produto.html?id=...` | Fotos, escolha entre pronta entrega e encomenda, quantidade, **calculadora de frete** e botão de compartilhar |
 | Crie seu copo | `crie-seu-copo.html` | O cliente monta o copo (glitter, tampa, nome, imagens) com prévia ao vivo e envia a ideia (com frete estimado pelo CEP) |
-| Sacola | `sacola.html` | Dados do cliente, **frete automático pelo CEP** com data de chegada, presente, pagamento e envio do pedido |
+| Sacola | `sacola.html` | Dados do cliente, **frete automático pelo CEP** com data de chegada, presente e **pagamento no site (Mercado Pago)** ou envio do pedido pelo WhatsApp |
+| Confirmação | `pedido.html` | Para onde o cliente volta depois de pagar: aprovado, em processamento ou não concluído |
 | Políticas | `politicas.html` | Pedidos, prazos, entrega, trocas e devoluções, privacidade (LGPD) e dados da loja |
 | Erro 404 | `404.html` | Página amigável para endereços que não existem |
 
-**Como os pedidos chegam:** ao finalizar, o site abre o WhatsApp da loja com o pedido completo já escrito
-(itens, valores, prazos, endereço, forma de pagamento). No "Crie seu copo", vai a ideia inteira e o cliente
-ainda pode baixar ou compartilhar a imagem da prévia para mandar na conversa. Nenhum pagamento é feito no site:
-a dona confirma tudo pelo WhatsApp.
+**Como os pedidos chegam:** com o Mercado Pago configurado, o cliente **paga no site** (Pix ou cartão em até 12x)
+e a loja recebe um e-mail quando o pagamento é aprovado; na volta, o cliente ainda envia o resumo pelo WhatsApp.
+Sem o Mercado Pago (ou se o cliente escolher "Combinar com a artista"), o site abre o WhatsApp da loja com o pedido
+completo já escrito (itens, valores, prazos, endereço, forma de pagamento) e a dona confirma tudo por lá.
+No "Crie seu copo", vai a ideia inteira para orçamento e o cliente ainda pode baixar ou compartilhar a imagem da prévia.
 
 Enquanto o número de WhatsApp não estiver configurado, o site mostra a mensagem pronta para copiar e um botão
 para o Direct do Instagram — ou seja, funciona desde o primeiro dia.
@@ -82,6 +84,50 @@ motivo, o site usa a tabela automaticamente — o cliente nunca fica sem frete.
    um valor fixo de embalagem a cada cotação.
 5. Faça um novo deploy e teste com o seu próprio CEP.
 
+## Pagamento no site (Mercado Pago)
+
+O botão **"Pagar"** leva o cliente ao ambiente seguro do Mercado Pago (Checkout Pro), onde ele paga com Pix
+(aprovado na hora) ou cartão de crédito em até 12x. Os dados do cartão nunca passam pelo site. Depois, ele volta
+para `pedido.html`, que confere a situação do pagamento direto no Mercado Pago.
+
+**Segurança:** o preço de cada copo, o estoque da pronta entrega, o desconto do Pix, a embalagem de presente e o
+frete são **recalculados no servidor** a partir do `config.js` e do `produtos.js`. Mesmo que alguém altere a página
+no navegador, o valor cobrado é sempre o certo.
+
+**Enquanto não estiver configurado, o site esconde a opção sozinho** e continua funcionando pelo WhatsApp.
+
+1. Tenha uma conta no [Mercado Pago](https://www.mercadopago.com.br) com a identidade validada
+   (de preferência conta de vendedor PJ, no CNPJ da loja).
+2. Em [Suas integrações](https://www.mercadopago.com.br/developers/panel/app), crie uma aplicação
+   (tipo **Pagamentos online → Checkout Pro**) e copie o **Access Token de produção** em **Credenciais**.
+3. Publique o site na **Netlify conectada ao GitHub** (veja "Publicar"; *Base directory* `loja-copos`).
+   O `netlify.toml` já liga `/api/pagamento` e `/api/mp-webhook` às funções. É preciso endereço `https://`.
+4. Na Netlify, em **Site configuration → Environment variables**, crie `MP_ACCESS_TOKEN` com o token do passo 2
+   e faça um novo deploy. A opção "Pagar agora no site" aparece sozinha.
+5. **Aviso de pagamento aprovado por e-mail:** configure o `formEndpoint` (veja "Receber uma cópia por e-mail").
+   No painel do Mercado Pago, em **Suas integrações → aplicação → Webhooks**, cadastre a URL
+   `https://SEU-DOMINIO/api/mp-webhook`, marque o evento **Pagamentos**, salve e copie a **assinatura secreta**
+   para a variável `MP_WEBHOOK_SECRET` na Netlify (assim o site só aceita avisos verdadeiros do Mercado Pago).
+6. Teste antes de vender: use o **Access Token de teste**, um **usuário de teste** comprador e os cartões de
+   teste (na [documentação do Mercado Pago](https://www.mercadopago.com.br/developers/pt/docs), em
+   Checkout Pro → testar a integração). Depois troque pelo token de produção.
+
+Opções em `mercadoPago`, no `config.js`:
+
+| Opção | O que faz |
+|---|---|
+| `ativo` | `false` desliga o pagamento no site (volta a ser só pelo WhatsApp). |
+| `parcelas` | Máximo de parcelas no cartão (ex.: `12`). Juros e "sem juros" seguem a configuração da conta no Mercado Pago. |
+| `boleto` | `true` libera boleto (o copo só sai depois da compensação, em até 3 dias úteis). |
+| `combinarPeloWhatsApp` | `true` deixa o cliente escolher entre pagar no site ou combinar com a artista. `false` = só pagamento no site. |
+| `nomeNaFatura` | Nome que aparece na fatura do cartão (até 13 letras). |
+
+Com `descontoPix` acima de 0, quem escolhe Pix paga com desconto e o Mercado Pago mostra **só** o Pix.
+
+**Importante:** o estoque não diminui sozinho. Depois de cada venda aprovada, atualize o `estoque` em
+`produtos.js` (veja abaixo). Até lá, dois clientes podem comprar o último copo pronto ao mesmo tempo — se
+acontecer, ofereça a versão sob encomenda ou devolva o valor pelo painel do Mercado Pago.
+
 ## Atualizar o catálogo e o estoque
 
 Tudo fica em `assets/js/produtos.js`. Cada copo é um bloco:
@@ -106,14 +152,18 @@ Tudo fica em `assets/js/produtos.js`. Cada copo é um bloco:
 ## Receber uma cópia por e-mail (opcional)
 
 Crie um formulário grátis em [formspree.io](https://formspree.io) e cole o endereço em `formEndpoint` no
-`config.js`. Cada pedido e cada ideia do "Crie seu copo" também chegará no e-mail.
+`config.js`. Cada pedido e cada ideia do "Crie seu copo" também chegará no e-mail — e, com o Mercado Pago
+configurado, um e-mail **"PAGAMENTO APROVADO"** com os dados do pedido a cada pagamento confirmado.
 
 ## Publicar
 
 Qualquer hospedagem de site estático serve. As mais simples:
 
-- **Netlify Drop** — arraste a pasta `loja-copos` em https://app.netlify.com/drop (frete por tabela).
-- **Netlify + GitHub** — necessário para a cotação real do Melhor Envio (veja "Frete automático").
+- **Netlify + GitHub** (recomendado) — necessário para o **pagamento no site** e para a cotação real do
+  Melhor Envio. Em *Add new site → Import an existing project*, escolha o repositório e use `loja-copos`
+  como *Base directory* (não há comando de build).
+- **Netlify Drop** — arraste a pasta `loja-copos` em https://app.netlify.com/drop (sem pagamento no site e
+  com frete por tabela: os pedidos chegam pelo WhatsApp).
 - **Vercel** ou **Cloudflare Pages** — aponte para esta pasta; não há comando de build.
 - **GitHub Pages** — publique o conteúdo desta pasta na raiz (ou em `/docs`) de um repositório.
 
@@ -130,9 +180,14 @@ Para testar no computador: `python3 -m http.server` dentro da pasta e abra http:
 ```
 loja-copos/
 ├── index.html, pronta-entrega.html, encomenda.html, produto.html, crie-seu-copo.html, sacola.html
-├── politicas.html, 404.html, site.webmanifest
-├── netlify.toml               liga /api/frete à função de frete (só na Netlify)
-├── netlify/functions/frete.mjs cotação real pelo Melhor Envio (token fica na Netlify)
+├── politicas.html, pedido.html, 404.html, site.webmanifest
+├── netlify.toml               liga /api/* às funções do servidor (só na Netlify)
+├── netlify/
+│   ├── functions/
+│   │   ├── pagamento.mjs      cria o pagamento no Mercado Pago e confere a situação
+│   │   ├── mp-webhook.mjs     recebe o aviso de pagamento aprovado e manda o e-mail
+│   │   └── frete.mjs          cotação real pelo Melhor Envio
+│   └── lib/                   cálculo do pedido no servidor (usa config.js e produtos.js)
 └── assets/
     ├── css/styles.css         visual completo (cores e fontes no topo, em :root)
     ├── img/                   fotos, favicon e imagem de compartilhamento
@@ -144,7 +199,8 @@ loja-copos/
         ├── catalogo.js        vitrines (início, pronta entrega, encomenda)
         ├── produto.js         página de produto
         ├── frete.js           frete automático pelo CEP (tabela ou Melhor Envio)
-        ├── sacola.js          finalização do pedido
+        ├── sacola.js          finalização do pedido e pagamento
+        ├── pedido.js          página de confirmação do pagamento
         ├── politicas.js       dados da loja e "apagar meus dados"
         └── criar.js           "Crie seu copo"
 ```

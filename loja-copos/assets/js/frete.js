@@ -10,8 +10,11 @@
    ===================================================================== */
 (function () {
   'use strict';
-  var L = window.LOJA, C = L.config, U = L.util;
+  /* Este arquivo também roda no servidor de pagamento (para recalcular o
+     frete com segurança), por isso não depende de nada do navegador aqui. */
+  var L = globalThis.LOJA, C = L.config, U = L.util;
   var F = C.frete || {};
+  function digits(s) { return String(s == null ? '' : s).replace(/\D+/g, ''); }
 
   /* Faixas oficiais de CEP por estado */
   var FAIXAS = [
@@ -35,7 +38,7 @@
   };
 
   function ufDoCep(cep) {
-    var n = U.onlyDigits(cep);
+    var n = digits(cep);
     if (n.length !== 8) return null;
     for (var i = 0; i < FAIXAS.length; i++) if (n >= FAIXAS[i][0] && n <= FAIXAS[i][1]) return FAIXAS[i][2];
     return null;
@@ -45,8 +48,8 @@
   function opcaoLocal(cep, qtd) {
     var lc = F.local;
     if (!lc || !lc.ativo) return null;
-    var n = U.onlyDigits(cep);
-    var ok = (lc.faixas || []).some(function (f) { return n >= U.onlyDigits(f[0]) && n <= U.onlyDigits(f[1]); });
+    var n = digits(cep);
+    var ok = (lc.faixas || []).some(function (f) { return n >= digits(f[0]) && n <= digits(f[1]); });
     if (!ok) return null;
     return {
       id: 'local', nome: lc.nome || 'Entrega local', detalhe: lc.detalhe || '',
@@ -63,6 +66,21 @@
     };
   }
 
+  /* Converte a resposta de /api/frete nas opções exibidas: soma o acréscimo,
+     mostra as mais baratas e garante que a mais rápida apareça. */
+  function ajustarCotacao(lista) {
+    var ops = (lista || []).map(function (o) {
+      return { id: 'me-' + o.id, nome: o.nome, detalhe: 'Com rastreio', valor: round2(+o.valor + (+F.acrescimo || 0)), prazo: o.prazo };
+    }).filter(function (o) { return o.valor > 0 && o.prazo && o.prazo[1] > 0; });
+    if (!ops.length) return ops;
+    ops.sort(function (a, b) { return a.valor - b.valor; });
+    var max = Math.max(1, +F.maxOpcoes || 4);
+    var lista2 = ops.slice(0, max);
+    var rapida = ops.reduce(function (a, b) { return b.prazo[1] < a.prazo[1] ? b : a; });
+    if (lista2.indexOf(rapida) < 0) lista2[lista2.length - 1] = rapida;
+    return lista2;
+  }
+
   function cotacaoReal(cep, qtd, subtotal) {
     var ctrl = window.AbortController ? new AbortController() : null;
     var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 9000);
@@ -71,7 +89,7 @@
       headers: { 'Content-Type': 'application/json' },
       signal: ctrl ? ctrl.signal : undefined,
       body: JSON.stringify({
-        cepOrigem: U.onlyDigits(F.cepOrigem), cepDestino: U.onlyDigits(cep),
+        cepOrigem: digits(F.cepOrigem), cepDestino: digits(cep),
         quantidade: qtd, valorUnitario: round2(subtotal / Math.max(1, qtd)), pacote: F.pacote
       })
     }).then(function (r) {
@@ -79,17 +97,9 @@
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
     }).then(function (j) {
-      var ops = ((j && j.opcoes) || []).map(function (o) {
-        return { id: 'me-' + o.id, nome: o.nome, detalhe: 'Com rastreio', valor: round2(+o.valor + (+F.acrescimo || 0)), prazo: o.prazo };
-      }).filter(function (o) { return o.valor > 0 && o.prazo && o.prazo[1] > 0; });
+      var ops = ajustarCotacao(j && j.opcoes);
       if (!ops.length) throw new Error('sem opções');
-      /* Mostra as mais baratas, sem deixar de fora a mais rápida */
-      ops.sort(function (a, b) { return a.valor - b.valor; });
-      var max = Math.max(1, +F.maxOpcoes || 4);
-      var lista = ops.slice(0, max);
-      var rapida = ops.reduce(function (a, b) { return b.prazo[1] < a.prazo[1] ? b : a; });
-      if (lista.indexOf(rapida) < 0) lista[lista.length - 1] = rapida;
-      return lista;
+      return ops;
     });
   }
 
@@ -116,7 +126,7 @@
       qtd = Math.max(1, qtd || 1);
       var uf = ufDoCep(cep);
       if (!uf) return Promise.reject(new Error('cep'));
-      var key = U.onlyDigits(cep) + '|' + qtd + '|' + round2(subtotal);
+      var key = digits(cep) + '|' + qtd + '|' + round2(subtotal);
       if (cache[key]) return cache[key].then(function (r) { return JSON.parse(JSON.stringify(r)); });
       var local = opcaoLocal(cep, qtd);
       var base = local ? [local] : [];
@@ -140,6 +150,9 @@
       return (a === b ? a : a + ' a ' + b) + (b === 1 ? ' dia útil' : ' dias úteis');
     },
     /* Data estimada de entrega: data em que o pedido sai + prazo máximo de transporte */
-    chegaAte: function (o, saida) { return U.addBusinessDays(o.prazo[1], saida); }
+    chegaAte: function (o, saida) { return U.addBusinessDays(o.prazo[1], saida); },
+
+    /* Cálculos puros, usados também pelo servidor de pagamento */
+    _calc: { opcaoLocal: opcaoLocal, opcaoTabela: opcaoTabela, ajustarCotacao: ajustarCotacao, aplicarGratis: aplicarGratis, round2: round2 }
   };
 })();

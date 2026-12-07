@@ -1,12 +1,28 @@
-# Configuração para hospedar na Netlify (com frete real pelo Melhor Envio).
-# Se o site estiver dentro de uma pasta do repositório, defina essa pasta
-# como "Base directory" nas configurações do site na Netlify.
+# Configuração para hospedar na Netlify (frete real pelo Melhor Envio e
+# pagamento no site pelo Mercado Pago). Se o site estiver dentro de uma
+# pasta do repositório, defina essa pasta como "Base directory" nas
+# configurações do site na Netlify.
 [build]
   publish = "."
   functions = "netlify/functions"
 
+[functions]
+  node_bundler = "esbuild"
+
 [[redirects]]
   from = "/api/frete"
   to = "/.netlify/functions/frete"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/pagamento"
+  to = "/.netlify/functions/pagamento"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/mp-webhook"
+  to = "/.netlify/functions/mp-webhook"
   status = 200
   force = true

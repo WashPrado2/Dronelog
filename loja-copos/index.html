@@ -173,13 +173,14 @@
           <div>
             <p class="eyebrow">Simples assim</p>
             <h2 id="como-titulo">Como funciona</h2>
-            <p>Sem cadastro e sem cobrança no site: você escolhe, envia o pedido e combina tudo direto com a artista.</p>
+            <p data-pag="combinar">Sem cadastro e sem cobrança no site: você escolhe, envia o pedido e combina tudo direto com a artista.</p>
+            <p data-pag="online" hidden>Sem cadastro: você escolhe, paga no site com segurança<span data-se-combinar> (ou combina direto com a artista)</span> e acompanha tudo pelo WhatsApp.</p>
           </div>
         </div>
         <ol class="steps">
           <li class="step" data-reveal><h3>Escolha</h3><p>Um copo a pronta entrega, uma arte do catálogo sob encomenda ou a sua própria criação.</p></li>
-          <li class="step" data-reveal><h3>Envie o pedido</h3><p>Seu pedido chega completinho no WhatsApp da artista, com itens, prazos e dados de entrega.</p></li>
-          <li class="step" data-reveal><h3>Confirme e pague</h3><p>A artista confirma disponibilidade, frete e arte. O pagamento é feito por <span data-pagamentos>Pix ou cartão</span>.</p></li>
+          <li class="step" data-reveal><h3 data-pag="combinar">Envie o pedido</h3><h3 data-pag="online" hidden>Pague no site</h3><p data-pag="combinar">Seu pedido chega completinho no WhatsApp da artista, com itens, prazos e dados de entrega.</p><p data-pag="online" hidden>Frete calculado pelo CEP e pagamento com <span data-formas-online>Pix ou cartão</span>, no ambiente seguro do Mercado Pago.</p></li>
+          <li class="step" data-reveal><h3 data-pag="combinar">Confirme e pague</h3><h3 data-pag="online" hidden>A artista confirma</h3><p data-pag="combinar">A artista confirma disponibilidade, frete e arte. O pagamento é feito por <span data-pagamentos>Pix ou cartão</span>.</p><p data-pag="online" hidden>Com o pagamento aprovado, a artista fala com você pelo WhatsApp e começa o seu copo.</p></li>
           <li class="step" data-reveal><h3>Receba com carinho</h3><p>Seu copo é embalado com cuidado e enviado — ou separado para retirada.</p></li>
         </ol>
       </div>
@@ -237,7 +238,7 @@
           </details>
           <details>
             <summary>Como faço o pagamento?<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-            <div class="faq-body"><p>Nenhuma cobrança é feita no site. Depois que você envia o pedido, a artista confirma os detalhes pelo WhatsApp e passa os dados para pagamento por <span data-pagamentos>Pix ou cartão</span>.</p></div>
+            <div class="faq-body"><p data-pag="combinar">Nenhuma cobrança é feita no site. Depois que você envia o pedido, a artista confirma os detalhes pelo WhatsApp e passa os dados para pagamento por <span data-pagamentos>Pix ou cartão</span>.</p><p data-pag="online" hidden>Você paga direto no site, com <span data-formas-online>Pix ou cartão</span>, no ambiente seguro do Mercado Pago: o Pix é aprovado na hora e os dados do cartão não passam pelo site.<span data-se-combinar> Se preferir, também dá para enviar o pedido pelo WhatsApp e pagar depois que a artista confirmar.</span> Pedidos criados por você (“Crie seu copo”) são orçados primeiro pela artista.</p></div>
           </details>
           <details>
             <summary>Vocês enviam para todo o Brasil? Quanto custa o frete?<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>

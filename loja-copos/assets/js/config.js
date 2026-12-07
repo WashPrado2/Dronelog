@@ -3,7 +3,7 @@
    Tudo o que a dona da loja costuma mudar fica aqui: contato, preços,
    prazos, formas de pagamento e textos. Não é preciso mexer no resto.
    ===================================================================== */
-window.LOJA = window.LOJA || {};
+var LOJA = globalThis.LOJA = globalThis.LOJA || {}; // (também é lido pelo servidor de pagamento)
 
 LOJA.config = {
   marca: {
@@ -122,7 +122,24 @@ LOJA.config = {
     aviso: 'A previsão de chegada é depois do Natal. Se for presente, conte na mensagem para a artista: ela vê com você a opção mais rápida.'
   },
 
+  // Formas de pagamento aceitas quando o pagamento é combinado com a artista
   pagamentos: ['Pix', 'Cartão de crédito', 'Cartão de débito'],
+
+  /* ---------------------------------------------------------------
+     PAGAMENTO NO SITE (Mercado Pago — Checkout Pro)
+     O cliente paga com Pix ou cartão numa página segura do Mercado Pago
+     e volta para o site com o pedido confirmado. Precisa da conta do
+     Mercado Pago e da hospedagem na Netlify (passo a passo no README).
+     Enquanto não estiver configurado, o site esconde a opção sozinho.
+     --------------------------------------------------------------- */
+  mercadoPago: {
+    ativo: true,
+    parcelas: 12,                 // máximo de parcelas no cartão de crédito (1 a 36)
+    boleto: false,                // aceitar boleto? (compensa em até 3 dias úteis)
+    combinarPeloWhatsApp: true,   // manter também a opção de combinar o pagamento com a artista
+    nomeNaFatura: 'ORBEIA',       // até 13 letras, aparece na fatura do cartão do cliente
+    endpoint: '/api/pagamento'
+  },
 
   // Depoimentos de clientes (aparecem na página inicial quando houver).
   // Use só depoimentos reais, com autorização. Ex.:

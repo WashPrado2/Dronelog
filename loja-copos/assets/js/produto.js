@@ -85,7 +85,8 @@
     )) +
     '<div class="p-assure">' +
     '<div>' + L.icon('brush') + 'Arte aplicada à mão, peça por peça</div>' +
-    '<div>' + L.icon('chat') + 'Pedido confirmado direto com a artista pelo WhatsApp</div>' +
+    '<div data-pag="combinar">' + L.icon('chat') + 'Pedido confirmado direto com a artista pelo WhatsApp</div>' +
+    '<div data-pag="online" hidden>' + L.icon('lock') + 'Pague no site com ' + U.esc(L.pagamentoOnline.textoFormas()) + ', pelo Mercado Pago</div>' +
     '<div>' + L.icon('truck') + U.esc(C.recebimento.envio.texto) + '</div>' +
     '</div>' +
     '<div class="accordion">' +
@@ -97,6 +98,8 @@
     ]) + '<p style="margin-top:12px"><a class="link" href="politicas.html">Trocas, devoluções e entregas</a></p></div></details>' +
     '<details><summary>Cuidados' + plus + '</summary><div class="acc-body">' + listHTML(C.copo.cuidados) + '</div></details>' +
     '</div></div></div>';
+
+  L.textosPagamento(root);
 
   /* Galeria */
   var main = U.$('#main-img');

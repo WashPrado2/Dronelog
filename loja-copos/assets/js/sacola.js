@@ -1,7 +1,8 @@
 /* =====================================================================
    SACOLA / FINALIZAR PEDIDO
-   Calcula o frete pelo CEP, monta a mensagem do pedido e envia para o
-   WhatsApp da loja.
+   Calcula o frete pelo CEP e finaliza o pedido de dois jeitos:
+   • pagando no site pelo Mercado Pago (quando estiver configurado), ou
+   • enviando o pedido pelo WhatsApp para combinar o pagamento.
    ===================================================================== */
 (function () {
   'use strict';
@@ -9,6 +10,9 @@
   var FR = L.frete && L.frete.ativo ? L.frete : null;
   var PRES = C.presente && C.presente.ativo ? C.presente : null;
   var PIX = +C.descontoPix || 0;
+  var PO = L.pagamentoOnline, MPc = PO.config || {};
+  var combinarOk = MPc.combinarPeloWhatsApp !== false;
+  var online = false; // confirmado depois de testar o servidor
   var root = U.$('#checkout-root');
   var cliente = L.cliente.get();
   var done = false;
@@ -48,6 +52,23 @@
   function recebimento() { return checked('recebimento'); }
   function pagamento() { return checked('pagamento') || C.pagamentos[0]; }
   function querPresente() { var el = U.$('#presente'); return !!(el && el.checked); }
+  function forma() {
+    if (!online) return 'combinar';
+    if (!combinarOk) return 'online';
+    return checked('forma') || 'online';
+  }
+  function metodo() { return checked('metodo') || 'pix'; }
+  function descontoAplica() {
+    if (!PIX) return false;
+    return forma() === 'online' ? metodo() === 'pix' : isPix(pagamento());
+  }
+  /* Mesmo cálculo do servidor: desconto aplicado no preço de cada copo */
+  function valorDescontoPix() {
+    return round2(Cart.items.reduce(function (s, i) {
+      var u = L.preco(L.getProduto(i.id), i.modo);
+      return s + (u - round2(u * (1 - PIX / 100))) * i.qtd;
+    }, 0));
+  }
 
   /* Data em que o pedido fica pronto para sair (o item mais demorado manda) */
   function saida() {
@@ -64,7 +85,7 @@
 
   function totais() {
     var sub = Cart.subtotal();
-    var desc = PIX && isPix(pagamento()) ? round2(sub * PIX / 100) : 0;
+    var desc = descontoAplica() ? valorDescontoPix() : 0;
     var pres = PRES && querPresente() ? (+PRES.valor || 0) * Cart.count() : 0;
     var fr = null;
     if (recebimento() === 'retirada') fr = 0;
@@ -168,11 +189,23 @@
       field('uf', 'Estado (UF)', { req: true, auto: 'address-level1', max: 2, ph: 'UF', value: cliente.uf, err: 'Informe a UF.' }) +
       '</div></section>' +
 
-      '<section class="form-block" aria-labelledby="b3"><div class="form-block-head"><span class="num">3</span><div><h2 id="b3">Forma de pagamento</h2><p>Você paga só depois que a artista confirmar o pedido.</p></div></div>' +
-      '<div class="radio-chips" role="radiogroup" aria-label="Forma de pagamento">' + C.pagamentos.map(function (pg) {
+      '<section class="form-block" aria-labelledby="b3"><div class="form-block-head"><span class="num">3</span><div><h2 id="b3">Pagamento</h2><p id="pag-lead">Você paga só depois que a artista confirmar o pedido.</p></div></div>' +
+      (MPc.ativo ? '<div class="choice-grid" id="forma-grid" role="radiogroup" aria-label="Como você quer pagar" hidden>' +
+        '<label class="choice"><input type="radio" name="forma" value="online" checked><span class="choice-check">' + L.icon('check') + '</span>' +
+        '<span class="choice-title">' + L.icon('lock') + 'Pagar agora no site</span><span class="choice-desc">' + U.esc(PO.textoFormas()) + ' · Mercado Pago</span></label>' +
+        '<label class="choice"><input type="radio" name="forma" value="combinar"><span class="choice-check">' + L.icon('check') + '</span>' +
+        '<span class="choice-title">' + L.icon('chat') + 'Combinar com a artista</span><span class="choice-desc">Envie o pedido pelo WhatsApp e pague depois da confirmação</span></label>' +
+        '</div>' : '') +
+      '<div class="pay-sub" id="pay-online" hidden>' +
+      (PIX ? '<div class="radio-chips" role="radiogroup" aria-label="Pagar com">' +
+        '<label class="radio-chip"><input type="radio" name="metodo" value="pix" checked><span>' + L.icon('pix') + 'Pix<em class="chip-off">' + PIX + '% off</em></span></label>' +
+        '<label class="radio-chip"><input type="radio" name="metodo" value="cartao"><span>' + L.icon('card') + 'Cartão ou outras formas</span></label></div>' : '') +
+      '<p class="pay-note">' + L.icon('shield') + '<span>Você vai para o ambiente seguro do <strong>Mercado Pago</strong> e paga com ' + U.esc(PO.textoFormas()) +
+      '. O Pix é aprovado na hora, e os dados do cartão não passam pelo site.</span></p></div>' +
+      '<div class="pay-sub" id="pay-combinar"><div class="radio-chips" role="radiogroup" aria-label="Forma de pagamento">' + C.pagamentos.map(function (pg) {
         return '<label class="radio-chip"><input type="radio" name="pagamento" value="' + U.esc(pg) + '"' + (pg === pagSel ? ' checked' : '') + '><span>' + U.esc(pg) +
           (PIX && isPix(pg) ? '<em class="chip-off">' + PIX + '% off</em>' : '') + '</span></label>';
-      }).join('') + '</div></section>' +
+      }).join('') + '</div></div></section>' +
 
       '<section class="form-block" aria-labelledby="b4"><div class="form-block-head"><span class="num">4</span><div><h2 id="b4">' + (PRES ? 'Presente e observações' : 'Observações') + '</h2><p>É presente? Precisa para uma data especial? Conte aqui.</p></div></div>' +
       (PRES ? '<label class="gift-toggle"><input type="checkbox" id="presente" name="presente">' +
@@ -193,7 +226,8 @@
     f.addEventListener('change', function (e) {
       var n = e.target.name;
       if (n === 'recebimento') { toggleEnd(); renderSummary(); }
-      else if (n === 'pagamento') renderSummary();
+      else if (n === 'pagamento' || n === 'metodo') renderSummary();
+      else if (n === 'forma') { atualizarPagamento(); renderSummary(); }
       else if (n === 'frete') { frete.sel = frete.opcoes.filter(function (o) { return o.id === e.target.value; })[0] || null; renderSummary(); }
       else if (n === 'presente') { U.$('#cartao-field').hidden = !e.target.checked; renderSummary(); }
     });
@@ -232,6 +266,35 @@
     f.addEventListener('input', function (e) { var fl = e.target.closest('.field'); if (fl) fl.classList.remove('has-error'); });
     f.addEventListener('submit', onSubmit);
     renderSummary();
+    PO.disponivel().then(definirOnline);
+  }
+
+  /* Mostra (ou esconde) o pagamento no site conforme o servidor */
+  function definirOnline(ok) {
+    online = !!ok;
+    var grid = U.$('#forma-grid');
+    if (grid) {
+      if (!online || !combinarOk) grid.remove();
+      else {
+        grid.hidden = false;
+        if (location.hash === '#combinar') grid.querySelector('[value="combinar"]').checked = true;
+      }
+    }
+    if (online) U.$('#checkout-lead').textContent = combinarOk
+      ? 'Confira seus copos, calcule o frete e pague com segurança pelo Mercado Pago — ou, se preferir, combine o pagamento com a artista pelo WhatsApp.'
+      : 'Confira seus copos, calcule o frete e pague com segurança pelo Mercado Pago.';
+    atualizarPagamento();
+    renderSummary();
+  }
+  function atualizarPagamento() {
+    var f = forma();
+    var po = U.$('#pay-online'), pc = U.$('#pay-combinar');
+    if (!po) return;
+    po.hidden = f !== 'online';
+    pc.hidden = f !== 'combinar';
+    U.$('#pag-lead').textContent = f === 'online'
+      ? (combinarOk ? 'Pague agora com segurança — ou combine com a artista, se preferir.' : 'Pagamento seguro pelo Mercado Pago.')
+      : 'Você paga só depois que a artista confirmar o pedido.';
   }
 
   function buscarEndereco(d) {
@@ -306,8 +369,11 @@
       '<div class="total"><span>Total</span><span>' + L.fmtBRL(t.total) + totalSuffix + '</span></div>' +
       '</div>' +
       '<div class="summary-dates">' + dates.join('') + '</div>' + alerta +
-      '<button type="submit" class="btn btn-dark btn-lg btn-block">' + L.icon(L.whatsappUrl('') ? 'whatsapp' : 'chat') + '<span>' + (L.whatsappUrl('') ? 'Enviar pedido pelo WhatsApp' : 'Enviar pedido') + '</span></button>' +
-      '<p class="fine">Nenhuma cobrança é feita no site. Ao enviar, abrimos uma conversa com a artista com o seu pedido completo; ela confirma e envia os dados para pagamento.</p>' +
+      (forma() === 'online'
+        ? '<button type="submit" class="btn btn-dark btn-lg btn-block" id="submit-btn">' + L.icon('lock') + '<span>' + (t.frete !== null ? 'Pagar ' + L.fmtBRL(t.total) : 'Ir para o pagamento') + '</span></button>' +
+          '<p class="fine">Pagamento processado pelo Mercado Pago. Depois de pagar, você volta para cá com a confirmação do pedido.</p>'
+        : '<button type="submit" class="btn btn-dark btn-lg btn-block" id="submit-btn">' + L.icon(L.whatsappUrl('') ? 'whatsapp' : 'chat') + '<span>' + (L.whatsappUrl('') ? 'Enviar pedido pelo WhatsApp' : 'Enviar pedido') + '</span></button>' +
+          '<p class="fine">Nenhuma cobrança é feita agora. Ao enviar, abrimos uma conversa com a artista com o seu pedido completo; ela confirma e envia os dados para pagamento.</p>') +
       '<p class="fine"><a href="politicas.html">Trocas, entregas e privacidade</a></p>';
   }
 
@@ -380,7 +446,7 @@
       '*WhatsApp:* ' + d.whatsapp,
       d.email ? '*E-mail:* ' + d.email : null,
       '*Recebimento:* ' + receb,
-      '*Pagamento:* ' + d.pagamento,
+      '*Pagamento:* ' + (d.online ? 'no site, pelo Mercado Pago' + (PIX && metodo() === 'pix' ? ' (Pix)' : '') : d.pagamento),
       d.obs ? '*Observações:* ' + d.obs : null
     ].filter(function (x) { return x !== null; }).join('\n');
   }
@@ -397,16 +463,16 @@
       recebimento: recebimento(),
       cep: val('cep'), rua: val('rua'), numero: val('numero'), complemento: val('complemento'),
       bairro: val('bairro'), cidade: val('cidade'), uf: val('uf').toUpperCase(),
-      pagamento: pagamento(),
+      pagamento: pagamento(), online: forma() === 'online',
       presente: querPresente(), cartao: querPresente() ? val('cartao') : '',
       obs: val('obs')
     };
     var t = totais();
     var code = U.genCode('ORB');
+    if (d.online) { pagarOnline(d, t, code); return; }
     var texto = buildMessage(code, d, t);
     var itens = Cart.items.map(function (i) { return { produto: L.getProduto(i.id).nome, modo: L.modoLabel(i.modo), quantidade: i.qtd, nome_na_arte: i.nome || '' }; });
-    var saved = Object.assign({}, d); delete saved.obs; delete saved.presente; delete saved.cartao;
-    L.cliente.set(saved);
+    salvarCliente(d);
     var channel = L.enviarParaLoja({
       texto: texto, assunto: 'Novo pedido ' + code,
       dados: {
@@ -418,6 +484,79 @@
     done = true;
     Cart.clear();
     showSuccess(code, texto, channel);
+  }
+
+  function salvarCliente(d) {
+    var saved = Object.assign({}, d);
+    ['obs', 'presente', 'cartao', 'online'].forEach(function (k) { delete saved[k]; });
+    if (d.online) delete saved.pagamento;
+    L.cliente.set(saved);
+  }
+
+  /* ------------------------------------------------------------------
+     Pagamento no site (Mercado Pago)
+     ------------------------------------------------------------------ */
+  function pagarOnline(d, t, code) {
+    if (d.recebimento === 'envio' && !frete.sel) {
+      L.toast(combinarOk ? 'Não conseguimos calcular o frete deste CEP. Escolha “Combinar com a artista”.' : 'Não conseguimos calcular o frete deste CEP agora.');
+      return;
+    }
+    salvarCliente(d);
+    var texto = buildMessage(code, d, t);
+    var pedido = { codigo: code, texto: texto, total: t.total, quando: Date.now() };
+    if (C.previa) { demoPagamento(pedido); return; }
+
+    var btn = U.$('#submit-btn');
+    btn.classList.add('is-loading');
+    btn.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Abrindo o pagamento seguro…</span>';
+    var payload = {
+      codigo: code, recebimento: d.recebimento, cep: d.cep, freteId: frete.sel ? frete.sel.id : '',
+      presente: d.presente, cartao: d.cartao, metodo: PIX ? metodo() : 'todos', obs: d.obs,
+      itens: Cart.items.map(function (i) { return { id: i.id, modo: i.modo, qtd: i.qtd, nome: i.nome || '' }; }),
+      cliente: { nome: d.nome, whatsapp: d.whatsapp, email: d.email, rua: d.rua, numero: d.numero, complemento: d.complemento, bairro: d.bairro, cidade: d.cidade, uf: d.uf }
+    };
+    fetch(MPc.endpoint || '/api/pagamento', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.url) throw j; return j; }); })
+      .then(function (j) {
+        pedido.codigo = j.codigo; pedido.total = j.total;
+        U.store('loja:pedido:v1', pedido);
+        L.copiaPorEmail({ assunto: 'Novo pedido ' + j.codigo + ' — aguardando pagamento no site', texto: texto, dados: { codigo: j.codigo, tipo: 'pedido-online', total: j.total } });
+        location.href = j.url;
+      })
+      .catch(function (j) { renderSummary(); falhaPagamento(j || {}); });
+  }
+
+  function falhaPagamento(j) {
+    if (j.erro === 'frete') { L.toast(j.mensagem); calcFrete(); return; }
+    var estoque = j.erro === 'estoque' || j.erro === 'produto';
+    var dlg = L.dialog('<div class="dlg-head"><span class="dlg-icon">' + L.icon('info') + '</span>' +
+      '<h2 class="dlg-title">' + (estoque ? 'Ajuste a sua sacola' : 'Não abrimos o pagamento agora') + '</h2>' +
+      '<p class="dlg-text">' + U.esc(j.mensagem || 'O Mercado Pago não respondeu. Nenhum valor foi cobrado.') + '</p></div>' +
+      '<div class="dlg-actions"><button type="button" class="btn btn-dark" data-ok>' + (estoque ? 'Ajustar a sacola' : 'Tentar de novo') + '</button>' +
+      (combinarOk && !estoque ? '<button type="button" class="btn btn-ghost" data-combinar>Combinar pelo WhatsApp</button>' : '') + '</div>');
+    U.$('[data-ok]', dlg).addEventListener('click', function () { dlg.close(); });
+    var cb = U.$('[data-combinar]', dlg);
+    if (cb) cb.addEventListener('click', function () {
+      dlg.close();
+      var r = form().querySelector('[name="forma"][value="combinar"]');
+      if (r) { r.checked = true; atualizarPagamento(); renderSummary(); }
+      U.$('#b3').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
+  /* Na prévia não existe servidor: mostra o que acontece na loja publicada */
+  function demoPagamento(pedido) {
+    var dlg = L.dialog('<div class="dlg-head"><span class="dlg-icon">' + L.icon('lock') + '</span>' +
+      '<h2 class="dlg-title">Aqui entra o Mercado Pago</h2>' +
+      '<p class="dlg-text">Isto é uma prévia. Na loja publicada, este botão leva o cliente à página segura do Mercado Pago para pagar <strong>' + L.fmtBRL(pedido.total) + '</strong> com ' + U.esc(PO.textoFormas()) +
+      '. Depois de pagar, ele volta para a página de confirmação do pedido.</p></div>' +
+      '<div class="dlg-actions"><button type="button" class="btn btn-dark" data-demo>Ver a confirmação de exemplo</button>' +
+      '<button type="button" class="btn btn-ghost" data-ok>Voltar</button></div>');
+    U.$('[data-ok]', dlg).addEventListener('click', function () { dlg.close(); });
+    U.$('[data-demo]', dlg).addEventListener('click', function () {
+      U.store('loja:pedido:v1', pedido);
+      location.href = 'pedido.html#exemplo';
+    });
   }
 
   function showSuccess(code, texto, channel) {

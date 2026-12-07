@@ -8,7 +8,7 @@
    destaque  → aparece na página inicial
    preco     → opcional; sem ele vale o preço padrão do config.js
    ===================================================================== */
-window.LOJA = window.LOJA || {};
+var LOJA = globalThis.LOJA = globalThis.LOJA || {};
 
 LOJA.produtos = [
   {
