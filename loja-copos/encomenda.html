@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sob encomenda · Orbeia Personalizados</title>
+  <meta name="description" content="Escolha uma arte do catálogo e encomende o seu copo personalizado, com opção de incluir um nome.">
+  <meta name="theme-color" content="#FAF6F0">
+  <meta property="og:title" content="Sob encomenda · Orbeia Personalizados">
+  <meta property="og:image" content="assets/img/og-image.jpg">
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400..600&family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="encomenda">
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+  <div id="site-header"></div>
+
+  <main id="conteudo">
+    <section class="page-hero">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Você está em"><a href="index.html">Início</a><span aria-hidden="true">/</span><span>Sob encomenda</span></nav>
+        <div class="page-hero-grid">
+          <div>
+            <p class="eyebrow">Sob encomenda</p>
+            <h1>Escolha a arte. <em>A gente faz o seu.</em></h1>
+            <p class="lead">Todos os modelos do catálogo podem ser produzidos para você — e dá para incluir um nome na arte. Prontos em até <span data-prazo="encomenda"></span> dias úteis.</p>
+          </div>
+          <div class="info-card">
+            <div class="info-row"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg><span><strong data-preco="encomenda"></strong> cada copo</span></div>
+            <div class="info-row"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4.5 19.5 9.5 11 18a3 3 0 0 1-2.1.9H5v-3.9A3 3 0 0 1 5.9 13Z"/><path d="m12.5 6.5 5 5"/></svg><span>Nome personalizado na arte, se você quiser</span></div>
+            <div class="info-row"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.7 7.1L4 20l1-4A8 8 0 1 1 20 12Z"/></svg><span>Pedido confirmado direto com a artista</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-tight" style="padding-top:8px" aria-label="Prazo da encomenda">
+      <div class="container">
+        <ol class="timeline" style="list-style:none;padding:0;margin:0">
+          <li class="tl-item">
+            <span class="tl-dot"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.7 7.1L4 20l1-4A8 8 0 1 1 20 12Z"/></svg></span>
+            <h3>Você faz o pedido</h3>
+            <p>Escolha a arte, inclua um nome se quiser e envie pelo site.</p>
+            <span class="tl-date">Hoje, <span data-hoje></span></span>
+          </li>
+          <li class="tl-item">
+            <span class="tl-dot"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4.5 19.5 9.5 11 18a3 3 0 0 1-2.1.9H5v-3.9A3 3 0 0 1 5.9 13Z"/></svg></span>
+            <h3>Produção artesanal</h3>
+            <p>Após a confirmação do pagamento, seu copo entra na fila do ateliê.</p>
+            <span class="tl-date">Até <span data-prazo="encomenda"></span> dias úteis</span>
+          </li>
+          <li class="tl-item">
+            <span class="tl-dot"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.2 4.2L19 7"/></svg></span>
+            <h3>Pronto para você</h3>
+            <p>Embalado com carinho e enviado — ou separado para retirada.</p>
+            <span class="tl-date">A partir de <span data-data="encomenda"></span></span>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section-tight" aria-label="Modelos para encomendar">
+      <div class="container">
+        <div class="toolbar">
+          <h2 style="font-size:1.6rem">Modelos do catálogo</h2>
+          <span class="result-count" id="result-count"></span>
+        </div>
+        <div class="grid grid-4" id="grid"></div>
+      </div>
+    </section>
+
+    <section class="section-tight">
+      <div class="container">
+        <div class="cta-band">
+          <div>
+            <h2>Quer algo totalmente diferente?</h2>
+            <p>Monte o seu copo do zero e envie a sua ideia para a artista. Prazo de <span data-prazo="personalizadoMin"></span> a <span data-prazo="personalizadoMax"></span> dias úteis.</p>
+          </div>
+          <a class="btn btn-dark btn-lg" href="crie-seu-copo.html">Criar meu copo</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="assets/js/config.js" defer></script>
+  <script src="assets/js/produtos.js" defer></script>
+  <script src="assets/js/app.js" defer></script>
+  <script src="assets/js/catalogo.js" defer></script>
+</body>
+</html>

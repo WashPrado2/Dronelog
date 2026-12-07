@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Crie seu copo · Orbeia Personalizados</title>
+  <meta name="description" content="Monte o seu copo personalizado: escolha o glitter, a tampa, o nome e envie suas imagens. A artista transforma a sua ideia em uma arte exclusiva.">
+  <meta name="theme-color" content="#FAF6F0">
+  <meta property="og:title" content="Crie seu copo · Orbeia Personalizados">
+  <meta property="og:image" content="assets/img/og-image.jpg">
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400..600&family=Fredoka:wght@600&family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="criar">
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+  <div id="site-header"></div>
+
+  <main id="conteudo">
+    <section class="page-hero" style="padding-bottom:28px">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Você está em"><a href="index.html">Início</a><span aria-hidden="true">/</span><span>Crie seu copo</span></nav>
+        <div class="page-hero-grid">
+          <div>
+            <p class="eyebrow">Crie seu copo</p>
+            <h1>Monte o copo <em>dos seus sonhos</em></h1>
+            <p class="lead">Escolha cores, tampa e nome, envie suas imagens e veja a prévia na hora. Sua ideia chega direto para a artista, que retorna com o orçamento e a arte para você aprovar.</p>
+          </div>
+          <div class="info-card">
+            <div class="info-row"><i data-icon="clock"></i><span><strong><span data-prazo="personalizadoMin"></span> a <span data-prazo="personalizadoMax"></span> dias úteis</strong> de produção, após a aprovação da arte</span></div>
+            <div class="info-row"><i data-icon="bag"></i><span>A partir de <strong data-preco="personalizadoAPartirDe"></strong> por copo — valor final no orçamento</span></div>
+            <div class="info-row"><i data-icon="check"></i><span>Nada é cobrado agora: a produção só começa com o seu “sim”</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="container creator">
+      <!-- ============ PRÉVIA ============ -->
+      <div class="preview" id="preview">
+        <div class="preview-stage" id="cup-stage"></div>
+        <div class="preview-summary" id="preview-summary" aria-live="polite"></div>
+        <div class="preview-tools">
+          <button type="button" class="btn btn-sm btn-ghost" id="shake-btn"><i data-icon="shake"></i><span>Agitar o glitter</span></button>
+          <button type="button" class="btn btn-sm btn-ghost" id="save-btn"><i data-icon="download"></i><span>Salvar prévia</span></button>
+        </div>
+        <p class="preview-note"><i data-icon="info"></i><span>Prévia ilustrativa. A arte final é criada pela artista especialmente para você.</span></p>
+      </div>
+
+      <!-- ============ FORMULÁRIO ============ -->
+      <form id="creator-form" novalidate>
+        <section class="form-block" aria-labelledby="c1">
+          <div class="form-block-head"><span class="num">1</span><div><h2 id="c1">Para qual ocasião?</h2><p>Ajuda a artista a entrar no clima certo.</p></div></div>
+          <div class="radio-chips" id="ocasioes" role="radiogroup" aria-label="Ocasião"></div>
+        </section>
+
+        <section class="form-block" aria-labelledby="c2">
+          <div class="form-block-head"><span class="num">2</span><div><h2 id="c2">Brilho do copo</h2><p>O que vai flutuar entre as paredes do vidro.</p></div></div>
+          <div class="choice-grid" id="preenchimentos" role="radiogroup" aria-label="Preenchimento"></div>
+          <div id="glitter-box" style="margin-top:24px">
+            <span class="field-label">Cores do glitter <span class="opt">(até 3)</span></span>
+            <div class="presets" id="presets" aria-label="Combinações prontas" style="margin-bottom:16px"></div>
+            <div class="swatches" id="glitter" role="group" aria-label="Cores do glitter"></div>
+          </div>
+        </section>
+
+        <section class="form-block" aria-labelledby="c3">
+          <div class="form-block-head"><span class="num">3</span><div><h2 id="c3">Tampa</h2><p>O toque final do seu copo.</p></div></div>
+          <div class="choice-grid" id="tampas" role="radiogroup" aria-label="Tampa"></div>
+        </section>
+
+        <section class="form-block" aria-labelledby="c4">
+          <div class="form-block-head"><span class="num">4</span><div><h2 id="c4">Arte e referências</h2><p>Fotos, personagens, logos ou inspirações. Até 4 imagens.</p></div></div>
+          <label class="dropzone" id="dropzone" for="files">
+            <i data-icon="upload"></i>
+            <strong>Toque para enviar imagens</strong>
+            <span>ou arraste para cá · JPG, PNG ou HEIC até 20 MB</span>
+          </label>
+          <input type="file" id="files" accept="image/*" multiple hidden>
+          <div class="thumbs" id="thumbs"></div>
+          <div class="range-row" id="img-controls" hidden>
+            <label class="range">Tamanho da arte na prévia<input type="range" id="imgEscala" name="imgEscala" min="0.4" max="1.5" step="0.01"></label>
+            <label class="range">Posição vertical<input type="range" id="imgPosY" name="imgPosY" min="0.1" max="0.9" step="0.01"></label>
+          </div>
+        </section>
+
+        <section class="form-block" aria-labelledby="c5">
+          <div class="form-block-head"><span class="num">5</span><div><h2 id="c5">Nome ou frase</h2><p>Opcional — aparece no copo.</p></div></div>
+          <div class="field">
+            <label class="field-label" for="texto">Texto no copo <span class="opt">(opcional)</span></label>
+            <input class="field-input" id="texto" name="texto" maxlength="28" placeholder="Ex.: Ana Clara" autocomplete="off">
+            <span class="counter"><span id="texto-count">0</span>/28</span>
+          </div>
+          <div id="texto-opcoes">
+            <span class="field-label" style="margin-top:8px">Estilo da letra</span>
+            <div class="font-options" id="fontes" role="radiogroup" aria-label="Estilo da letra"></div>
+            <div class="form-grid cols-2" style="margin-top:20px">
+              <div>
+                <span class="field-label">Cor do texto</span>
+                <div class="swatches" id="cores" role="radiogroup" aria-label="Cor do texto"></div>
+              </div>
+              <div>
+                <span class="field-label">Posição</span>
+                <div class="radio-chips" role="radiogroup" aria-label="Posição do texto">
+                  <label class="radio-chip"><input type="radio" name="posTexto" value="topo"><span>Em cima</span></label>
+                  <label class="radio-chip"><input type="radio" name="posTexto" value="centro"><span>No meio</span></label>
+                  <label class="radio-chip"><input type="radio" name="posTexto" value="base"><span>Embaixo</span></label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="form-block" aria-labelledby="c6">
+          <div class="form-block-head"><span class="num">6</span><div><h2 id="c6">Conte a sua ideia</h2><p>Quanto mais detalhes, mais certeira fica a arte.</p></div></div>
+          <div class="field">
+            <label class="field-label" for="ideia">Descreva o copo que você imaginou <span class="req" aria-hidden="true">*</span></label>
+            <textarea class="field-input" id="ideia" name="ideia" rows="5" maxlength="1200" required aria-required="true" placeholder="Ex.: Copo para o aniversário da minha mãe, tema jardim, com flores lilás, a foto dela que enviei e a frase “Melhor mãe do mundo”. Gostaria de tons pastel."></textarea>
+            <span class="counter"><span id="ideia-count">0</span>/1200</span>
+            <span class="field-error" id="ideia-err">Conte um pouco da sua ideia (pelo menos 10 caracteres).</span>
+          </div>
+        </section>
+
+        <section class="form-block" aria-labelledby="c7">
+          <div class="form-block-head"><span class="num">7</span><div><h2 id="c7">Quantidade e prazo</h2><p>Produção de <span data-prazo="personalizadoMin"></span> a <span data-prazo="personalizadoMax"></span> dias úteis após a aprovação da arte.</p></div></div>
+          <div class="form-grid cols-2">
+            <div class="field">
+              <span class="field-label" id="qtd-label">Quantidade de copos</span>
+              <div class="stepper" role="group" aria-labelledby="qtd-label">
+                <button type="button" data-step="-1" aria-label="Diminuir"><i data-icon="minus"></i></button>
+                <input id="qtd" name="qtd" type="number" inputmode="numeric" min="1" max="100" value="1" aria-label="Quantidade">
+                <button type="button" data-step="1" aria-label="Aumentar"><i data-icon="plus"></i></button>
+              </div>
+              <span class="field-hint">Para mais de 10 copos (lembrancinhas, empresas), a artista prepara um orçamento especial.</span>
+            </div>
+            <div class="field" id="data-field">
+              <label class="field-label" for="data">Para quando você precisa? <span class="req" aria-hidden="true">*</span></label>
+              <input class="field-input" type="date" id="data" name="data">
+              <span class="field-hint" id="data-hint"></span>
+              <label class="inline-check" style="margin-top:4px"><input type="checkbox" id="semData" name="semData">Não tenho uma data definida</label>
+              <span class="field-error" id="data-err">Escolha uma data a partir do prazo mínimo ou marque “Não tenho uma data definida”.</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="form-block" aria-labelledby="c8">
+          <div class="form-block-head"><span class="num">8</span><div><h2 id="c8">Seus dados</h2><p>Para a artista retornar com o orçamento.</p></div></div>
+          <div class="form-grid cols-2">
+            <div class="field span-all">
+              <label class="field-label" for="nome">Nome completo <span class="req" aria-hidden="true">*</span></label>
+              <input class="field-input" id="nome" name="nome" autocomplete="name" required aria-required="true">
+              <span class="field-error" id="nome-err">Informe seu nome.</span>
+            </div>
+            <div class="field">
+              <label class="field-label" for="whatsapp">WhatsApp <span class="req" aria-hidden="true">*</span></label>
+              <input class="field-input" id="whatsapp" name="whatsapp" autocomplete="tel" inputmode="tel" placeholder="(00) 00000-0000" required aria-required="true">
+              <span class="field-error" id="whatsapp-err">Informe um WhatsApp com DDD.</span>
+            </div>
+            <div class="field">
+              <label class="field-label" for="email">E-mail <span class="opt">(opcional)</span></label>
+              <input class="field-input" id="email" name="email" type="email" autocomplete="email" inputmode="email">
+              <span class="field-error" id="email-err">Confira o e-mail.</span>
+            </div>
+            <div class="field">
+              <label class="field-label" for="cidade">Cidade / UF <span class="opt">(opcional)</span></label>
+              <input class="field-input" id="cidade" name="cidade" autocomplete="address-level2" placeholder="Ex.: Brasília – DF">
+            </div>
+            <div class="field">
+              <span class="field-label">Como quer receber?</span>
+              <div class="radio-chips" id="recebimento" role="radiogroup" aria-label="Como quer receber"></div>
+            </div>
+          </div>
+        </section>
+
+        <div class="creator-submit">
+          <h2>Pronto para virar copo?</h2>
+          <p>Sua ideia vai completinha para a artista. Ela analisa, envia o orçamento e a proposta de arte — e só produz depois da sua aprovação.</p>
+          <div class="price-line"><span>A partir de</span><strong data-preco="personalizadoAPartirDe"></strong><span>por copo</span></div>
+          <button type="submit" class="btn btn-light btn-lg" id="submit-btn"><i data-icon="sparkle"></i><span>Enviar minha ideia para a artista</span></button>
+          <p class="fine">Na conversa que abrir, envie também as imagens de referência e a prévia do copo.</p>
+        </div>
+      </form>
+    </div>
+
+    <button type="button" class="btn btn-dark btn-sm" id="peek-btn" hidden style="position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:40;box-shadow:var(--shadow)"><i data-icon="cup"></i><span>Ver prévia</span></button>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="assets/js/config.js" defer></script>
+  <script src="assets/js/produtos.js" defer></script>
+  <script src="assets/js/app.js" defer></script>
+  <script src="assets/js/cup.js" defer></script>
+  <script src="assets/js/criar.js" defer></script>
+</body>
+</html>

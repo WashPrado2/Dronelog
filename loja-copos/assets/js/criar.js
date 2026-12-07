@@ -1,0 +1,387 @@
+/* =====================================================================
+   CRIE SEU COPO
+   Formulário com prévia ao vivo. Ao enviar, a ideia completa vai para
+   o WhatsApp da artista (e, se configurado, também por e-mail).
+   ===================================================================== */
+(function () {
+  'use strict';
+  var L = window.LOJA, C = L.config, U = L.util;
+  var form = U.$('#creator-form');
+  var KEY = 'loja:criar:v1';
+  var OCASIOES = ['Natal', 'Aniversário', 'Dia das Mães', 'Namorados', 'Casamento', 'Chá de bebê', 'Formatura', 'Empresa / brinde', 'Só porque sim', 'Outra'];
+  var PRESETS = [
+    { nome: 'Natal clássico', preenchimento: 'glitter', glitter: ['vermelho', 'verde', 'dourado'], tampa: 'gelo-luzes' },
+    { nome: 'Rosé & dourado', preenchimento: 'glitter', glitter: ['rose', 'dourado'], tampa: 'gelo' },
+    { nome: 'Céu estrelado', preenchimento: 'glitter', glitter: ['azul', 'prata', 'azul-bebe'], tampa: 'gelo' },
+    { nome: 'Arco-íris', preenchimento: 'glitter', glitter: ['holografico'], tampa: 'gelo' },
+    { nome: 'Inverno', preenchimento: 'neve', glitter: ['prata'], tampa: 'gelo-luzes' }
+  ];
+
+  var state = Object.assign({
+    ocasiao: '', preenchimento: 'glitter', glitter: ['rose', 'dourado'], tampa: 'gelo',
+    texto: '', fonte: 'cursiva', corTexto: '#D9468D', posTexto: 'centro',
+    imgEscala: 0.9, imgPosY: 0.5, ideia: '', qtd: 1, data: '', semData: false, recebimento: ''
+  }, U.store(KEY) || {});
+  var imagens = [];
+  var principal = 0;
+  var cliente = L.cliente.get();
+  var recOpts = [];
+  if (C.recebimento.envio.ativo) recOpts.push({ id: 'envio', nome: 'Envio' });
+  if (C.recebimento.retirada.ativo) recOpts.push({ id: 'retirada', nome: 'Retirada' });
+  if (!state.recebimento) state.recebimento = cliente.recebimento || (recOpts[0] && recOpts[0].id) || '';
+
+  var byId = function (list, id) { return list.filter(function (x) { return x.id === id; })[0]; };
+  var check = L.icon('check');
+
+  /* ---------- Opções ---------- */
+  U.$('#ocasioes').innerHTML = OCASIOES.map(function (o) {
+    return '<label class="radio-chip"><input type="radio" name="ocasiao" value="' + U.esc(o) + '"><span>' + U.esc(o) + '</span></label>';
+  }).join('');
+  U.$('#preenchimentos').innerHTML = L.PREENCHIMENTOS.map(function (p) {
+    return '<label class="choice"><input type="radio" name="preenchimento" value="' + p.id + '"><span class="choice-check">' + check + '</span>' +
+      '<span class="choice-title">' + p.nome + '</span><span class="choice-desc">' + p.desc + '</span></label>';
+  }).join('');
+  U.$('#tampas').innerHTML = L.TAMPAS.map(function (t) {
+    return '<label class="choice"><input type="radio" name="tampa" value="' + t.id + '"><span class="choice-check">' + check + '</span>' +
+      '<span class="choice-title">' + t.nome + '</span><span class="choice-desc">' + t.desc + '</span></label>';
+  }).join('');
+  var dot = function (g) { return g.cor === 'holo' ? 'conic-gradient(from 30deg,#ffb3d9,#b3c7ff,#b3fff0,#fff3b3,#ffc6b3,#ffb3d9)' : g.cor; };
+  U.$('#glitter').innerHTML = L.GLITTER.map(function (g) {
+    return '<label class="swatch"><input type="checkbox" name="glitter" value="' + g.id + '">' +
+      '<span class="swatch-dot glitter' + (g.cor === 'holo' ? ' holo' : '') + '" style="background-color:' + (g.cor === 'holo' ? '#eee' : g.cor) + '"></span>' +
+      '<span class="swatch-name">' + g.nome + '</span></label>';
+  }).join('');
+  U.$('#presets').innerHTML = PRESETS.map(function (p, i) {
+    var dots = p.preenchimento === 'neve' ? '<i style="background:#fff"></i><i style="background:#E3EBF2"></i>' :
+      p.glitter.map(function (g) { return '<i style="background:' + dot(byId(L.GLITTER, g)) + '"></i>'; }).join('');
+    return '<button type="button" class="preset" data-preset="' + i + '"><span class="preset-dots">' + dots + '</span>' + p.nome + '</button>';
+  }).join('');
+  U.$('#fontes').innerHTML = L.FONTES.map(function (f) {
+    return '<label class="font-opt"><input type="radio" name="fonte" value="' + f.id + '"><span><b style="font-family:\'' + f.familia + '\',' + f.fallback + ';font-weight:' + f.peso + '">Ana</b><small>' + f.nome + '</small></span></label>';
+  }).join('');
+  U.$('#cores').innerHTML = L.CORES_TEXTO.map(function (c) {
+    return '<label class="swatch swatch-sm" title="' + c.nome + '"><input type="radio" name="corTexto" value="' + c.cor + '" aria-label="' + c.nome + '">' +
+      '<span class="swatch-dot" style="background:' + c.cor + '"></span></label>';
+  }).join('');
+  U.$('#recebimento').innerHTML = recOpts.map(function (r) {
+    return '<label class="radio-chip"><input type="radio" name="recebimento" value="' + r.id + '"><span>' + r.nome + '</span></label>';
+  }).join('');
+
+  /* ---------- Data mínima ---------- */
+  var minDate = L.datas.personalizadoMax;
+  var dataInput = U.$('#data');
+  dataInput.min = U.ymd(minDate);
+  U.$('#data-hint').textContent = 'Primeira data disponível: ' + U.fmtDateFull(minDate) + '.';
+
+  /* ---------- Prévia ---------- */
+  var cup = new L.Cup(U.$('#cup-stage'), Object.assign(cupOpts(), { seed: 31, label: '@' + C.marca.instagram + ' · prévia ilustrativa' }));
+  function cupOpts() {
+    var img = imagens[principal];
+    return {
+      preenchimento: state.preenchimento, glitter: state.glitter, tampa: state.tampa,
+      texto: state.texto, fonte: state.fonte, corTexto: state.corTexto, posTexto: state.posTexto,
+      imagem: img ? img.url : null, imgAspect: img ? img.aspect : 1, imgEscala: +state.imgEscala, imgPosY: +state.imgPosY
+    };
+  }
+
+  function summary() {
+    var tags = [];
+    var p = byId(L.PREENCHIMENTOS, state.preenchimento);
+    if (p) tags.push(p.nome);
+    if (state.preenchimento === 'glitter') tags.push(state.glitter.map(function (g) { return byId(L.GLITTER, g).nome; }).join(' + '));
+    var t = byId(L.TAMPAS, state.tampa);
+    if (t) tags.push(t.nome);
+    if (state.texto.trim()) tags.push('“' + state.texto.trim() + '”');
+    if (imagens.length) tags.push(imagens.length + (imagens.length === 1 ? ' imagem' : ' imagens'));
+    U.$('#preview-summary').innerHTML = tags.map(function (x) { return '<span>' + U.esc(x) + '</span>'; }).join('');
+  }
+
+  function persist() {
+    var s = Object.assign({}, state);
+    U.store(KEY, s);
+  }
+
+  function refresh() {
+    cup.update(cupOpts());
+    summary();
+    persist();
+    U.$('#glitter-box').hidden = state.preenchimento !== 'glitter';
+    U.$('#texto-count').textContent = state.texto.length;
+    U.$('#ideia-count').textContent = state.ideia.length;
+    U.$('#img-controls').hidden = !imagens.length;
+    dataInput.disabled = state.semData;
+  }
+
+  /* Preenche os campos a partir do estado salvo */
+  function syncControls() {
+    var setRadio = function (name, val) {
+      U.$$('[name="' + name + '"]', form).forEach(function (i) { i.checked = i.value === String(val); });
+    };
+    setRadio('ocasiao', state.ocasiao);
+    setRadio('preenchimento', state.preenchimento);
+    setRadio('tampa', state.tampa);
+    setRadio('fonte', state.fonte);
+    setRadio('corTexto', state.corTexto);
+    setRadio('posTexto', state.posTexto);
+    setRadio('recebimento', state.recebimento);
+    U.$$('[name="glitter"]', form).forEach(function (i) { i.checked = state.glitter.indexOf(i.value) > -1; });
+    U.$('#texto').value = state.texto;
+    U.$('#ideia').value = state.ideia;
+    U.$('#qtd').value = state.qtd;
+    U.$('#imgEscala').value = state.imgEscala;
+    U.$('#imgPosY').value = state.imgPosY;
+    U.$('#semData').checked = !!state.semData;
+    dataInput.value = state.data && state.data >= dataInput.min ? state.data : '';
+    U.$('#nome').value = cliente.nome || '';
+    U.$('#whatsapp').value = cliente.whatsapp ? U.fmtPhone(cliente.whatsapp) : '';
+    U.$('#email').value = cliente.email || '';
+    U.$('#cidade').value = cliente.cidade ? cliente.cidade + (cliente.uf ? ' – ' + cliente.uf : '') : '';
+  }
+
+  /* ---------- Eventos do formulário ---------- */
+  form.addEventListener('change', function (e) {
+    var t = e.target, n = t.name;
+    if (n === 'glitter') {
+      var sel = U.$$('[name="glitter"]:checked', form).map(function (i) { return i.value; });
+      if (sel.length > 3) { t.checked = false; L.toast('Escolha até 3 cores de glitter.'); return; }
+      if (!sel.length) { t.checked = true; L.toast('Escolha pelo menos 1 cor.'); return; }
+      state.glitter = sel;
+    } else if (['ocasiao', 'preenchimento', 'tampa', 'fonte', 'corTexto', 'posTexto', 'recebimento'].indexOf(n) > -1) {
+      state[n] = t.value;
+    } else if (n === 'semData') {
+      state.semData = t.checked;
+      U.$('#data-field').classList.remove('has-error');
+    } else if (n === 'data') {
+      state.data = t.value;
+      U.$('#data-field').classList.remove('has-error');
+    } else if (n === 'qtd') {
+      t.value = state.qtd = Math.max(1, Math.min(100, parseInt(t.value, 10) || 1));
+    }
+    refresh();
+    if (n === 'preenchimento' || n === 'glitter') cup.shake();
+  });
+  form.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.id === 'texto' || t.id === 'ideia') state[t.id] = t.value;
+    if (t.id === 'imgEscala' || t.id === 'imgPosY') state[t.id] = parseFloat(t.value);
+    if (t.id === 'whatsapp') t.value = U.fmtPhone(t.value);
+    var f = t.closest('.field'); if (f) f.classList.remove('has-error');
+    refresh();
+  });
+  form.addEventListener('click', function (e) {
+    var s = e.target.closest('[data-step]');
+    if (s) {
+      var q = U.$('#qtd');
+      q.value = state.qtd = Math.max(1, Math.min(100, (parseInt(q.value, 10) || 1) + parseInt(s.getAttribute('data-step'), 10)));
+      refresh();
+    }
+    var pr = e.target.closest('[data-preset]');
+    if (pr) {
+      var p = PRESETS[+pr.getAttribute('data-preset')];
+      state.preenchimento = p.preenchimento; state.glitter = p.glitter.slice(); state.tampa = p.tampa;
+      syncControls(); refresh(); cup.shake();
+    }
+  });
+
+  /* ---------- Imagens ---------- */
+  var fileInput = U.$('#files');
+  var drop = U.$('#dropzone');
+  fileInput.addEventListener('change', function () { addFiles(fileInput.files); fileInput.value = ''; });
+  ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('is-over'); }); });
+  ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('is-over'); }); });
+  drop.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); });
+
+  function readImage(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        var max = 1400, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));
+        var cv = document.createElement('canvas');
+        cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url);
+        var png = /png|gif|webp/.test(file.type);
+        resolve({ name: file.name, url: cv.toDataURL(png ? 'image/png' : 'image/jpeg', 0.88), aspect: h / w });
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('formato')); };
+      img.src = url;
+    });
+  }
+
+  function addFiles(list) {
+    var files = Array.prototype.slice.call(list || []);
+    var room = 4 - imagens.length;
+    if (room <= 0) { L.toast('Você já enviou 4 imagens. Remova uma para trocar.'); return; }
+    if (files.length > room) L.toast('Usamos as ' + room + ' primeiras imagens (máximo de 4).');
+    files.slice(0, room).forEach(function (f) {
+      if (f.size > 20 * 1024 * 1024) { L.toast('“' + f.name + '” passa de 20 MB.'); return; }
+      readImage(f).then(function (im) {
+        imagens.push(im);
+        if (imagens.length === 1) principal = 0;
+        renderThumbs(); refresh();
+      }, function () { L.toast('Não conseguimos abrir “' + f.name + '”. Envie em JPG ou PNG.'); });
+    });
+  }
+
+  function renderThumbs() {
+    U.$('#thumbs').innerHTML = imagens.map(function (im, i) {
+      return '<div class="thumb' + (i === principal ? ' is-active' : '') + '">' +
+        '<button type="button" class="thumb-img" data-main="' + i + '" aria-label="Usar ' + U.esc(im.name) + ' na prévia"><img src="' + im.url + '" alt=""></button>' +
+        '<button type="button" class="thumb-remove" data-del="' + i + '" aria-label="Remover ' + U.esc(im.name) + '">' + L.icon('close') + '</button>' +
+        '<span class="thumb-tag">' + (i === principal ? 'Na prévia' : 'Referência') + '</span></div>';
+    }).join('');
+  }
+  U.$('#thumbs').addEventListener('click', function (e) {
+    var m = e.target.closest('[data-main]');
+    var d = e.target.closest('[data-del]');
+    if (m) principal = +m.getAttribute('data-main');
+    if (d) {
+      var i = +d.getAttribute('data-del');
+      imagens.splice(i, 1);
+      if (principal >= imagens.length || principal === i) principal = 0;
+    }
+    renderThumbs(); refresh();
+  });
+
+  /* ---------- Ferramentas da prévia ---------- */
+  U.$('#shake-btn').addEventListener('click', function () { cup.shake(); });
+  U.$('#cup-stage').addEventListener('click', function () { cup.shake(); });
+
+  function download(blob, name) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+  U.$('#save-btn').addEventListener('click', function (e) {
+    var btn = e.currentTarget;
+    btn.classList.add('is-loading');
+    cup.toBlob(2).then(function (b) { download(b, 'meu-copo-' + C.marca.nome.toLowerCase() + '.png'); L.toast('Prévia salva!'); },
+      function () { L.toast('Não foi possível gerar a imagem neste navegador. Tire um print da tela.'); })
+      .then(function () { btn.classList.remove('is-loading'); });
+  });
+
+  /* Botão "Ver prévia" no celular quando ela sai da tela */
+  var peek = U.$('#peek-btn');
+  if ('IntersectionObserver' in window) {
+    var mq = window.matchMedia('(max-width: 979px)');
+    var io = new IntersectionObserver(function (en) {
+      peek.hidden = !mq.matches || en[0].isIntersecting || en[0].boundingClientRect.top > 0;
+    });
+    io.observe(U.$('#cup-stage'));
+    peek.addEventListener('click', function () { U.$('#preview').scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(function () { cup.shake(); }, 600); });
+  }
+
+  /* ---------- Envio ---------- */
+  function validate() {
+    var errs = [];
+    var mark = function (fieldEl, ok, focusEl) {
+      fieldEl.classList.toggle('has-error', !ok);
+      if (!ok) errs.push(focusEl);
+    };
+    var ideia = U.$('#ideia');
+    mark(ideia.closest('.field'), state.ideia.trim().length >= 10, ideia);
+    var okData = state.semData || (dataInput.value && dataInput.value >= dataInput.min);
+    mark(U.$('#data-field'), !!okData, dataInput);
+    var nome = U.$('#nome');
+    mark(nome.closest('.field'), nome.value.trim().length >= 3, nome);
+    var wa = U.$('#whatsapp'), dg = U.onlyDigits(wa.value);
+    mark(wa.closest('.field'), dg.length >= 10 && dg.length <= 11, wa);
+    var em = U.$('#email');
+    mark(em.closest('.field'), !em.value.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em.value.trim()), em);
+    if (errs.length) { errs[0].focus({ preventScroll: true }); errs[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    return !errs.length;
+  }
+
+  function buildMessage(code, d) {
+    var p = byId(L.PREENCHIMENTOS, state.preenchimento);
+    var brilho = p.nome + (state.preenchimento === 'glitter' ? ' — ' + state.glitter.map(function (g) { return byId(L.GLITTER, g).nome; }).join(', ') : '');
+    var fonte = byId(L.FONTES, state.fonte);
+    var cor = L.CORES_TEXTO.filter(function (c) { return c.cor === state.corTexto; })[0];
+    var pos = { topo: 'em cima', centro: 'no meio', base: 'embaixo' }[state.posTexto];
+    var quando = state.semData ? 'sem data definida' : U.fmtDateFull(new Date(dataInput.value + 'T12:00:00'));
+    return [
+      'Olá! Criei um copo no site e gostaria de um orçamento ✨',
+      '*Ideia ' + code + '*',
+      '',
+      state.ocasiao ? '*Ocasião:* ' + state.ocasiao : null,
+      '*Brilho:* ' + brilho,
+      '*Tampa:* ' + byId(L.TAMPAS, state.tampa).nome,
+      state.texto.trim() ? '*Nome/frase:* “' + state.texto.trim() + '” — letra ' + fonte.nome.toLowerCase() + (cor ? ', cor ' + cor.nome.toLowerCase() : '') + ', ' + pos : null,
+      imagens.length ? '*Imagens de referência:* ' + imagens.length + ' — vou enviar aqui na conversa' : null,
+      '*Quantidade:* ' + state.qtd,
+      '*Para quando:* ' + quando,
+      '',
+      '*Minha ideia:*',
+      state.ideia.trim(),
+      '',
+      '*Nome:* ' + d.nome,
+      '*WhatsApp:* ' + d.whatsapp,
+      d.email ? '*E-mail:* ' + d.email : null,
+      d.cidade ? '*Cidade:* ' + d.cidade : null,
+      state.recebimento ? '*Recebimento:* ' + (state.recebimento === 'envio' ? 'Envio' : 'Retirada') : null
+    ].filter(function (x) { return x !== null; }).join('\n');
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!validate()) { L.toast('Confira os campos destacados.'); return; }
+    var d = {
+      nome: U.$('#nome').value.trim(), whatsapp: U.fmtPhone(U.$('#whatsapp').value),
+      email: U.$('#email').value.trim(), cidade: U.$('#cidade').value.trim()
+    };
+    L.cliente.set({ nome: d.nome, whatsapp: d.whatsapp, email: d.email, recebimento: state.recebimento });
+    var code = U.genCode('ORB-P');
+    var texto = buildMessage(code, d);
+    var channel = L.enviarParaLoja({
+      texto: texto, assunto: 'Nova ideia de copo ' + code,
+      dados: { codigo: code, tipo: 'personalizado', cliente: d, configuracao: Object.assign({}, state), imagens: imagens.length }
+    });
+    sucesso(code, texto, channel);
+  });
+
+  function sucesso(code, texto, channel) {
+    var filePromise = cup.toBlob(2).then(function (b) {
+      try { return new File([b], 'meu-copo-' + code + '.png', { type: 'image/png' }); } catch (err) { b.name = 'meu-copo-' + code + '.png'; return b; }
+    }, function () { return null; });
+    var show = function () {
+      var dlg = L.dialog(
+        '<div class="dlg-head"><span class="dlg-icon is-success">' + L.icon('check') + '</span>' +
+        '<h2 class="dlg-title">Ideia enviada!</h2>' +
+        '<p class="dlg-text">' + (channel === 'whatsapp'
+          ? 'Abrimos o WhatsApp com a sua ideia completa. <strong>Toque em enviar</strong> e, na mesma conversa, mande a prévia' + (imagens.length ? ' e as suas imagens de referência' : '') + '.'
+          : 'Envie a mensagem no Direct do Instagram junto com a prévia' + (imagens.length ? ' e as suas imagens de referência' : '') + '.') + '</p>' +
+        '<span class="code-chip">' + L.icon('sparkle') + 'Código ' + code + '</span></div>' +
+        '<div class="dlg-actions">' +
+        '<button type="button" class="btn btn-dark" data-share>' + L.icon('share') + '<span>Compartilhar prévia</span></button>' +
+        '<button type="button" class="btn btn-ghost" data-save>' + L.icon('download') + '<span>Baixar prévia</span></button>' +
+        (L.whatsappUrl(texto) ? '<a class="btn btn-link" href="' + L.whatsappUrl(texto) + '" target="_blank" rel="noopener">Abrir o WhatsApp de novo</a>'
+          : '<button type="button" class="btn btn-link" data-msg>Ver a mensagem para copiar</button>') +
+        '</div>', { cls: 'dlg-success' });
+      var file = null;
+      filePromise.then(function (f) { file = f; });
+      var shareBtn = U.$('[data-share]', dlg);
+      var canShareFiles = function (f) { try { return !!(navigator.canShare && f && navigator.canShare({ files: [f] })); } catch (err) { return false; } };
+      shareBtn.addEventListener('click', function () {
+        if (!file) { L.toast('Gerando a imagem, tente de novo em um instante.'); return; }
+        if (canShareFiles(file)) navigator.share({ files: [file], title: 'Prévia do meu copo', text: 'Prévia do meu copo · ' + code }).catch(function () {});
+        else { download(file, 'meu-copo-' + code + '.png'); L.toast('Prévia salva no seu aparelho.'); }
+      });
+      U.$('[data-save]', dlg).addEventListener('click', function () {
+        if (file) { download(file, 'meu-copo-' + code + '.png'); L.toast('Prévia salva no seu aparelho.'); }
+      });
+      var msg = U.$('[data-msg]', dlg);
+      if (msg) msg.addEventListener('click', function () { dlg.close(); L.mostrarEnvioManual(texto); });
+    };
+    /* Sem WhatsApp configurado, primeiro mostramos a mensagem para copiar */
+    if (channel === 'manual') {
+      var manual = U.$('dialog.dlg:last-of-type');
+      if (manual) manual.addEventListener('close', show, { once: true }); else show();
+    } else show();
+  }
+
+  syncControls();
+  renderThumbs();
+  refresh();
+})();
