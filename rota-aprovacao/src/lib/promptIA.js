@@ -65,11 +65,24 @@ function limparTexto(s, max) {
   return String(s ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max);
 }
 
+/** Matéria criada a partir do edital (só existe no aparelho do aluno): validada aqui. */
+function disciplinaDoPedido(p) {
+  if (!p || typeof p !== "object") return null;
+  const id = String(p.id || "");
+  if (!/^x_[a-z0-9_]{1,40}$/.test(id)) return null;
+  const topicos = (Array.isArray(p.topicos) ? p.topicos : [])
+    .filter((t) => /^[a-z0-9_]{1,50}$/.test(String(t?.id || "")) && t?.nome)
+    .slice(0, 15)
+    .map((t) => ({ id: t.id, nome: limparTexto(t.nome, 120) }));
+  const nome = limparTexto(p.nome, 80);
+  return nome && topicos.length ? { id, nome, topicos } : null;
+}
+
 /** Valida o corpo da requisição e monta o pedido. Lança Error com mensagem amigável. */
 export function montarPedido(body, hoje = new Date()) {
   const banca = BANCAS[body.banca];
   if (!banca) throw new Error("Banca inválida.");
-  const disciplina = getDisciplina(body.disciplina);
+  const disciplina = getDisciplina(body.disciplina) || disciplinaDoPedido(body.disciplinaPersonalizada);
   if (!disciplina) throw new Error("Disciplina inválida.");
   const pedidos = Array.isArray(body.topicos) ? body.topicos : [];
   let topicos = disciplina.topicos.filter((t) => pedidos.includes(t.id));

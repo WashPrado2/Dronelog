@@ -32,15 +32,16 @@ export default async function handler(req, res) {
   }
 
   // todas as bancas em paralelo; uma falha não apaga a lista anterior daquela banca
-  const resultados = await Promise.allSettled(alvo.map((f) => coletarFonte(f, hoje)));
+  const resultados = await Promise.allSettled(alvo.map((f) => coletarFonte(f, hoje, antigos[f.id])));
   const resumo = [];
   for (let i = 0; i < alvo.length; i++) {
     const f = alvo[i];
     const r = resultados[i];
     const anterior = antigos[f.id];
     let dados;
-    if (r.status === "fulfilled" && r.value.length) {
-      dados = { em: agora, itens: preservarPrimeiroVisto(r.value, anterior?.itens), erro: null };
+    if (r.status === "fulfilled" && r.value.itens.length) {
+      const em = r.value.via === "sem_mudanca" ? anterior.em : agora;
+      dados = { em, verificadoEm: agora, hash: r.value.hash, via: r.value.via, itens: preservarPrimeiroVisto(r.value.itens, anterior?.itens), erro: null };
     } else {
       const erro = r.status === "rejected" ? erroParaResposta(r.reason).erro : "A página não trouxe concursos.";
       dados = { em: anterior?.em || null, itens: anterior?.itens || [], erro: `${erro} Mantida a lista anterior.` };
@@ -50,7 +51,7 @@ export default async function handler(req, res) {
     } catch (e) {
       dados.erro = `Falha ao salvar: ${e.message}`;
     }
-    resumo.push({ id: f.id, nome: MAPA_FONTES[f.id].nome, total: dados.itens.length, novos: dados.itens.filter((x) => x.primeiroVisto === hoje).length, erro: dados.erro });
+    resumo.push({ id: f.id, nome: MAPA_FONTES[f.id].nome, total: dados.itens.length, novos: dados.itens.filter((x) => x.primeiroVisto === hoje).length, via: dados.via || null, erro: dados.erro });
   }
   return res.status(200).json({ ok: resumo.some((x) => !x.erro), em: agora, fontes: resumo });
 }

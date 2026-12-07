@@ -111,3 +111,18 @@ test("normalizarEdital aceita só matérias do app e soma repetidas", () => {
   assert.ok(IDS_DISCIPLINAS.includes("portugues"));
   assert.equal(normalizarEdital({ encontrou_edital: true, disciplinas: [] }).encontrou, false);
 });
+
+import { htmlParaTexto, impressaoDigital } from "../src/lib/textoPagina.js";
+
+test("htmlParaTexto mantém textos e links e remove scripts", async () => {
+  const html = `<html><head><title>x</title><script>var a=1</script></head><body>
+    <h1>Inscrições Abertas</h1><ul><li><a href="/concursos/PC_PE_26">PC PE 26</a> 1315 vagas &amp; até R$&nbsp;13.560</li>
+    <li><a href='javascript:void(0)'>menu</a></li></ul><style>.a{}</style></body></html>`;
+  const t = htmlParaTexto(html, "https://www.cebraspe.org.br/concursos/");
+  assert.match(t, /# Inscrições Abertas/);
+  assert.match(t, /PC PE 26 \[https:\/\/www\.cebraspe\.org\.br\/concursos\/PC_PE_26\]/);
+  assert.match(t, /1315 vagas & até R\$ 13\.560/);
+  assert.doesNotMatch(t, /var a=1|\.a\{\}|javascript/);
+  assert.equal(await impressaoDigital("a  b\n c"), await impressaoDigital("a b c"));
+  assert.notEqual(await impressaoDigital("a"), await impressaoDigital("b"));
+});

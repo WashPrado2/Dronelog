@@ -1,18 +1,79 @@
 import { useEffect, useState } from "react";
-import { Check, Minus } from "lucide-react";
+import { Check, Crown, Minus } from "lucide-react";
 import { useStore, VARIANTES_PRECO } from "../lib/store.jsx";
 import { MARCA } from "../marca.js";
-import { Voltar } from "../componentes/ui.jsx";
+import { Voltar, formatarData } from "../componentes/ui.jsx";
+import { garantirConta, usePremium } from "../componentes/Conta.jsx";
+import { iniciarAssinatura } from "../lib/api.js";
+import { textoLimite } from "../lib/planos.js";
+
+function dinheiro(v) {
+  return Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/** Assinatura pelo Mercado Pago (aparece quando o pagamento está configurado na Vercel). */
+function Assinar({ voltou }) {
+  const { avisar } = useStore();
+  const premium = usePremium();
+  const [email, setEmail] = useState("");
+  const [plano, setPlano] = useState("mensal");
+  const [indo, setIndo] = useState(false);
+  useEffect(() => {
+    if (!voltou) return;
+    // o Mercado Pago avisa o servidor em alguns segundos; confere algumas vezes
+    let n = 0;
+    const id = setInterval(() => {
+      premium.recarregar();
+      if (++n >= 6) clearInterval(id);
+    }, 5000);
+    return () => clearInterval(id);
+  }, [voltou]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (premium.premium) {
+    return (
+      <div className="aviso aviso-ok">
+        <strong><Crown size={14} aria-hidden="true" /> Você é Premium.</strong> {premium.ate ? `Renova em ${formatarData(premium.ate)}.` : ""} Obrigado por apoiar o app!
+        <p className="texto-3 pequeno">Para cancelar, use a área de assinaturas do Mercado Pago.</p>
+      </div>
+    );
+  }
+  const precos = premium.precos || { mensal: 19.9, anual: 199 };
+  const ir = async (e) => {
+    e.preventDefault();
+    setIndo(true);
+    try {
+      const conta = await garantirConta();
+      const url = await iniciarAssinatura({ id: conta.id, email: email.trim(), plano });
+      location.href = url;
+    } catch (err) {
+      avisar(err.message, "erro");
+      setIndo(false);
+    }
+  };
+  return (
+    <form className="form-espera" onSubmit={ir}>
+      <h2 className="titulo-2">Assinar o Premium</h2>
+      {voltou && <p className="aviso">Confirmando o pagamento com o Mercado Pago… {premium.carregando ? "" : "Se demorar, volte a esta tela em alguns minutos."}</p>}
+      <div className="dias-toggle">
+        <button type="button" className={`dia-toggle ${plano === "mensal" ? "on" : ""}`} aria-pressed={plano === "mensal"} onClick={() => setPlano("mensal")}>Mensal · R$ {dinheiro(precos.mensal)}</button>
+        <button type="button" className={`dia-toggle ${plano === "anual" ? "on" : ""}`} aria-pressed={plano === "anual"} onClick={() => setPlano("anual")}>Anual · R$ {dinheiro(precos.anual)}</button>
+      </div>
+      <label className="campo-rotulo">E-mail da sua conta do Mercado Pago<input id="assinar-email" className="campo" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></label>
+      <button className="btn btn-pri btn-largo" type="submit" disabled={indo}>{indo ? "Abrindo o Mercado Pago…" : "Continuar para o pagamento"}</button>
+      <p className="texto-3 pequeno">Ao continuar, você aceita os <a href="#/termos" className="link">Termos de uso</a> e a <a href="#/privacidade" className="link">Política de privacidade</a>. Pagamento seguro pelo Mercado Pago (cartão ou saldo). A assinatura fica ligada à conta deste aparelho; para usar em outros aparelhos, ative a sincronização em Ajustes → Conta.</p>
+    </form>
+  );
+}
 
 const RECURSOS = [
   { nome: "Mapa do edital, estações e lei seca", gratis: true, premium: true },
-  { nome: "Provas no formato da banca (banco do app)", gratis: true, premium: true },
-  { nome: "Cronograma semanal e revisões 1/7/30 dias", gratis: true, premium: true },
-  { nome: "Sequência de dias e lembretes", gratis: true, premium: true },
-  { nome: "Questões inéditas com IA", gratis: "5 por semana", premium: "Ilimitadas" },
-  { nome: "Correção de redação por critério da banca", gratis: "1 por mês", premium: "8 por mês" },
-  { nome: "Questões revisadas por professores", gratis: false, premium: true },
-  { nome: "Simulados completos com ranking", gratis: false, premium: true },
+  { nome: "Provas no formato da banca e simulado da semana com ranking", gratis: true, premium: true },
+  { nome: "Radar de editais com filtro pela sua formação", gratis: true, premium: true },
+  { nome: "Cronograma, revisões 1/7/30 dias e alertas", gratis: true, premium: true },
+  { nome: "Questões inéditas com IA", gratis: textoLimite("questoes"), premium: "Sem limite" },
+  { nome: "Correção de redação por critério da banca", gratis: textoLimite("redacao"), premium: "Sem limite" },
+  { nome: "Tutor para tirar dúvidas", gratis: textoLimite("tutor"), premium: "Sem limite" },
+  { nome: "Leitura de edital com IA", gratis: textoLimite("edital"), premium: "Sem limite" },
   { nome: "Sincronizar entre aparelhos", gratis: false, premium: true },
 ];
 
@@ -22,8 +83,9 @@ function Celula({ v }) {
   return <span>{v}</span>;
 }
 
-export default function Planos() {
-  const { validacao, setValidacao, registrar, registrarEvento, ativo, meusConcursos, avisar } = useStore();
+export default function Planos({ query }) {
+  const { validacao, setValidacao, registrar, registrarEvento, ativo, meusConcursos, avisar, servidor } = useStore();
+  const voltou = query?.get("assinatura") === "retorno";
   const variante = VARIANTES_PRECO.find((v) => v.id === validacao.variante) || VARIANTES_PRECO[0];
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
@@ -93,6 +155,13 @@ export default function Planos() {
           ))}
         </tbody>
       </table>
+
+      {servidor.pagamento && (
+        <section className="bloco">
+          <p className="rotulo">Assinatura</p>
+          <Assinar voltou={voltou} />
+        </section>
+      )}
 
       <section className="bloco">
         <p className="rotulo">Lista de espera</p>

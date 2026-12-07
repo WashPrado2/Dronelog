@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { MAPA_CONCURSOS } from "../data/concursos.js";
+import { montarDisciplinaDoEdital, registrarDisciplinas } from "../data/disciplinas.js";
 import { BANCO } from "../data/questoes/index.js";
 import { getBanca } from "../data/bancas.js";
 import { estatisticas } from "./simulado.js";
-import { statusServidor, enviarRegistro, buscarAbertos, lerRequisitosConcurso } from "./api.js";
+import { statusServidor, enviarRegistro, buscarAbertos, lerRequisitosConcurso, atualizarPreferenciasPush } from "./api.js";
 import { ETAPAS } from "./plano.js";
 import { hojeISO, segundaDaSemana } from "./datas.js";
 import * as srs from "./revisao.js";
@@ -11,6 +12,7 @@ import { registrar as registrarAtividade, sequencia as calcularSequencia } from 
 import { CONFIG_PADRAO, gerarSemana } from "./cronograma.js";
 import { correspondenciaCatalogo, paraDestino, situacaoHoje } from "./abertos.js";
 import { SNAPSHOT_ABERTOS } from "../data/abertos-snapshot.js";
+import { calcularAlertas } from "./alertas.js";
 
 const Ctx = createContext(null);
 const MAX_HISTORICO = 60;
@@ -57,10 +59,14 @@ function idAleatorio() {
 export const CHAVES = [
   "ra_meus", "ra_custom", "ra_ativo", "ra_progresso", "ra_historico", "ra_qia", "ra_prova", "ra_ajustes",
   "ra_revisoes", "ra_atividade", "ra_cronograma", "ra_reportes", "ra_videos", "ra_redacoes", "ra_validacao", "ra_lembrete",
-  "ra_perfil",
+  "ra_perfil", "ra_disciplinas", "ra_salvos",
 ];
 
 export function StoreProvider({ children }) {
+  // matérias criadas pelo edital: registradas antes de qualquer tela usar getDisciplina
+  const [disciplinasExtras, setDisciplinasExtras] = usePersist("ra_disciplinas", []);
+  // registra durante o render do provedor, antes de as telas filhas chamarem getDisciplina
+  useMemo(() => registrarDisciplinas(disciplinasExtras), [disciplinasExtras]);
   const [meus, setMeus] = usePersist("ra_meus", []);
   const [custom, setCustom] = usePersist("ra_custom", []);
   const [ativoId, setAtivoId] = usePersist("ra_ativo", null);
@@ -89,6 +95,8 @@ export function StoreProvider({ children }) {
   const [abertosEstado, setAbertosEstado] = useState({ carregando: false, erro: null });
   const [perfil, setPerfil] = usePersist("ra_perfil", { cursos: [], nivel: "" });
   const [requisitosLocais, setRequisitosLocais] = usePersist("ra_requisitos", {});
+  const [salvos, setSalvos] = usePersist("ra_salvos", []);
+  const [dispensados, setDispensados] = usePersist("ra_alertas_dispensados", {});
   const [servidor, setServidor] = useState({ ia: false, youtube: false, senha: false, registro: false, push: false, abertos: false, atualizacao: false, verificando: true });
   const [toast, setToast] = useState(null);
   const [dialogo, setDialogo] = useState(null);
@@ -208,6 +216,15 @@ export function StoreProvider({ children }) {
   /** Aplica ao destino o que a IA leu no edital (matérias, data da prova, cargo). */
   const aplicarEdital = useCallback(
     (id, edital) => {
+      // matérias que o app não tinha viram linhas novas no mapa, com os assuntos do edital
+      const novas = (edital.novas || []).map((m) => ({ ...montarDisciplinaDoEdital({ nome: m.nome, topicos: m.assuntos }), q: m.q }));
+      if (novas.length) {
+        const defs = novas.map(({ q, ...d }) => d);
+        registrarDisciplinas(defs);
+        setDisciplinasExtras((l) => [...l.filter((x) => !defs.some((d) => d.id === x.id)), ...defs]);
+      }
+      const disciplinas = [...edital.disciplinas, ...novas.map((n) => ({ id: n.id, q: n.q }))];
+      edital = { ...edital, disciplinas };
       const patch = { disciplinas: edital.disciplinas };
       if (edital.dataProva) patch.dataProva = edital.dataProva;
       if (edital.cargo) patch.cargo = edital.cargo;
@@ -217,7 +234,7 @@ export function StoreProvider({ children }) {
       // o cronograma da semana passa a seguir as novas matérias
       setCronograma((c) => ({ ...c, semana: null }));
     },
-    [setMeus, setCustom, setCronograma]
+    [setMeus, setCustom, setCronograma, setDisciplinasExtras]
   );
 
   // ---------- Concursos abertos (lista atualizada todo dia) ----------
@@ -263,6 +280,25 @@ export function StoreProvider({ children }) {
   }, [abertos, abertosVistos]);
 
   const marcarAbertosVistos = useCallback(() => setAbertosVistos(abertos.concursos.map((c) => c.id)), [abertos, setAbertosVistos]);
+
+  // ---------- Alertas ----------
+  const alternarSalvo = useCallback((id) => setSalvos((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id].slice(-100))), [setSalvos]);
+  const salvosEfetivos = useMemo(() => [...new Set([...salvos, ...meus.map((m) => m.abertoId).filter(Boolean), ...custom.map((c) => c.abertoId).filter(Boolean)])], [salvos, meus, custom]);
+  const alertas = useMemo(() => {
+    const lista = calcularAlertas({ concursos: abertos.concursos, perfil, salvos: salvosEfetivos, novos: new Set(abertosNovos), destinos: meusConcursos, hoje });
+    return lista.filter((a) => dispensados[a.id] !== hoje);
+  }, [abertos, perfil, salvosEfetivos, abertosNovos, meusConcursos, hoje, dispensados]);
+  const dispensarAlerta = useCallback((id) => setDispensados((m) => {
+    const limpo = Object.fromEntries(Object.entries(m).filter(([, d]) => d === hoje));
+    return { ...limpo, [id]: hoje };
+  }), [setDispensados, hoje]);
+
+  useEffect(() => {
+    if (!lembrete.push || !servidor.push) return;
+    const id = setTimeout(() => atualizarPreferenciasPush({ dias: lembrete.dias, perfil, salvos: salvosEfetivos }).catch(() => {}), 1500);
+    return () => clearTimeout(id);
+  }, [lembrete.push, servidor.push, lembrete.dias, perfil, salvosEfetivos]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   // ---------- Atividade (sequência e meta) ----------
   const anotar = useCallback((campo, qtd) => setAtividade((a) => registrarAtividade(a, campo, qtd, hojeISO())), [setAtividade]);
@@ -456,7 +492,8 @@ export function StoreProvider({ children }) {
     validacao, setValidacao, registrar, registrarEvento,
     lembrete, setLembrete,
     abertos, abertosEstado, abertosNovos, recarregarAbertos, marcarAbertosVistos, estudarAberto, aplicarEdital,
-    perfil, setPerfil, buscarRequisitos,
+    perfil, setPerfil, buscarRequisitos, disciplinasExtras,
+    salvos: salvosEfetivos, alternarSalvo, alertas, dispensarAlerta,
     servidor,
     hoje,
     toast, avisar,

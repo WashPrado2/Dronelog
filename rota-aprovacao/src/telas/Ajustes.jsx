@@ -4,6 +4,7 @@ import { useStore, CHAVES } from "../lib/store.jsx";
 import { Externo, Link, Modal, Segmentado, Voltar } from "../componentes/ui.jsx";
 import { PesquisaNps } from "../componentes/Extras.jsx";
 import SeletorFormacao from "../componentes/Formacao.jsx";
+import { PainelConta } from "../componentes/Conta.jsx";
 import { nomesCursos } from "../lib/requisitos.js";
 import { MARCA, AVISO_AFILIACAO } from "../marca.js";
 
@@ -89,6 +90,8 @@ export default function Ajustes() {
             <div><dt>Busca de vídeos no YouTube</dt><dd><Status ok={servidor.youtube || !!ajustes.ytKey} verificando={servidor.verificando} /></dd></div>
             <div><dt>Notificações de lembrete</dt><dd><Status ok={servidor.push} verificando={servidor.verificando} /></dd></div>
             <div><dt>Lista de concursos atualizada todo dia</dt><dd><Status ok={servidor.atualizacao} verificando={servidor.verificando} /></dd></div>
+            <div><dt>Sincronização entre aparelhos</dt><dd><Status ok={servidor.sync} verificando={servidor.verificando} /></dd></div>
+            <div><dt>Assinatura (Mercado Pago)</dt><dd><Status ok={servidor.pagamento} verificando={servidor.verificando} /></dd></div>
             <div><dt>Leitura de edital com IA</dt><dd><Status ok={servidor.ia} verificando={servidor.verificando} /></dd></div>
             <div><dt>Planilha (lista de espera e opiniões)</dt><dd><Status ok={servidor.registro} verificando={servidor.verificando} /></dd></div>
           </dl>
@@ -117,6 +120,11 @@ export default function Ajustes() {
         )}
 
         <section className="ajuste-sec">
+          <h2 className="ajuste-tit">Conta e sincronização</h2>
+          <PainelConta />
+        </section>
+
+        <section className="ajuste-sec">
           <h2 className="ajuste-tit">Minha formação</h2>
           <p className="texto-3 pequeno">Usada para mostrar só os concursos que aceitam o seu curso, em Editais abertos.</p>
           <button className="ajuste-link botao-limpo" onClick={() => setFormacao(true)}>
@@ -131,7 +139,7 @@ export default function Ajustes() {
         <section className="ajuste-sec">
           <h2 className="ajuste-tit">Estudo</h2>
           <Link para="/cronograma" className="ajuste-link"><span><strong>Meta diária e lembretes</strong><small>Questões por dia, horário e dias da semana</small></span><ArrowRight size={16} aria-hidden="true" /></Link>
-          <Link para="/planos" className="ajuste-link"><span><strong>Planos e lista de espera</strong><small>Premium em preparação</small></span><ArrowRight size={16} aria-hidden="true" /></Link>
+          <Link para="/planos" className="ajuste-link"><span><strong>Planos e Premium</strong><small>Assinatura, limites do plano grátis e lista de espera</small></span><ArrowRight size={16} aria-hidden="true" /></Link>
         </section>
 
         <section className="ajuste-sec">
@@ -179,6 +187,7 @@ export default function Ajustes() {
             {MARCA.completo} é um app de apoio aos estudos. As questões do banco foram escritas para o app, no estilo das bancas; as geradas por IA podem conter erros. Confira sempre a lei e o edital oficial. Banca e matérias seguem o último edital conhecido de cada concurso.
           </p>
           <p className="texto-3 pequeno">{AVISO_AFILIACAO}</p>
+          <p className="texto-3 pequeno"><Link para="/privacidade" className="link">Política de privacidade</Link> · <Link para="/termos" className="link">Termos de uso</Link></p>
         </section>
       </div>
     </div>

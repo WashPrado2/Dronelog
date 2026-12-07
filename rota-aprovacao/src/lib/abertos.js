@@ -13,7 +13,31 @@ export const FONTES = [
   { id: "vunesp", banca: "vunesp", nome: "Vunesp", urls: ["https://www.vunesp.com.br/busca/concurso/inscricoes%20abertas", "https://www.vunesp.com.br/busca/concurso/proximo"], dominios: ["vunesp.com.br"] },
   { id: "ibfc", banca: "ibfc", nome: "IBFC", urls: ["https://ibfc.selecao.net.br/index/abertos/"], dominios: ["ibfc.org.br", "selecao.net.br"] },
   { id: "aocp", banca: "aocp", nome: "Instituto AOCP", urls: ["https://www.institutoaocp.org.br/concursos/status/inscricoes-abertas", "https://www.institutoaocp.org.br/concursos/status/em-andamento"], dominios: ["institutoaocp.org.br"] },
+  // bancas que o app ainda não modela em detalhe: provas como "outra banca de múltipla escolha"
+  { id: "quadrix", banca: "outra_me", nome: "Instituto Quadrix", urls: ["https://quadrix.org.br/"], dominios: ["quadrix.org.br", "selecao.net.br"] },
+  { id: "fundatec", banca: "outra_me", nome: "Fundatec", urls: ["https://www.fundatec.org.br/portal/concursos/concursos_abertos.php", "https://www.fundatec.org.br/portal/concursos/concursos_proximos.php"], dominios: ["fundatec.org.br"] },
+  { id: "consulplan", banca: "outra_me", nome: "Instituto Consulplan", urls: ["https://www.institutoconsulplan.org.br/"], dominios: ["institutoconsulplan.org.br"] },
+  { id: "idecan", banca: "outra_me", nome: "IDECAN", urls: ["https://idecan.org.br/category/concursos/inscricoes-abertas/"], dominios: ["idecan.org.br"] },
+  { id: "fundep", banca: "outra_me", nome: "Fundep (Gestão de Concursos)", urls: ["https://fundep.selecao.net.br/index/abertos/", "https://fundep.selecao.net.br/index/1/"], dominios: ["selecao.net.br", "gestaodeconcursos.com.br", "fundep.ufmg.br"] },
+  { id: "ibade", banca: "outra_me", nome: "Ibade", urls: ["https://portal.ibade.selecao.site/edital"], dominios: ["ibade.org.br", "selecao.site"] },
+  // diários oficiais municipais (Querido Diário): editais de prefeituras e câmaras de qualquer banca
+  {
+    id: "diarios", banca: "outra_me", nome: "Diários oficiais municipais", tipo: "diario",
+    api: "https://api.queridodiario.org.br/gazettes",
+    urls: ["https://queridodiario.org.br/"],
+    dominios: ["queridodiario.org.br", "queridodiario.ok.org.br", "digitaloceanspaces.com"],
+  },
 ];
+
+/** Nome da banca organizadora citado na página → id de banca do app. */
+const ORGANIZADORAS = [
+  [/cebraspe|cespe/i, "cebraspe"], [/\bfgv\b|getulio vargas/i, "fgv"], [/\bfcc\b|carlos chagas/i, "fcc"], [/cesgranrio/i, "cesgranrio"],
+  [/vunesp/i, "vunesp"], [/\bibfc\b/i, "ibfc"], [/aocp/i, "aocp"],
+];
+export function bancaDaOrganizadora(nome, padrao) {
+  for (const [re, id] of ORGANIZADORAS) if (re.test(nome || "")) return id;
+  return padrao;
+}
 export const MAPA_FONTES = Object.fromEntries(FONTES.map((f) => [f.id, f]));
 
 export const SITUACOES = {
@@ -36,7 +60,7 @@ export const SCHEMA_LISTA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["orgao", "nome", "cargos", "situacao", "inscricoes_ate", "vagas", "salario_maximo", "escolaridade", "uf", "link", "tipo"],
+        required: ["orgao", "nome", "cargos", "situacao", "inscricoes_ate", "vagas", "salario_maximo", "escolaridade", "uf", "link", "tipo", "organizadora"],
         properties: {
           orgao: { type: "string", description: "Sigla ou nome curto do órgão, como aparece na página (ex.: PC PE, TJ-PB, IBGE)." },
           nome: { type: "string", description: "Nome do concurso como a banca escreve." },
@@ -49,16 +73,21 @@ export const SCHEMA_LISTA = {
           uf: { type: "string", description: "Sigla do estado (ex.: PE), BR para nacional, ou vazio." },
           link: { type: "string", description: "Endereço completo da página do concurso, copiado de um link da página lida." },
           tipo: { type: "string", enum: ["concurso", "processo_seletivo"] },
+          organizadora: { type: "string", description: "Banca organizadora citada na página (ex.: Instituto Consulplan), ou vazio." },
         },
       },
     },
   },
 };
 
-export function instrucoesLista(fonte, hoje) {
+export function instrucoesLista(fonte, hoje, modo = "web") {
   return [
     `Você organiza a lista de concursos públicos de um app de estudos. Hoje é ${hoje}.`,
-    `Leia com a ferramenta web_fetch as páginas oficiais da banca ${fonte.nome}: ${fonte.urls.join(" e ")}.`,
+    modo === "diario"
+      ? "A seguir estão trechos de diários oficiais municipais de vários municípios, cada um com o município, a UF, a data e o link do diário. Liste só os editais de abertura de concurso público ou processo seletivo com inscrições (não liste homologações, convocações, resultados ou nomeações). Use como órgão a prefeitura, câmara ou autarquia do município (ex.: Prefeitura de Itajubá), como uf a sigla do estado e como link o link do diário."
+      : modo === "texto"
+      ? `A seguir está o texto das páginas oficiais de ${fonte.nome}, com cada link entre colchetes logo depois do texto do link.`
+      : `Leia com a ferramenta web_fetch as páginas oficiais de ${fonte.nome}: ${fonte.urls.join(" e ")}.`,
     "Devolva os concursos públicos e processos seletivos para cargos e empregos que a página mostra com inscrições abertas, com edital recém-publicado ou em andamento.",
     "Não inclua vestibulares, residências, cursos, exames de certificação ou de suficiência, chamadas internas (para servidores, bancas examinadoras ou fiscais de prova), nem concursos encerrados ou só com resultado final.",
     "Use apenas o que está escrito nas páginas lidas. Não invente datas, vagas, salários nem cargos: deixe vazio ou null quando a página não informa.",
@@ -119,7 +148,8 @@ export function normalizarLista(json, fonte, hoje) {
     saida.push({
       id,
       fonte: fonte.id,
-      banca: fonte.banca,
+      banca: bancaDaOrganizadora(c?.organizadora, fonte.banca),
+      bancaNome: texto(c?.organizadora, 60) || fonte.nome,
       orgao: orgao || nome.slice(0, 80),
       nome: nome || orgao,
       cargos: (Array.isArray(c?.cargos) ? c.cargos : []).map((x) => texto(x, 100)).filter(Boolean).slice(0, 12),
@@ -163,7 +193,7 @@ export function mesclar(porFonte) {
   const fontes = [];
   for (const f of FONTES) {
     const r = porFonte[f.id];
-    fontes.push({ id: f.id, nome: f.nome, ok: !!r && !r.erro, total: r?.itens?.length || 0, em: r?.em || null, erro: r?.erro || null });
+    fontes.push({ id: f.id, nome: f.nome, ok: !!r && !r.erro, total: r?.itens?.length || 0, em: r?.verificadoEm || r?.em || null, erro: r?.erro || null });
     if (r?.itens) itens.push(...r.itens);
   }
   const datas = fontes.map((f) => f.em).filter(Boolean).sort();
@@ -173,6 +203,9 @@ export function mesclar(porFonte) {
 // ---------- Do edital à trilha de estudo ----------
 
 const AREAS = [
+  { area: "Agrária", re: /\b(emater|embrapa|mapa|incra|conab|adagri|adapar|iagro|idaf|cidasc|adab|agrodefesa|defesa agropecu[aá]ria|agropecu[aá]ri[ao]|agr[ií]cola|agr[oô]nomo|agronomia|extens[aã]o rural|florestal)\b/i, base: "agro-engenheiro" },
+  { area: "Saúde", re: /\b(sesau|sesa|saúde|saude|hospital|hu|ebserh|enfermagem|enfermeiro|coren|cofen|sus|upa|samu)\b/i, base: "saude-sus" },
+  { area: "Educação", re: /\b(seduc|educa[cç][aã]o|professor|docente|escola|ensino|universidade|instituto federal|ifg|if[a-z]{1,3}|uneal|udesc|uncisal|ebtt)\b/i, base: null, modelo: "educacao" },
   { area: "Bancária", re: /\b(banco|caixa|banese|banestes|banrisul|bnb|basa|brb|bndes|banpar[aá])\b/i, base: "bb-escriturario" },
   { area: "Previdenciária", re: /\b(inss|previd[eê]ncia|funpresp|alprev|iprev|amazonprev|rioprev)\b/i, base: "inss-tecnico" },
   { area: "Fiscal", re: /\b(sefaz|receita|auditor|fiscal|tcu|tce|tcm|tc|cgu|cge|cgm|controladoria|tribunal de contas|fazenda|tributos)\b/i, base: "receita-analista" },
@@ -191,8 +224,18 @@ const ADMINISTRATIVA = [
   { id: "arquivologia", q: 5 },
 ];
 
+const EDUCACAO = [
+  { id: "educacao", q: 20 },
+  { id: "portugues", q: 15 },
+  { id: "rlm", q: 5 },
+  { id: "informatica", q: 5 },
+];
+
 export function inferirArea(item) {
   const alvo = `${item.orgao} ${item.nome} ${(item.cargos || []).join(" ")}`;
+  // ordem: primeiro as áreas mais específicas (polícia, tribunais, fiscal...), depois saúde, educação e agrária
+  const especificas = AREAS.filter((a) => !["Agrária", "Saúde", "Educação"].includes(a.area));
+  for (const a of especificas) if (a.re.test(alvo)) return a;
   for (const a of AREAS) if (a.re.test(alvo)) return a;
   return { area: "Administrativa", base: null };
 }
@@ -218,7 +261,8 @@ export function correspondenciaCatalogo(item) {
 /** Dados para criar um destino sob medida a partir de um concurso aberto. */
 export function paraDestino(item, cargoEscolhido = "") {
   const { area, base } = inferirArea(item);
-  const disciplinas = base && MAPA_CONCURSOS[base] ? MAPA_CONCURSOS[base].disciplinas.map((d) => ({ ...d })) : ADMINISTRATIVA.map((d) => ({ ...d }));
+  const modelo = inferirArea(item).modelo === "educacao" ? EDUCACAO : ADMINISTRATIVA;
+  const disciplinas = base && MAPA_CONCURSOS[base] ? MAPA_CONCURSOS[base].disciplinas.map((d) => ({ ...d })) : modelo.map((d) => ({ ...d }));
   const cargo = cargoEscolhido || (item.cargos?.length === 1 ? item.cargos[0] : item.cargos?.length ? `${item.cargos[0]} e outros` : item.nome);
   return {
     orgao: item.orgao,
@@ -233,10 +277,11 @@ export function paraDestino(item, cargoEscolhido = "") {
   };
 }
 
-export function filtrar(lista, { busca = "", banca = "", uf = "", situacao = "", area = "" } = {}) {
+export function filtrar(lista, { busca = "", banca = "", fonte = "", uf = "", situacao = "", area = "" } = {}) {
   const termos = busca.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/\s+/).filter(Boolean);
   return lista.filter((c) => {
     if (banca && c.banca !== banca) return false;
+    if (fonte && c.fonte !== fonte) return false;
     if (uf && c.uf !== uf) return false;
     if (situacao && c.situacao !== situacao) return false;
     if (area && inferirArea(c).area !== area) return false;
@@ -263,7 +308,7 @@ export const IDS_DISCIPLINAS = DISCIPLINAS.map((d) => d.id);
 export const SCHEMA_EDITAL = {
   type: "object",
   additionalProperties: false,
-  required: ["encontrou_edital", "orgao", "cargo", "data_prova", "inscricoes_ate", "escolaridade", "disciplinas", "materias_fora_do_app", "observacoes"],
+  required: ["encontrou_edital", "orgao", "cargo", "data_prova", "inscricoes_ate", "escolaridade", "disciplinas", "materias_novas", "observacoes"],
   properties: {
     encontrou_edital: { type: "boolean", description: "true se conseguiu ler o edital ou o conteúdo programático." },
     orgao: { type: "string" },
@@ -283,7 +328,20 @@ export const SCHEMA_EDITAL = {
         },
       },
     },
-    materias_fora_do_app: { type: "array", items: { type: "string" }, description: "Matérias do edital que não correspondem a nenhuma da lista." },
+    materias_novas: {
+      type: "array",
+      description: "Matérias do edital que não correspondem a nenhuma da lista (ex.: Conhecimentos Específicos de Defesa Sanitária).",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["nome", "questoes", "assuntos"],
+        properties: {
+          nome: { type: "string" },
+          questoes: { type: "integer" },
+          assuntos: { type: "array", items: { type: "string" }, description: "Assuntos do conteúdo programático dessa matéria, como no edital (até 12, curtos)." },
+        },
+      },
+    },
     observacoes: { type: "string", description: "Uma ou duas frases úteis ao candidato (ex.: prova discursiva, TAF)." },
   },
 };
@@ -296,6 +354,7 @@ export function instrucoesEdital({ url, cargo, hoje }) {
       "Use a ferramenta web_fetch para abrir a página indicada e, se ela trouxer o link do edital (PDF), abra o edital.",
       "Encontre o conteúdo programático e o quadro de provas do cargo pedido (ou do principal cargo, se nenhum for pedido).",
       `Associe cada matéria do edital a uma destas matérias do app: ${nomes}.`,
+      "Matérias que não correspondem a nenhuma da lista (em geral os conhecimentos específicos do cargo) vão em materias_novas, com os assuntos do conteúdo programático.",
       "Use só o que está no edital. Datas no formato AAAA-MM-DD. Deixe vazio o que o edital não informa.",
     ].join("\n"),
     usuario: `Hoje é ${hoje}. Página do concurso: ${url}\nCargo: ${cargo || "(o principal)"}`,
@@ -310,14 +369,21 @@ export function normalizarEdital(json) {
     porId.set(d.id, (porId.get(d.id) || 0) + q);
   }
   return {
-    encontrou: json?.encontrou_edital === true && porId.size > 0,
+    encontrou: json?.encontrou_edital === true && (porId.size > 0 || (Array.isArray(json?.materias_novas) && json.materias_novas.length > 0)),
     orgao: texto(json?.orgao, 120),
     cargo: texto(json?.cargo, 160),
     dataProva: dataValida(json?.data_prova),
     inscricoesAte: dataValida(json?.inscricoes_ate),
     escolaridade: ESCOLARIDADES.includes(json?.escolaridade) && json.escolaridade !== "Vários" ? json.escolaridade : "",
     disciplinas: [...porId].map(([id, q]) => ({ id, q })).sort((a, b) => b.q - a.q),
-    foraDoApp: (Array.isArray(json?.materias_fora_do_app) ? json.materias_fora_do_app : []).map((x) => texto(x, 80)).filter(Boolean).slice(0, 15),
+    novas: (Array.isArray(json?.materias_novas) ? json.materias_novas : [])
+      .map((m) => ({
+        nome: texto(m?.nome, 80),
+        q: Number.isInteger(m?.questoes) && m.questoes > 0 && m.questoes < 500 ? m.questoes : 10,
+        assuntos: (Array.isArray(m?.assuntos) ? m.assuntos : []).map((a) => texto(a, 120)).filter(Boolean).slice(0, 12),
+      }))
+      .filter((m) => m.nome)
+      .slice(0, 8),
     observacoes: texto(json?.observacoes, 400),
   };
 }

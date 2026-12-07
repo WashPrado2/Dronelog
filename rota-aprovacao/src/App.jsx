@@ -18,7 +18,9 @@ import Redacao from "./telas/Redacao.jsx";
 import Sala from "./telas/Sala.jsx";
 import Planos from "./telas/Planos.jsx";
 import Abertos from "./telas/Abertos.jsx";
+import Legal from "./telas/Legal.jsx";
 import { MARCA } from "./marca.js";
+import { useSincronizacao } from "./componentes/Conta.jsx";
 import { Modal, ir } from "./componentes/ui.jsx";
 
 function lerRota() {
@@ -76,8 +78,10 @@ function Tela({ rota }) {
     case "revisoes": return <Revisoes />;
     case "redacao": return <Redacao />;
     case "sala": return <Sala />;
-    case "planos": return <Planos />;
+    case "planos": return <Planos query={rota.query} />;
     case "abertos": return <Abertos />;
+    case "privacidade": return <Legal tipo="privacidade" />;
+    case "termos": return <Legal tipo="termos" />;
     default: return <Inicio />;
   }
 }
@@ -94,7 +98,7 @@ export function Logo({ claro = false }) {
 }
 
 function MenuTela({ aberto, fechar, atual }) {
-  const { meusConcursos, ativo, setAtivoId, abertosNovos } = useStore();
+  const { meusConcursos, ativo, setAtivoId, abertosNovos, alertas } = useStore();
   useEffect(() => {
     if (!aberto) return;
     const f = (e) => e.key === "Escape" && fechar();
@@ -120,7 +124,7 @@ function MenuTela({ aberto, fechar, atual }) {
             <span className="menu-traco" style={{ background: d.cor }} aria-hidden="true" />
             <span className="menu-textos">
               <span className="menu-nome">{d.nome}</span>
-              <span className="menu-desc">{atual === d.id ? "Você está aqui" : d.id === "abertos" && abertosNovos.length ? `${abertosNovos.length} ${abertosNovos.length === 1 ? "novo" : "novos"} desde sua última visita` : d.desc}</span>
+              <span className="menu-desc">{atual === d.id ? "Você está aqui" : d.id === "abertos" && abertosNovos.length ? `${abertosNovos.length} ${abertosNovos.length === 1 ? "novo" : "novos"} desde sua última visita` : d.id === "" && alertas.length ? `${alertas.length} ${alertas.length === 1 ? "aviso" : "avisos"} para você` : d.desc}</span>
             </span>
           </a>
         ))}
@@ -146,6 +150,8 @@ function MenuTela({ aberto, fechar, atual }) {
       <div className="menu-rodape">
         <a href="#/planos" onClick={fechar} className={atual === "planos" ? "atual" : ""}>Planos e lista de espera</a>
         <a href="#/sala" onClick={fechar}>Sala de revisão</a>
+        <a href="#/privacidade" onClick={fechar}>Privacidade</a>
+        <a href="#/termos" onClick={fechar}>Termos de uso</a>
       </div>
     </div>
   );
@@ -154,6 +160,7 @@ function MenuTela({ aberto, fechar, atual }) {
 function Casca() {
   const rota = useRota();
   const { toast, ativo, dialogo, responderDialogo } = useStore();
+  useSincronizacao();
   const [menu, setMenu] = useState(false);
   const emProva = rota.nome === "prova";
   useEffect(() => setMenu(false), [rota.nome, rota.partes.join("/")]);

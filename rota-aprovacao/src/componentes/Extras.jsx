@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Flame } from "lucide-react";
+import { Bell, Flame, X } from "lucide-react";
 import { useStore } from "../lib/store.jsx";
 import { sequencia, metaDoDia, ultimosDias } from "../lib/atividade.js";
-import { Link } from "./ui.jsx";
+import { Link, Externo } from "./ui.jsx";
 
 /** Sequência de dias e meta diária de questões. */
 export function SequenciaMeta() {
@@ -92,5 +92,28 @@ export function PesquisaNps({ forcar = false, aoTerminar }) {
         {!forcar && <button className="btn-p btn-p-sec" type="button" onClick={adiar}>Agora não</button>}
       </div>
     </form>
+  );
+}
+
+/** Quadro de avisos: editais novos para a formação, inscrições acabando, prova chegando. */
+export function QuadroAlertas() {
+  const { alertas, dispensarAlerta } = useStore();
+  if (!alertas.length) return null;
+  return (
+    <section className="alertas" aria-label="Avisos">
+      <p className="rotulo"><Bell size={12} aria-hidden="true" /> Avisos para você</p>
+      <ul>
+        {alertas.map((a) => (
+          <li key={a.id} className={`alerta alerta-${a.tipo}`}>
+            {a.externo ? (
+              <Externo href={a.url} className="alerta-corpo"><strong>{a.titulo}</strong><small>{a.texto}</small></Externo>
+            ) : (
+              <a href={a.url} className="alerta-corpo"><strong>{a.titulo}</strong><small>{a.texto}</small></a>
+            )}
+            <button className="alerta-fechar" onClick={() => dispensarAlerta(a.id)} aria-label="Dispensar aviso por hoje"><X size={14} /></button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

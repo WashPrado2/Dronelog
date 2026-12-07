@@ -3,6 +3,7 @@ import { Timer } from "lucide-react";
 import { useStore } from "../lib/store.jsx";
 import { getBanca } from "../data/bancas.js";
 import { getDisciplina } from "../data/disciplinas.js";
+import { CartaoSemanal } from "../componentes/Ranking.jsx";
 import { distribuir, montarSimulado, serveParaFormato, taxaAcerto } from "../lib/simulado.js";
 import { progressoTopico } from "../lib/plano.js";
 import { gerarQuestoes } from "../lib/api.js";
@@ -211,6 +212,8 @@ export default function SimuladoConfig() {
           {gerando ? `Gerando questões com IA · ${gerando.feitos} de ${gerando.total}` : "Abrir o caderno"}
         </button>
       </article>
+
+      <CartaoSemanal />
     </div>
   );
 }

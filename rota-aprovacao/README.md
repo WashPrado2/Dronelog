@@ -28,16 +28,25 @@ O app é organizado como um **sistema de metrô**: cada concurso é um destino, 
 13. **Conteúdo revisado**: botão **Reportar erro** em toda correção de questão e **Sala de revisão** (menu → rodapé) para professores aprovarem ou rejeitarem as questões geradas por IA, corrigirem gabaritos, resolverem os reportes e exportarem/importarem questões aprovadas. Em *Ajustes* é possível usar nas provas só as questões aprovadas.
 14. **Validação do produto**: página **Planos** com lista de espera (com consentimento LGPD), teste de preço A/B/C (R$ 14,90 / 19,90 / 29,90 sorteado por aparelho), pesquisa de satisfação (NPS) depois da 3ª prova e estatísticas anônimas de uso (só com permissão), tudo enviado para uma planilha Google.
 
-15. **Radar de editais (concursos abertos, atualizado todo dia)**: a tela **Editais abertos** lista os concursos com inscrições abertas, edital publicado ou em andamento nas bancas Cebraspe, FGV, Cesgranrio, FCC, Vunesp, IBFC e Instituto AOCP, com vagas, salário, estado, prazo de inscrição e link da página oficial. Busca e filtros por banca, área e estado; selo **Novo** para o que apareceu desde a sua última visita. Com um toque, o concurso vira um destino de estudo (usa a trilha pronta quando existe, como PF, INSS e Banco do Brasil, ou monta uma com as matérias típicas da área). No destino, **Ler edital com IA** abre a página ou o PDF do edital e traz as matérias do cargo, o número de questões e a data da prova.
+15. **Radar de editais (concursos abertos, atualizado todo dia)**: a tela **Editais abertos** lista os concursos com inscrições abertas, edital publicado ou em andamento em 13 bancas (Cebraspe, FGV, Cesgranrio, FCC, Vunesp, IBFC, Instituto AOCP, Quadrix, Fundatec, Consulplan, IDECAN, Fundep e Ibade) e nos diários oficiais municipais (Querido Diário), para pegar concursos de prefeituras e câmaras, com vagas, salário, estado, prazo de inscrição e link da página oficial. Busca e filtros por banca, área e estado; selo **Novo** para o que apareceu desde a sua última visita. Com um toque, o concurso vira um destino de estudo (usa a trilha pronta quando existe, como PF, INSS e Banco do Brasil, ou monta uma com as matérias típicas da área). No destino, **Ler edital com IA** abre a página ou o PDF do edital e traz as matérias do cargo, o número de questões e a data da prova.
 16. **Filtro pela sua formação**: informe seu curso (Agronomia, Educação Física, Direito… ou curso técnico, ou só ensino médio) e veja só os concursos que aceitam você, em três níveis: **pedem o seu curso**, **aceitam qualquer graduação** e **nível médio**. Cada cartaz diz com quais cargos você pode concorrer e mostra a lista de cargos com os requisitos do edital. Os requisitos são lidos dos editais pela IA (alguns por dia, começando pelos que estão com inscrições abertas, ou na hora, no botão **Ler agora com IA**).
+17. **Matérias específicas**: além das 19 matérias gerais, o app traz **Conhecimentos de Agronomia**, **Conhecimentos de Educação Física**, **Saúde Pública e SUS** e **Legislação e Fundamentos da Educação**, com assuntos, lei seca e questões, e trilhas-modelo para a área agrária, para professor de Educação Física e para a saúde. Quando a leitura do edital encontra uma matéria que o app não tem (ex.: Defesa Sanitária Vegetal), ela vira uma linha nova no mapa, com os assuntos do edital, e a IA gera questões dela.
+18. **Alertas personalizados**: quadro de avisos na tela inicial e notificação diária no celular com o que importa para você: edital novo que pede o seu curso (ou aceita qualquer graduação), inscrições acabando nos concursos que você **salvou** e prova chegando.
+19. **Conta e sincronização entre aparelhos** sem e-mail nem senha: o app gera um código secreto, criptografa os dados no próprio aparelho e o servidor guarda só o pacote cifrado. No outro aparelho, basta colar o código.
+20. **Premium por assinatura** (Mercado Pago), com limites do plano grátis para os recursos com IA (ligados com `COBRANCA_ATIVA=1`) e tela de Planos coerente com o que o servidor aplica.
+21. **Simulado da semana com ranking**: a mesma prova de 20 questões para todos que estudam para o mesmo concurso e banca, com ranking por apelido (vale a primeira tentativa; desempate pelo tempo).
+22. **Tutor**: botão **Tirar dúvida** em toda questão corrigida, para conversar com a IA sobre o gabarito.
+23. **Política de privacidade e Termos de uso** (telas `#/privacidade` e `#/termos`), para revisar com um advogado e preencher em `src/marca.js`.
 
-O app já vem com um **banco próprio de ~264 questões comentadas** (19 matérias, no mínimo 12 por matéria), escritas para o app no estilo das bancas, com a base legal no comentário.
+O app já vem com um **banco próprio de ~290 questões comentadas** (23 matérias: 19 gerais, com no mínimo 12 questões cada, e 4 de conhecimentos específicos), escritas para o app no estilo das bancas, com a base legal no comentário.
 
 > ⚠️ A banca e a distribuição das matérias seguem o **último edital** de cada concurso. Quando sair edital novo, troque a banca na tela do concurso. Confira sempre o edital oficial e a lei atualizada.
 
 ---
 
 ## 🚀 Como publicar online (grátis, na Vercel)
+
+> 📋 Passo a passo completo, com todas as chaves, o Mercado Pago, o checklist antes de vender e o plano de teste com 30 a 50 pessoas: [`docs/PUBLICAR.md`](docs/PUBLICAR.md). Para Google Play e App Store: [`docs/LOJAS.md`](docs/LOJAS.md).
 
 O app fica na pasta `rota-aprovacao/` deste repositório.
 
@@ -72,6 +81,13 @@ Para ativar, na Vercel: **Project → Settings → Environment Variables**, adic
 | `VAPID_ASSUNTO` | Contato exigido pelo push (ex.: `mailto:seu-email@dominio.com`) | Seu e-mail de contato |
 | `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN` | Guardar as inscrições das notificações | https://upstash.com → crie um banco Redis grátis → aba **REST API** (ou Vercel → Storage → Upstash) |
 | `CRON_SECRET` | Proteger as tarefas diárias (lembretes e atualização dos editais) | Invente um texto longo; a Vercel envia esse valor ao chamar o cron |
+| `MODELO_EXTRACAO` | (Opcional) Modelo mais barato só para organizar a lista diária de editais (ex.: `claude-haiku-5-5`); o padrão é o Claude Opus 5.5 | — |
+| `REQUISITOS_POR_DIA` | (Opcional) Quantos editais a IA lê por dia para o filtro por formação (padrão 8) | — |
+| `MP_ACCESS_TOKEN` | Assinatura Premium pelo Mercado Pago | Mercado Pago → Suas integrações → credenciais de produção |
+| `MP_WEBHOOK_SECRET` | (Recomendado) Conferir a assinatura dos avisos do Mercado Pago | Mercado Pago → Webhooks (evento "Planos e assinaturas", URL `/api/conta?acao=webhook`) |
+| `PRECO_MENSAL` e `PRECO_ANUAL` | Preço do Premium em reais (ex.: `19.90` e `199.00`) | Decida com o teste de preço da lista de espera |
+| `APP_URL` | Endereço público do app, para voltar do pagamento | Ex.: `https://seuapp.vercel.app` |
+| `COBRANCA_ATIVA` | `1` liga os limites do plano grátis nos recursos com IA e na sincronização | — |
 
 Dicas:
 - A geração por IA usa o modelo Claude Opus 5.5 e cria até 6 questões por matéria em cada pedido (um simulado com IA gera até 30). As questões geradas ficam salvas no aparelho e passam a fazer parte do seu banco.
@@ -90,12 +106,12 @@ Cada tipo de registro vai para uma aba (`lista_espera`, `nps`, `uso`, `evento`, 
 
 Precisa de `ANTHROPIC_API_KEY`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` e `CRON_SECRET` (o mesmo Redis gratuito das notificações).
 
-- Todo dia às **6h (horário de Brasília)** a Vercel chama `/api/atualizar-concursos` (`vercel.json` → `crons`). A função pede à IA (Claude, com a ferramenta de leitura de páginas) que leia a página oficial de cada banca e devolva a lista padronizada. Links que não sejam do site da banca são descartados. Se uma banca falhar (site fora do ar, bloqueio), a lista anterior dela é mantida e o erro aparece em **Sala de revisão → Editais**.
-- O app busca a lista em `/api/concursos-abertos` (com cache de 15 minutos na Vercel) e guarda uma cópia no aparelho para funcionar sem internet. Sem a configuração, o app mostra a lista salva em 29/11/2026, copiada das páginas oficiais.
+- Todo dia às **6h (horário de Brasília)** a Vercel chama `/api/concursos?atualizar=1` (`vercel.json` → `crons`). O servidor baixa a página oficial de cada banca e compara com a da véspera: **se não mudou, a IA nem é chamada**. Se mudou, a IA organiza o texto na lista padronizada. Se o site bloquear o servidor (ou a página só aparecer com JavaScript), a IA abre a página com a ferramenta de leitura. Os diários oficiais municipais vêm da API pública do Querido Diário. Links que não sejam do site da banca são descartados. Se uma banca falhar (site fora do ar, bloqueio), a lista anterior dela é mantida e o erro aparece em **Sala de revisão → Editais**.
+- O app busca a lista em `/api/concursos` (com cache de 15 minutos na Vercel) e guarda uma cópia no aparelho para funcionar sem internet. Sem a configuração, o app mostra a lista salva em 29/11/2026, copiada das páginas oficiais.
 - Para atualizar na hora: **Sala de revisão → Editais → Atualizar agora** (exige `APP_SENHA` salva em Ajustes).
-- **Custo:** cada atualização faz uma leitura por banca (7 por dia), entre US$ 1 e 2 por dia (cerca de US$ 30 a 60 por mês) com o modelo Claude Opus 5.5, conforme o tamanho das páginas. Para gastar menos, tire bancas da lista `FONTES` em `src/lib/abertos.js`. **Ler edital com IA** é feito sob demanda; um edital grande (PDF de 100 páginas) custa em torno de US$ 0,50.
-- As funções `atualizar-concursos` e `ler-edital` usam até 300 s (`maxDuration`). Isso funciona com o Fluid Compute da Vercel, que já vem ligado nos projetos novos; se o deploy reclamar do limite, reduza para 60 em `vercel.json`.
-- **Requisitos de formação:** às 6h30 a Vercel chama `/api/requisitos`, que lê os editais ainda não lidos (padrão: 8 por dia, variável `REQUISITOS_POR_DIA`), começando pelos que estão com inscrições abertas, e guarda os cargos com os cursos aceitos. Custa por volta de US$ 0,20 por edital (≈ US$ 1,60 por dia no padrão). Edital que falhar é tentado de novo depois de 7 dias.
+- **Custo:** a IA só é chamada para as páginas que mudaram desde a véspera. No pior caso (todas as 14 fontes mudando todo dia), algo entre US$ 2 e 4 por dia com o Claude Opus 5.5; com `MODELO_EXTRACAO=claude-haiku-5-5`, bem menos. Para gastar menos, tire fontes da lista `FONTES` em `src/lib/abertos.js`. **Ler edital com IA** é feito sob demanda; um edital grande (PDF de 100 páginas) custa em torno de US$ 0,50.
+- As funções `concursos`, `editais` e `ia` usam até 300 s (`maxDuration`). Isso funciona com o Fluid Compute da Vercel, que já vem ligado nos projetos novos; se o deploy reclamar do limite, reduza para 60 em `vercel.json`.
+- **Requisitos de formação:** às 6h30 a Vercel chama `/api/editais?requisitos=1`, que lê os editais ainda não lidos (padrão: 8 por dia, variável `REQUISITOS_POR_DIA`), começando pelos que estão com inscrições abertas, e guarda os cargos com os cursos aceitos. Custa por volta de US$ 0,20 por edital (≈ US$ 1,60 por dia no padrão). Edital que falhar é tentado de novo depois de 7 dias.
 - Para incluir outra banca, acrescente em `FONTES` (`src/lib/abertos.js`) o id da banca, as páginas em que ela lista os concursos e o domínio do site.
 
 ### 🔔 Notificações de lembrete
@@ -138,6 +154,7 @@ Estrutura:
 - `src/lib/cronograma.js`, `revisao.js`, `atividade.js`, `redacao.js`, `ics.js`, `registro.js` — cronograma semanal, revisão espaçada, sequência/meta, critérios de redação, lembrete .ics e validação dos registros.
 - `src/data/videos.js` — aulas selecionadas por assunto; `src/data/temas.js` — propostas de redação; `src/data/questoes/ampliacao.js` — ampliação do banco.
 - `src/lib/abertos.js` — fontes oficiais, formato da lista de concursos, normalização e conversão em destino de estudo; `src/data/abertos-snapshot.js` — lista inicial.
-- `api/` — funções da Vercel: `gerar-questoes`, `corrigir-redacao` e `ler-edital` (Claude), `atualizar-concursos` e `concursos-abertos` (radar de editais), `videos` (YouTube), `registrar` (planilha), `push` e `push-enviar` (notificações) e `status`.
+- `src/lib/requisitos.js`, `alertas.js`, `semanal.js`, `sync.js`, `planos.js`, `textoPagina.js` — filtro por formação, alertas, simulado da semana, sincronização criptografada, limites do plano grátis e leitura do texto das páginas.
+- `api/` — 9 funções da Vercel (o plano grátis aceita até 12): `ia` (questões, redação e tutor), `concursos` (lista e atualização diária), `editais` (requisitos e leitura de edital), `conta` (sincronização, Premium, assinatura e avisos do Mercado Pago), `ranking`, `push` (inscrição e envio diário), `registrar` (planilha), `videos` (YouTube) e `status`. Os arquivos com `_` no início são módulos internos.
 
 Para adicionar questões, siga o formato descrito no topo de `src/data/questoes/portugues.js` (a 1ª alternativa é a correta; o app embaralha) e rode `npm test`.

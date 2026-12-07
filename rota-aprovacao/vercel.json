@@ -1,35 +1,29 @@
 {
   "functions": {
-    "api/gerar-questoes.js": {
-      "maxDuration": 60
-    },
-    "api/corrigir-redacao.js": {
-      "maxDuration": 60
-    },
-    "api/push-enviar.js": {
-      "maxDuration": 60
-    },
-    "api/atualizar-concursos.js": {
+    "api/ia.js": {
       "maxDuration": 300
     },
-    "api/ler-edital.js": {
+    "api/concursos.js": {
       "maxDuration": 300
     },
-    "api/requisitos.js": {
+    "api/editais.js": {
       "maxDuration": 300
+    },
+    "api/push.js": {
+      "maxDuration": 60
     }
   },
   "crons": [
     {
-      "path": "/api/push-enviar",
+      "path": "/api/push?enviar=1",
       "schedule": "0 22 * * *"
     },
     {
-      "path": "/api/atualizar-concursos",
+      "path": "/api/concursos?atualizar=1",
       "schedule": "0 9 * * *"
     },
     {
-      "path": "/api/requisitos",
+      "path": "/api/editais?requisitos=1",
       "schedule": "30 9 * * *"
     }
   ]

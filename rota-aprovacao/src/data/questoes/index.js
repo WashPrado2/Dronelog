@@ -18,6 +18,7 @@ import tributario from "./tributario.js";
 import contabilidade from "./contabilidade.js";
 import direitos_humanos from "./direitos_humanos.js";
 import AMPLIACAO from "./ampliacao.js";
+import ESPECIFICAS from "./especificas.js";
 
 export { TEXTOS };
 
@@ -25,6 +26,7 @@ const POR_DISCIPLINA = {
   portugues, rlm, informatica, constitucional, administrativo, etica, previdenciario,
   bancarios, matfin, penal, processo_penal, transito, legislacao_especial, administracao,
   arquivologia, vendas, tributario, contabilidade, direitos_humanos,
+  ...ESPECIFICAS,
 };
 
 // Banco completo, com o id da disciplina (d) em cada questão.

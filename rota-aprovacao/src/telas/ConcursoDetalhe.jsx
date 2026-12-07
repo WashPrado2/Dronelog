@@ -66,7 +66,17 @@ function LerEdital({ c }) {
             ))}
           </ul>
           {edital.dataProva && <p className="texto-2 pequeno">Prova objetiva: <b>{edital.dataProva.split("-").reverse().join("/")}</b></p>}
-          {edital.foraDoApp.length > 0 && <p className="texto-3 pequeno">Matérias do edital que o app ainda não tem: {edital.foraDoApp.join(", ")}.</p>}
+          {edital.novas?.length > 0 && (
+            <div className="edital-novas">
+              <p className="rotulo">Matérias novas (o app cria as linhas no mapa)</p>
+              <ul className="edital-materias">
+                {edital.novas.map((m) => (
+                  <li key={m.nome}><span className="bullet bullet-nova" aria-hidden="true">+</span> <span>{m.nome}<small>{m.assuntos.length ? ` · ${m.assuntos.length} assuntos` : ""}</small></span> <b>{m.q} q</b></li>
+                ))}
+              </ul>
+              <p className="texto-3 pequeno">Sem questões prontas no banco: na estação, use “Gerar 5 inéditas com IA”.</p>
+            </div>
+          )}
           {edital.observacoes && <p className="texto-2 pequeno">{edital.observacoes}</p>}
           <div className="acoes">
             <button className="btn btn-pri" onClick={aplicar}>Aplicar a este destino</button>

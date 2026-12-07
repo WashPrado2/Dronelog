@@ -5,7 +5,11 @@ export const MARCA = {
   complemento: "da Aprovação",
   completo: "Rota da Aprovação",
   slogan: "Estude o que cai, no formato da sua banca.",
-  contato: "",
+  // dados do responsável pelo app, usados na Política de Privacidade e nos Termos de Uso
+  responsavel: "", // nome completo ou razão social
+  documento: "", // CPF ou CNPJ
+  contato: "", // e-mail de atendimento e de pedidos sobre dados pessoais (LGPD)
+  cidade: "", // cidade/UF do foro
 };
 
 export const AVISO_AFILIACAO =

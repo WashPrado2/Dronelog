@@ -3,6 +3,7 @@ import { ChevronDown, Sparkles } from "lucide-react";
 import { getDisciplina, getTopico } from "../data/disciplinas.js";
 import { Bullet } from "./ui.jsx";
 import ReportarErro from "./Reportar.jsx";
+import Tutor from "./Tutor.jsx";
 
 export const LETRAS = ["A", "B", "C", "D", "E"];
 
@@ -72,6 +73,7 @@ export function Correcao({ item, resposta }) {
       {item.correcao && <p className="correcao-linha"><mark>Versão correta:</mark> {item.correcao}</p>}
       {item.explicacao && <p className="comentario">{item.explicacao}</p>}
       <div className="correcao-rodape">
+        <Tutor item={item} resposta={resposta} />
         <ReportarErro item={item} />
       </div>
     </div>

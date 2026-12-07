@@ -4,6 +4,7 @@ import { getBanca } from "../data/bancas.js";
 import { getDisciplina, getTopico } from "../data/disciplinas.js";
 import { Bullet, Link, Segmentado, Vazio, Voltar, ir, pct, corAcerto, formatarData, formatarDuracao } from "../componentes/ui.jsx";
 import { Correcao, Enunciado, LETRAS, Rotulo } from "../componentes/Questao.jsx";
+import { RankingSemanal } from "../componentes/Ranking.jsx";
 
 function veredito(p) {
   if (p >= 80) return { carimbo: "Excelente", classe: "c-ok", texto: "Ritmo de aprovação. Revise o que errou para não perder essa nota." };
@@ -79,6 +80,14 @@ export default function Resultado({ id }) {
           })}
         </div>
       </article>
+
+      {r.semanal && (
+        <section className="bloco">
+          <p className="rotulo">Simulado da semana</p>
+          <h2 className="titulo-2">Ranking</h2>
+          <RankingSemanal resultado={r} />
+        </section>
+      )}
 
       {topicosErro.length > 0 && (
         <section className="bloco">

@@ -3,6 +3,7 @@
 // Requer ANTHROPIC_API_KEY. Opcional: APP_SENHA.
 import { SCHEMA_EDITAL, instrucoesEdital, normalizarEdital } from "../src/lib/abertos.js";
 import { erroParaResposta, hojeBrasilia, perguntarComWeb } from "./_concursos.js";
+import { consumirCota } from "./_cota.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -25,6 +26,9 @@ export default async function handler(req, res) {
   } catch {
     return res.status(400).json({ erro: "Informe o endereço (https) da página ou do PDF do edital." });
   }
+
+  const bloqueio = await consumirCota(req, "edital");
+  if (bloqueio) return res.status(bloqueio.status).json({ erro: bloqueio.erro });
 
   try {
     const { sistema, usuario } = instrucoesEdital({ url, cargo, hoje: hojeBrasilia() });

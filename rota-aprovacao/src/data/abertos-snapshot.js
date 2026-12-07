@@ -5,7 +5,7 @@
 // `npm run atualizar-concursos` com a chave da IA.
 import { MAPA_FONTES, mesclar, normalizarLista } from "../lib/abertos.js";
 
-export const DATA_SNAPSHOT = "2026-11-29";
+export const DATA_SNAPSHOT = "2026-11-29"; // Quadrix conferido em 07/12/2026
 const EM = "2026-11-29T12:00:00.000Z";
 
 const cb = (slug, orgao, nome, situacao, vagas, salario, uf) => ({
@@ -145,6 +145,21 @@ const AOCP = [
   ao(693, "CBMERJ", "CBMERJ - Edital de Abertura nº 01/2026", "em_andamento", "RJ"),
 ];
 
+const qx = (n, orgao, nome, situacao, inscricoes_ate, uf, extra = {}) => ({
+  orgao, nome, cargos: [], situacao, inscricoes_ate, vagas: null, salario_maximo: null, escolaridade: "Vários", uf,
+  link: `https://quadrix.org.br/concurso/${n}`, tipo: "concurso", organizadora: "Instituto Quadrix", ...extra,
+});
+
+const QUADRIX = [
+  qx("3077-conselho-federal-de-educacao-fisica-confef", "CONFEF", "Conselho Federal de Educação Física - Edital nº 01/2026", "inscricoes_abertas", "2027-01-11", "DF", {
+    vagas: 32, salario_maximo: 9350,
+    cargos: ["Analista Administrativo", "Analista Contábil", "Analista de Comunicação", "Analista de Departamento Pessoal", "Analista de Infraestrutura e Rede", "Analista de Marketing", "Analista de Projetos", "Analista de Recursos Humanos", "Analista de Sistemas", "Analista de Suporte", "Analista em Educação Física", "Analista Jurídico", "Assistente Administrativo", "Controlador", "Designer Gráfico", "Relações Públicas", "Técnico de Tecnologia da Informação", "Técnico em Finanças"],
+  }),
+  qx("3002-conselho-federal-de-enfermagem-cofen", "COFEN", "Conselho Federal de Enfermagem - Edital nº 01/2026", "inscricoes_abertas", "2027-01-11", "DF"),
+  qx("3075-conselho-regional-de-enfermagem-de-sao-paulo-coren-sp", "COREN SP", "Conselho Regional de Enfermagem de São Paulo - Edital nº 01/2026", "inscricoes_abertas", "2027-01-11", "SP"),
+  qx("3078-conselho-regional-de-arquitetura-e-urbanismo-de-santa", "CAU SC", "Conselho de Arquitetura e Urbanismo de Santa Catarina - Edital nº 01/2026", "inscricoes_abertas", "2026-12-09", "SC"),
+];
+
 // Requisitos de formação lidos dos editais oficiais (ou da lei, quando o requisito é legal).
 // Formato compacto: n = cargo, e = escolaridade, q = qualquer área, c = cursos aceitos, r = requisito, v = vagas, s = salário.
 const k = (n, e, q, c, r, v = null, s = null) => ({ n, e, q, c, r, v, s });
@@ -202,6 +217,7 @@ export const SNAPSHOT_ABERTOS = {
     cesgranrio: lista("cesgranrio", CESGRANRIO),
     vunesp: lista("vunesp", VUNESP),
     aocp: lista("aocp", AOCP),
+    quadrix: lista("quadrix", QUADRIX),
   }),
   snapshot: true,
 };

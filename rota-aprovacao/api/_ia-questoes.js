@@ -2,6 +2,7 @@
 // Requer a variável de ambiente ANTHROPIC_API_KEY. Opcional: APP_SENHA (protege o uso).
 import Anthropic from "@anthropic-ai/sdk";
 import { montarPedido, normalizarResposta } from "../src/lib/promptIA.js";
+import { consumirCota } from "./_cota.js";
 
 // Sem novas tentativas e com limite de tempo abaixo do limite da função (60 s).
 // criado na primeira chamada, depois de a Vercel carregar as variáveis de ambiente
@@ -28,6 +29,9 @@ export default async function handler(req, res) {
   } catch (e) {
     return res.status(400).json({ erro: e.message || "Pedido inválido." });
   }
+
+  const bloqueio = await consumirCota(req, "questoes", pedido.quantidade);
+  if (bloqueio) return res.status(bloqueio.status).json({ erro: bloqueio.erro });
 
   try {
     const resposta = await cliente().beta.messages.create({

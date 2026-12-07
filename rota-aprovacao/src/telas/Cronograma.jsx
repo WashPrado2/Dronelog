@@ -63,7 +63,7 @@ function Passo({ valor, onChange, rotulo }) {
 }
 
 function Lembretes() {
-  const { lembrete, setLembrete, servidor, avisar, hoje } = useStore();
+  const { lembrete, setLembrete, servidor, avisar, hoje, perfil, salvos } = useStore();
   const [enviando, setEnviando] = useState(false);
   const alternarDia = (id) =>
     setLembrete((l) => ({ ...l, dias: l.dias.includes(id) ? l.dias.filter((x) => x !== id) : [...l.dias, id] }));
@@ -95,9 +95,9 @@ function Lembretes() {
         setLembrete((l) => ({ ...l, push: false }));
         avisar("Notificações desativadas.");
       } else {
-        await ativarPush(servidor.vapidPublica, lembrete.dias);
+        await ativarPush(servidor.vapidPublica, lembrete.dias, { perfil, salvos });
         setLembrete((l) => ({ ...l, push: true }));
-        avisar("Notificações ativadas. Você recebe um lembrete por volta das 19h.");
+        avisar("Notificações ativadas. Por volta das 19h chegam o lembrete e os avisos de editais para a sua formação.");
       }
     } catch (e) {
       avisar(e.message, "erro");

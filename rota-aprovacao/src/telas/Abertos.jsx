@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, Check, ChevronDown, GraduationCap, RefreshCw, Search, Sparkles } from "lucide-react";
+import { ArrowUpRight, Bookmark, BookmarkCheck, Check, ChevronDown, GraduationCap, RefreshCw, Search, Sparkles } from "lucide-react";
 import { useStore } from "../lib/store.jsx";
-import { LISTA_BANCAS, getBanca } from "../data/bancas.js";
+import { getBanca } from "../data/bancas.js";
 import { SITUACOES, correspondenciaCatalogo, diasPara, filtrar, inferirArea } from "../lib/abertos.js";
 import { DATA_SNAPSHOT } from "../data/abertos-snapshot.js";
 import { aceita, elegibilidade, nivelDoPerfil, nomesCursos } from "../lib/requisitos.js";
@@ -10,7 +10,7 @@ import { AVISO_AFILIACAO } from "../marca.js";
 import { Externo, Modal, Segmentado, Voltar, ir } from "../componentes/ui.jsx";
 
 const POR_PAGINA = 24;
-const AREAS = ["Policial", "Tribunais", "Fiscal", "Bancária", "Previdenciária", "Administrativa"];
+const AREAS = ["Policial", "Tribunais", "Fiscal", "Bancária", "Previdenciária", "Agrária", "Saúde", "Educação", "Administrativa"];
 
 function dinheiro(v) {
   return v.toLocaleString("pt-BR", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
@@ -80,14 +80,14 @@ function Cargos({ c, perfil }) {
   );
 }
 
-function Cartaz({ c, novo, naRota, estudar, hoje, perfil, temPerfil, podeLer, ler, lendo }) {
+function Cartaz({ c, novo, naRota, estudar, hoje, perfil, temPerfil, podeLer, ler, lendo, salvo, salvar }) {
   const banca = getBanca(c.banca);
   const area = inferirArea(c).area;
   const pronto = correspondenciaCatalogo(c);
   return (
     <article className={`cartaz situ-${c.situacao}`}>
       <header className="cartaz-topo">
-        <span className="cartaz-banca">{banca.nome}</span>
+        <span className="cartaz-banca">{c.bancaNome && c.banca.startsWith("outra") ? c.bancaNome : banca.nome}</span>
         <span className="cartaz-situ">{SITUACOES[c.situacao]}</span>
         {novo && <span className="cartaz-novo">Novo</span>}
       </header>
@@ -112,13 +112,17 @@ function Cartaz({ c, novo, naRota, estudar, hoje, perfil, temPerfil, podeLer, le
           <button className="btn-p" onClick={() => estudar(c)}>{pronto ? "Estudar (trilha pronta)" : "Estudar para este"}</button>
         )}
         <Externo href={c.link} className="btn-p btn-p-sec">Página oficial <ArrowUpRight size={13} aria-hidden="true" /></Externo>
+        <button className={`btn-salvar ${salvo ? "on" : ""}`} onClick={() => salvar(c.id)} aria-pressed={salvo} aria-label={salvo ? "Tirar dos salvos" : "Salvar e receber aviso do prazo"} title={salvo ? "Salvo: você recebe aviso do prazo" : "Salvar e receber aviso do prazo"}>
+          {salvo ? <BookmarkCheck size={16} aria-hidden="true" /> : <Bookmark size={16} aria-hidden="true" />}
+        </button>
       </footer>
     </article>
   );
 }
 
 export default function Abertos() {
-  const { abertos, abertosEstado, abertosNovos, recarregarAbertos, marcarAbertosVistos, estudarAberto, meus, custom, servidor, hoje, avisar, perfil, buscarRequisitos } = useStore();
+  const { abertos, abertosEstado, abertosNovos, recarregarAbertos, marcarAbertosVistos, estudarAberto, meus, custom, servidor, hoje, avisar, perfil, buscarRequisitos, salvos, alternarSalvo } = useStore();
+  const [soSalvos, setSoSalvos] = useState(false);
   const temPerfil = Boolean(nivelDoPerfil(perfil));
   const [escolhendo, setEscolhendo] = useState(false);
   const [porFormacao, setPorFormacao] = useState(true);
@@ -138,7 +142,7 @@ export default function Abertos() {
     marcarAbertosVistos();
   }, [abertos.concursos.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const filtrados = useMemo(() => filtrar(abertos.concursos, { busca, situacao, banca, uf, area }), [abertos, busca, situacao, banca, uf, area]);
+  const filtrados = useMemo(() => filtrar(abertos.concursos, { busca, situacao, fonte: banca, uf, area }), [abertos, busca, situacao, banca, uf, area]);
   const contagemFormacao = useMemo(() => {
     const r = { curso: 0, superior: 0, medio: 0, desconhecidos: 0 };
     if (!temPerfil) return r;
@@ -153,8 +157,8 @@ export default function Abertos() {
   }, [filtrados, perfil, temPerfil]);
   const filtrando = temPerfil && porFormacao;
   const lista = useMemo(
-    () => (filtrando ? filtrados.filter((c) => aceita(c, perfil, alcance, comDesconhecidos)) : filtrados),
-    [filtrados, filtrando, perfil, alcance, comDesconhecidos]
+    () => (soSalvos ? filtrados.filter((c) => salvos.includes(c.id)) : filtrando ? filtrados.filter((c) => aceita(c, perfil, alcance, comDesconhecidos)) : filtrados),
+    [filtrados, filtrando, perfil, alcance, comDesconhecidos, soSalvos, salvos]
   );
   const ler = async (c) => {
     setLendo((m) => ({ ...m, [c.id]: true }));
@@ -168,7 +172,8 @@ export default function Abertos() {
     }
   };
   const ufs = useMemo(() => [...new Set(abertos.concursos.map((c) => c.uf).filter(Boolean))].sort(), [abertos]);
-  const bancas = useMemo(() => LISTA_BANCAS.filter((b) => abertos.concursos.some((c) => c.banca === b.id)), [abertos]);
+  // filtro pela fonte (cada banca acompanhada, mais os diários oficiais)
+  const bancas = useMemo(() => abertos.fontes.filter((f) => abertos.concursos.some((c) => c.fonte === f.id)).map((f) => ({ id: f.id, nome: f.nome })), [abertos]);
   const conta = (s) => abertos.concursos.filter((c) => c.situacao === s).length;
   const naRota = (c) => {
     const id = correspondenciaCatalogo(c);
@@ -287,12 +292,20 @@ export default function Abertos() {
         </div>
       </div>
 
-      <p className="texto-3 pequeno espaco-topo">{lista.length} {lista.length === 1 ? "concurso" : "concursos"}</p>
+      <div className="radar-contagem">
+        <p className="texto-3 pequeno">{lista.length} {lista.length === 1 ? "concurso" : "concursos"}</p>
+        {salvos.length > 0 && (
+          <button className={`filtro ${soSalvos ? "ativo" : ""}`} aria-pressed={soSalvos} onClick={() => setSoSalvos((v) => !v)}>
+            <Bookmark size={13} aria-hidden="true" /> Salvos ({salvos.filter((id) => abertos.concursos.some((c) => c.id === id)).length})
+          </button>
+        )}
+      </div>
       {lista.length ? (
         <div className="cartazes">
           {lista.slice(0, limite).map((c) => (
             <Cartaz key={c.id} c={c} novo={novos.has(c.id)} naRota={naRota(c)} estudar={estudar} hoje={hoje}
-              perfil={perfil} temPerfil={temPerfil} podeLer={servidor.ia && servidor.abertos && !abertos.snapshot} ler={ler} lendo={!!lendo[c.id]} />
+              perfil={perfil} temPerfil={temPerfil} podeLer={servidor.ia && servidor.abertos && !abertos.snapshot} ler={ler} lendo={!!lendo[c.id]}
+              salvo={salvos.includes(c.id)} salvar={(id) => { alternarSalvo(id); avisar(salvos.includes(id) ? "Tirado dos salvos" : "Salvo: você recebe aviso quando as inscrições estiverem acabando"); }} />
           ))}
         </div>
       ) : (

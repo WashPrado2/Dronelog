@@ -179,7 +179,7 @@ export function FaixaAbertos() {
     <a href="#/abertos" className="faixa-abertos">
       <span className="faixa-abertos-radar" aria-hidden="true"><i /><i /><i /></span>
       <span className="faixa-abertos-txt">
-        <strong>{abertos.concursos.length} concursos no radar</strong>
+        <strong>{abertos.concursos.length} {abertos.concursos.length === 1 ? "concurso" : "concursos"} no radar</strong>
         <small>{abertas} com inscrições abertas{abertosNovos.length ? ` · ${abertosNovos.length} ${abertosNovos.length === 1 ? "novo" : "novos"}` : ""} · atualizado todo dia</small>
       </span>
       <span className="faixa-abertos-seta" aria-hidden="true">→</span>

@@ -181,4 +181,55 @@ export const CONCURSOS = [
   },
 ];
 
+CONCURSOS.push(
+  {
+    id: "agro-engenheiro",
+    orgao: "Área agrária",
+    cargo: "Engenheiro Agrônomo / Fiscal Agropecuário (MAPA, Emater, Embrapa, defesas agropecuárias)",
+    escolaridade: "Superior",
+    area: "Agrária",
+    banca: "outra_me",
+    obs: "Trilha-modelo para cargos de Agronomia. A banca e o peso das matérias mudam em cada edital: ajuste pelo edital com IA.",
+    disciplinas: [
+      { id: "agronomia", q: 40 },
+      { id: "portugues", q: 15 },
+      { id: "administrativo", q: 8 },
+      { id: "constitucional", q: 7 },
+      { id: "rlm", q: 5 },
+      { id: "informatica", q: 5 },
+    ],
+  },
+  {
+    id: "professor-edfisica",
+    orgao: "Redes de ensino",
+    cargo: "Professor de Educação Física (redes estaduais e municipais)",
+    escolaridade: "Superior",
+    area: "Educação",
+    banca: "outra_me",
+    obs: "Trilha-modelo para professor de Educação Física. Ajuste pelo edital com IA.",
+    disciplinas: [
+      { id: "ed_fisica", q: 30 },
+      { id: "educacao", q: 15 },
+      { id: "portugues", q: 10 },
+      { id: "informatica", q: 5 },
+    ],
+  },
+  {
+    id: "saude-sus",
+    orgao: "Saúde pública",
+    cargo: "Enfermeiro e demais cargos da saúde (secretarias e hospitais públicos)",
+    escolaridade: "Superior",
+    area: "Saúde",
+    banca: "outra_me",
+    obs: "Trilha-modelo da área da saúde (SUS). Os conhecimentos específicos do cargo entram pelo edital com IA.",
+    disciplinas: [
+      { id: "sus", q: 20 },
+      { id: "portugues", q: 10 },
+      { id: "rlm", q: 5 },
+      { id: "informatica", q: 5 },
+      { id: "etica", q: 5 },
+    ],
+  }
+);
+
 export const MAPA_CONCURSOS = Object.fromEntries(CONCURSOS.map((c) => [c.id, c]));

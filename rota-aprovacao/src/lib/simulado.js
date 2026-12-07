@@ -208,6 +208,7 @@ export function corrigir(prova, agora = Date.now()) {
     penalidade: prova.penalidade,
     modo: prova.modo,
     revisao: Boolean(prova.revisao),
+    semanal: prova.semanal || null,
     total,
     certas,
     erradas,

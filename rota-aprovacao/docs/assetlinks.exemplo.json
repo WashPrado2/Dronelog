@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "br.com.seudominio.app",
+      "sha256_cert_fingerprints": ["TROQUE:PELA:IMPRESSAO:DIGITAL:SHA256:DA:SUA:CHAVE"]
+    }
+  }
+]

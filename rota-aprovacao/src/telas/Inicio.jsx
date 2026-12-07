@@ -7,7 +7,7 @@ import { topicosPriorizados, progressoConcurso, progressoTopico, diasAte } from 
 import { Bullet, Letreiro, Link, ir, pct, corAcerto, formatarData } from "../componentes/ui.jsx";
 import MapaRota from "../componentes/MapaRota.jsx";
 import { FaixaAbertos, ListaCatalogo } from "./Catalogo.jsx";
-import { Consentimento, PesquisaNps, SequenciaMeta } from "../componentes/Extras.jsx";
+import { Consentimento, PesquisaNps, QuadroAlertas, SequenciaMeta } from "../componentes/Extras.jsx";
 import { MARCA, AVISO_AFILIACAO } from "../marca.js";
 
 const NOME_ETAPA = { aula: "Aula", leitura: "Lei seca", questoes: "Questões" };
@@ -85,6 +85,7 @@ function Boasvindas() {
       <section className="bloco">
         <p className="rotulo">Embarque</p>
         <h2 className="titulo-2">Escolha seu destino</h2>
+        <QuadroAlertas />
         <FaixaAbertos />
         <ListaCatalogo />
         <p className="texto-2 centro espaco-topo">
@@ -174,6 +175,7 @@ export default function Inicio() {
       </section>
 
       <Consentimento />
+      <QuadroAlertas />
       <SequenciaMeta />
       <Hoje />
       {abertosNovos.length > 0 && <FaixaAbertos />}

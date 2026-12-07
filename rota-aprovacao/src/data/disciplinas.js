@@ -36,6 +36,16 @@ export const LEIS = {
   ctn: { titulo: "Código Tributário Nacional (Lei nº 5.172/1966)", url: P + "leis/l5172compilado.htm" },
   d678: { titulo: "Decreto nº 678/1992 — Pacto de San José da Costa Rica", url: P + "decreto/d0678.htm" },
   l13460: { titulo: "Lei nº 13.460/2017 — Direitos do Usuário de Serviços Públicos", url: P + "_ato2015-2018/2017/lei/l13460.htm" },
+  l12651: { titulo: "Lei nº 12.651/2012 — Código Florestal", url: P + "_ato2011-2014/2012/lei/l12651.htm" },
+  l14785: { titulo: "Lei nº 14.785/2023 — Agrotóxicos", url: P + "_ato2023-2026/2023/lei/l14785.htm" },
+  l8171: { titulo: "Lei nº 8.171/1991 — Política Agrícola", url: P + "leis/l8171.htm" },
+  l12188: { titulo: "Lei nº 12.188/2010 — Política Nacional de ATER (PNATER)", url: P + "_ato2007-2010/2010/lei/l12188.htm" },
+  l9696: { titulo: "Lei nº 9.696/1998 — Profissão de Educação Física", url: P + "leis/l9696.htm" },
+  l8080: { titulo: "Lei nº 8.080/1990 — Lei Orgânica da Saúde", url: P + "leis/l8080.htm" },
+  l8142: { titulo: "Lei nº 8.142/1990 — Participação e financiamento do SUS", url: P + "leis/l8142.htm" },
+  d7508: { titulo: "Decreto nº 7.508/2011 — Organização do SUS", url: P + "_ato2011-2014/2011/decreto/d7508.htm" },
+  l9394: { titulo: "Lei nº 9.394/1996 — LDB", url: P + "leis/l9394.htm" },
+  l8069: { titulo: "Lei nº 8.069/1990 — Estatuto da Criança e do Adolescente", url: P + "leis/l8069.htm" },
 };
 
 export const DISCIPLINAS = [
@@ -302,9 +312,106 @@ export const DISCIPLINAS = [
       { id: "pacto", nome: "Pacto de San José da Costa Rica", leis: ["d678"] },
     ],
   },
+  // ---------- Conhecimentos específicos ----------
+  {
+    id: "agronomia",
+    nome: "Conhecimentos de Agronomia",
+    sigla: "AGRO",
+    cor: "#558B2F",
+    topicos: [
+      { id: "solos", nome: "Ciência do solo, calagem e adubação" },
+      { id: "fitotecnia", nome: "Fitotecnia e grandes culturas" },
+      { id: "fitossanidade", nome: "Fitossanidade e manejo integrado de pragas" },
+      { id: "agrotoxicos", nome: "Agrotóxicos e receituário agronômico", leis: ["l14785"] },
+      { id: "irrigacao", nome: "Irrigação e manejo da água" },
+      { id: "extensao", nome: "Extensão rural e ATER", leis: ["l12188"] },
+      { id: "legislacao_agro", nome: "Código Florestal e política agrícola", leis: ["l12651", "l8171"] },
+    ],
+  },
+  {
+    id: "ed_fisica",
+    nome: "Conhecimentos de Educação Física",
+    sigla: "EDF",
+    cor: "#F4511E",
+    topicos: [
+      { id: "fisiologia", nome: "Fisiologia do exercício" },
+      { id: "treinamento", nome: "Treinamento e prescrição de exercícios" },
+      { id: "aprendizagem_motora", nome: "Desenvolvimento e aprendizagem motora" },
+      { id: "escolar", nome: "Educação Física escolar e BNCC" },
+      { id: "esporte_lazer", nome: "Esporte, lazer e saúde" },
+      { id: "profissao", nome: "Regulamentação da profissão", leis: ["l9696"] },
+    ],
+  },
+  {
+    id: "sus",
+    nome: "Saúde Pública e SUS",
+    sigla: "SUS",
+    cor: "#0277BD",
+    topicos: [
+      { id: "principios_sus", nome: "Princípios e diretrizes do SUS", leis: ["cf88", "l8080"] },
+      { id: "organizacao_sus", nome: "Organização e gestão do SUS", leis: ["l8080", "d7508"] },
+      { id: "participacao", nome: "Participação social e financiamento", leis: ["l8142"] },
+      { id: "atencao_basica", nome: "Atenção primária e Saúde da Família" },
+      { id: "vigilancia", nome: "Vigilância em saúde e epidemiologia" },
+    ],
+  },
+  {
+    id: "educacao",
+    nome: "Legislação e Fundamentos da Educação",
+    sigla: "EDU",
+    cor: "#9E9D24",
+    topicos: [
+      { id: "constituicao_educ", nome: "A educação na Constituição", leis: ["cf88"], artigos: "arts. 205 a 214" },
+      { id: "ldb", nome: "LDB", leis: ["l9394"] },
+      { id: "eca", nome: "ECA e a escola", leis: ["l8069"] },
+      { id: "bncc", nome: "BNCC e currículo" },
+      { id: "didatica", nome: "Didática e avaliação da aprendizagem" },
+      { id: "inclusao", nome: "Educação inclusiva", leis: ["l9394"] },
+    ],
+  },
 ];
 
 export const MAPA_DISCIPLINAS = Object.fromEntries(DISCIPLINAS.map((d) => [d.id, d]));
+
+/**
+ * Matérias criadas a partir do edital (que o app não tinha). Ficam no aparelho e são registradas
+ * aqui para que todas as telas as encontrem por getDisciplina. Não substituem as matérias do app.
+ */
+export function registrarDisciplinas(lista) {
+  for (const d of lista || []) {
+    if (d?.id && !DISCIPLINAS.some((x) => x.id === d.id)) MAPA_DISCIPLINAS[d.id] = { ...d, personalizada: true };
+  }
+}
+
+const PALETA_EXTRA = ["#6A1B9A", "#00695C", "#AD1457", "#283593", "#EF6C00", "#4E342E", "#1565C0", "#2E7D32", "#C62828", "#37474F"];
+
+function slug(s) {
+  return String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40);
+}
+
+/** Cria a matéria do edital no formato do app (id estável a partir do nome). */
+export function montarDisciplinaDoEdital({ nome, topicos = [] }) {
+  const base = slug(nome) || "materia";
+  const id = `x_${base}`;
+  const palavras = String(nome).split(/\s+/).filter((p) => p.length > 2 && !/^(de|da|do|das|dos|e|em|para)$/i.test(p));
+  const sigla = (palavras.length > 1 ? palavras.slice(0, 3).map((p) => p[0]).join("") : String(nome).slice(0, 4)).toUpperCase();
+  let h = 0;
+  for (const c of base) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const vistos = new Set();
+  const lista = [...new Set((topicos.length ? topicos : [nome]).map((t) => String(t).trim()).filter(Boolean))].slice(0, 15);
+  return {
+    id,
+    nome: String(nome).trim().slice(0, 80),
+    sigla: sigla.slice(0, 4) || "ESP",
+    cor: PALETA_EXTRA[h % PALETA_EXTRA.length],
+    topicos: lista.map((t) => {
+      let tid = slug(t) || "assunto";
+      while (vistos.has(tid)) tid = `${tid}_2`;
+      vistos.add(tid);
+      return { id: tid, nome: t.slice(0, 120) };
+    }),
+  };
+}
 
 export function getDisciplina(id) {
   return MAPA_DISCIPLINAS[id];

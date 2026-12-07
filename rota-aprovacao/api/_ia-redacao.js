@@ -2,6 +2,7 @@
 // Requer ANTHROPIC_API_KEY. Opcional: APP_SENHA.
 import Anthropic from "@anthropic-ai/sdk";
 import { montarPedidoRedacao, normalizarCorrecao } from "../src/lib/redacao.js";
+import { consumirCota } from "./_cota.js";
 
 // criado na primeira chamada, depois de a Vercel carregar as variáveis de ambiente
 let client;
@@ -27,6 +28,9 @@ export default async function handler(req, res) {
   } catch (e) {
     return res.status(400).json({ erro: e.message || "Pedido inválido." });
   }
+
+  const bloqueio = await consumirCota(req, "redacao");
+  if (bloqueio) return res.status(bloqueio.status).json({ erro: bloqueio.erro });
 
   try {
     const resposta = await cliente().beta.messages.create({
