@@ -13,6 +13,7 @@
   <link rel="manifest" href="site.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400..600&family=Fredoka:wght@600&family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/styles.css">
 </head>
@@ -28,7 +29,7 @@
           <div>
             <p class="eyebrow">Crie seu copo</p>
             <h1>Monte o copo <em>dos seus sonhos</em></h1>
-            <p class="lead">Escolha cores, tampa e nome, envie suas imagens e veja a prévia na hora. Sua ideia chega direto para a artista, que retorna com o orçamento e a arte para você aprovar.</p>
+            <p class="lead">Escolha cores, tampa e nome, envie até 8 imagens e veja a prévia em 3D na hora: gire o copo e confira cada detalhe. Sua ideia chega direto para a artista, que retorna com o orçamento e a arte para você aprovar.</p>
           </div>
           <div class="info-card">
             <div class="info-row"><i data-icon="clock"></i><span><strong><span data-prazo="personalizadoMin"></span> a <span data-prazo="personalizadoMax"></span> dias úteis</strong> de produção, após a aprovação da arte</span></div>
@@ -48,7 +49,7 @@
           <button type="button" class="btn btn-sm btn-ghost" id="shake-btn"><i data-icon="shake"></i><span>Agitar o glitter</span></button>
           <button type="button" class="btn btn-sm btn-ghost" id="save-btn"><i data-icon="download"></i><span>Salvar prévia</span></button>
         </div>
-        <p class="preview-note"><i data-icon="info"></i><span>Prévia ilustrativa. A arte final é criada pela artista especialmente para você.</span></p>
+        <p class="preview-note"><i data-icon="info"></i><span id="preview-note-txt">Prévia ilustrativa. A arte final é criada pela artista especialmente para você.</span></p>
       </div>
 
       <!-- ============ FORMULÁRIO ============ -->
@@ -74,17 +75,37 @@
         </section>
 
         <section class="form-block" aria-labelledby="c4">
-          <div class="form-block-head"><span class="num">4</span><div><h2 id="c4">Arte e referências</h2><p>Fotos, personagens, logos ou inspirações. Até 4 imagens.</p></div></div>
+          <div class="form-block-head"><span class="num">4</span><div><h2 id="c4">Arte e referências</h2><p>Fotos, personagens, logos ou inspirações. Até 8 imagens: coloque no copo e ajuste cada uma.</p></div></div>
           <label class="dropzone" id="dropzone" for="files">
             <i data-icon="upload"></i>
             <strong>Toque para enviar imagens</strong>
-            <span>ou arraste para cá · JPG, PNG ou HEIC até 20 MB</span>
+            <span>ou arraste para cá · até 8 imagens · JPG, PNG ou HEIC até 20 MB cada</span>
           </label>
           <input type="file" id="files" accept="image/*" multiple hidden>
           <div class="thumbs" id="thumbs"></div>
-          <div class="range-row" id="img-controls" hidden>
-            <label class="range">Tamanho da arte na prévia<input type="range" id="imgEscala" name="imgEscala" min="0.4" max="1.5" step="0.01"></label>
-            <label class="range">Posição vertical<input type="range" id="imgPosY" name="imgPosY" min="0.1" max="0.9" step="0.01"></label>
+          <p class="img-count" id="img-count" hidden></p>
+          <div class="img-edit" id="img-controls" hidden>
+            <div class="img-edit-head">
+              <strong id="img-edit-title">Imagem 1</strong>
+              <button type="button" class="btn btn-link" id="img-uso">Usar só como referência</button>
+            </div>
+            <div class="img-edit-ref" id="img-edit-ref" hidden>
+              <p>Esta imagem vai só como referência para a artista e não aparece no copo da prévia.</p>
+              <button type="button" class="btn btn-sm btn-ghost" id="img-usar">Colocar no copo</button>
+            </div>
+            <div id="img-edit-body">
+              <div class="range-row">
+                <label class="range">Tamanho<input type="range" id="imgEscala" min="0.25" max="1.6" step="0.01"></label>
+                <label class="range">Altura no copo<input type="range" id="imgAltura" min="0.05" max="0.95" step="0.01"></label>
+              </div>
+              <label class="range" style="margin-top:12px">Posição ao redor do copo<input type="range" id="imgGiro" min="-180" max="180" step="1"></label>
+              <div class="giro-chips" role="group" aria-label="Lado do copo">
+                <button type="button" class="chip" data-giro="0">Frente</button>
+                <button type="button" class="chip" data-giro="90">Lado direito</button>
+                <button type="button" class="chip" data-giro="180">Verso</button>
+                <button type="button" class="chip" data-giro="-90">Lado esquerdo</button>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -197,6 +218,7 @@
   <script src="assets/js/app.js" defer></script>
   <script src="assets/js/frete.js" defer></script>
   <script src="assets/js/cup.js" defer></script>
+  <script src="assets/js/cup3d.js" defer></script>
   <script src="assets/js/criar.js" defer></script>
 </body>
 </html>

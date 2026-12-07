@@ -10,7 +10,7 @@ Site estático (HTML, CSS e JavaScript puro, sem dependências e sem etapa de bu
 | Pronta entrega | `pronta-entrega.html` | Copos prontos (com estoque), envio rápido |
 | Sob encomenda | `encomenda.html` | Modelos do catálogo produzidos sob pedido, com opção de nome na arte |
 | Produto | `produto.html?id=...` | Fotos, escolha entre pronta entrega e encomenda, quantidade, **calculadora de frete** e botão de compartilhar |
-| Crie seu copo | `crie-seu-copo.html` | O cliente monta o copo (glitter, tampa, nome, imagens) com prévia ao vivo e envia a ideia (com frete estimado pelo CEP) |
+| Crie seu copo | `crie-seu-copo.html` | O cliente monta o copo (glitter, tampa, nome, **até 8 imagens**) com **prévia em 3D** e envia a ideia (com frete estimado pelo CEP) |
 | Sacola | `sacola.html` | Dados do cliente, **frete automático pelo CEP** com data de chegada, presente e **pagamento no site (Mercado Pago)** ou envio do pedido pelo WhatsApp |
 | Confirmação | `pedido.html` | Para onde o cliente volta depois de pagar: aprovado, em processamento ou não concluído |
 | Políticas | `politicas.html` | Pedidos, prazos, entrega, trocas e devoluções, privacidade (LGPD) e dados da loja |
@@ -128,6 +128,22 @@ Com `descontoPix` acima de 0, quem escolhe Pix paga com desconto e o Mercado Pag
 `produtos.js` (veja abaixo). Até lá, dois clientes podem comprar o último copo pronto ao mesmo tempo — se
 acontecer, ofereça a versão sob encomenda ou devolva o valor pelo painel do Mercado Pago.
 
+## Prévia em 3D do "Crie seu copo"
+
+A prévia mostra o copo em 3D: o cliente gira com o dedo ou o mouse, aproxima (pinça, botões + e − ou roda
+do mouse), escolhe as vistas **Frente, Lado, Verso e Tampa** e abre em **tela cheia**. O glitter (ou a neve) se
+move entre as paredes e assenta no fundo; a tampa, o gelo, as luzinhas, o canudo, o nome e as imagens aparecem
+em volta do copo, inclusive a arte da frente vista por trás através do vidro.
+
+- **Até 8 imagens.** Elas se arrumam sozinhas em volta do copo (até 4 numa fileira, de 5 a 8 em duas fileiras
+  alternadas). Tocando numa imagem, o cliente ajusta tamanho, altura e posição ao redor do copo (ou escolhe
+  Frente, Lado direito, Verso ou Lado esquerdo), ou marca como "só referência". A mensagem para a artista diz
+  onde cada imagem fica, na ordem em que o cliente vai enviá-las na conversa.
+- **"Salvar prévia"** baixa uma imagem com o copo de frente, de lado e de verso.
+- A biblioteca 3D ([three.js](https://threejs.org), gratuita) é carregada do CDN jsDelivr (com unpkg de reserva)
+  só nessa página. Em aparelhos sem suporte a 3D (WebGL) ou se o CDN não responder, a página mostra a prévia 2D
+  de antes, sem erro para o cliente.
+
 ## Atualizar o catálogo e o estoque
 
 Tudo fica em `assets/js/produtos.js`. Cada copo é um bloco:
@@ -195,7 +211,8 @@ loja-copos/
         ├── config.js          ← configurações da loja
         ├── produtos.js        ← catálogo e estoque
         ├── app.js             cabeçalho, rodapé, sacola, envio para o WhatsApp
-        ├── cup.js             desenho e animação da prévia do copo
+        ├── cup.js             desenho e animação da prévia do copo (2D)
+        ├── cup3d.js           prévia em 3D do "Crie seu copo" (three.js)
         ├── catalogo.js        vitrines (início, pronta entrega, encomenda)
         ├── produto.js         página de produto
         ├── frete.js           frete automático pelo CEP (tabela ou Melhor Envio)

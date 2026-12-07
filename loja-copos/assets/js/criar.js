@@ -20,10 +20,31 @@
   var state = Object.assign({
     ocasiao: '', preenchimento: 'glitter', glitter: ['rose', 'dourado'], tampa: 'gelo',
     texto: '', fonte: 'cursiva', corTexto: '#D9468D', posTexto: 'centro',
-    imgEscala: 0.9, imgPosY: 0.5, ideia: '', qtd: 1, data: '', semData: false, recebimento: ''
+    ideia: '', qtd: 1, data: '', semData: false, recebimento: ''
   }, U.store(KEY) || {});
-  var imagens = [];
-  var principal = 0;
+  var MAX_IMG = 8;
+  /* Arranjo automático ao redor do copo, conforme quantas imagens vão no copo.
+     Até 4: uma fileira em volta. 5 a 8: duas fileiras alternadas (em cima e embaixo).
+     A imagem que a pessoa ajustar à mão ("manual") fica onde ela deixou. */
+  function posAuto(k, n) {
+    if (n <= 4) {
+      var g = [[0], [0, 180], [0, 120, -120], [0, 90, 180, -90]][n - 1];
+      return { giro: g[k], posY: 0.5, escala: [0.9, 0.8, 0.7, 0.62][n - 1] };
+    }
+    return k < 4 ? { giro: [0, 90, 180, -90][k], posY: 0.3, escala: 0.5 }
+      : { giro: [45, 135, -135, -45][k - 4], posY: 0.72, escala: 0.5 };
+  }
+  function arrumar() {
+    var noCopo = imagens.filter(function (im) { return im.noCopo; });
+    noCopo.forEach(function (im, k) {
+      if (im.manual) return;
+      var p = posAuto(k, noCopo.length);
+      im.giro = p.giro; im.posY = p.posY; im.escala = p.escala;
+    });
+  }
+  var imagens = [];   // { id, name, url, aspect, escala, posY, giro, noCopo }
+  var sel = 0;        // imagem sendo ajustada
+  var seqImg = 0;
   var cliente = L.cliente.get();
   var recOpts = [];
   if (C.recebimento.envio.ativo) recOpts.push({ id: 'envio', nome: 'Envio' });
@@ -73,15 +94,47 @@
   dataInput.min = U.ymd(minDate);
   U.$('#data-hint').textContent = 'Primeira data disponível: ' + U.fmtDateFull(minDate) + '.';
 
-  /* ---------- Prévia ---------- */
-  var cup = new L.Cup(U.$('#cup-stage'), Object.assign(cupOpts(), { seed: 31, label: '@' + C.marca.instagram + ' · prévia ilustrativa' }));
+  /* ---------- Prévia (2D na hora; 3D assim que a biblioteca carregar) ---------- */
+  var stage = U.$('#cup-stage');
+  var LABEL = '@' + C.marca.instagram + ' · prévia ilustrativa';
+  var cup = new L.Cup(stage, Object.assign(cupOpts(), { seed: 31, label: LABEL }));
   function cupOpts() {
-    var img = imagens[principal];
+    var noCopo = imagens.filter(function (im) { return im.noCopo; });
+    var im2d = imagens[sel] && imagens[sel].noCopo ? imagens[sel] : noCopo[0];
     return {
       preenchimento: state.preenchimento, glitter: state.glitter, tampa: state.tampa,
       texto: state.texto, fonte: state.fonte, corTexto: state.corTexto, posTexto: state.posTexto,
-      imagem: img ? img.url : null, imgAspect: img ? img.aspect : 1, imgEscala: +state.imgEscala, imgPosY: +state.imgPosY
+      imagens: imagens.slice(),
+      imagem: im2d ? im2d.url : null, imgAspect: im2d ? im2d.aspect : 1,
+      imgEscala: im2d ? im2d.escala : 0.9, imgPosY: im2d ? im2d.posY : 0.5
     };
+  }
+  function focar(im) { if (im && im.noCopo && cup.focar) cup.focar(im.giro); }
+
+  if (L.Cup3D && L.Cup3D.disponivel()) {
+    stage.classList.add('is-3d');
+    var aviso = document.createElement('span');
+    aviso.className = 'c3d-loading';
+    aviso.innerHTML = '<span class="spinner" aria-hidden="true"></span>Carregando a prévia 3D…';
+    stage.appendChild(aviso);
+    var desistir = setTimeout(function () { aviso.remove(); stage.classList.remove('is-3d'); }, 20000);
+    L.Cup3D.criar(stage, Object.assign(cupOpts(), { seed: 31, label: LABEL })).then(function (c3) {
+      clearTimeout(desistir);
+      aviso.remove();
+      stage.classList.add('is-3d');
+      var svg = cup.svg;
+      cup = c3;
+      var nota = U.$('#preview-note-txt');
+      if (nota) nota.textContent = 'Prévia ilustrativa em 3D: arraste para girar e aproxime para ver os detalhes. A arte final é criada pela artista especialmente para você.';
+      if (svg) { svg.classList.add('is-saindo'); setTimeout(function () { svg.remove(); }, 600); }
+      refresh();
+    }, function () {
+      /* Sem 3D (biblioteca bloqueada ou aparelho sem WebGL): fica a prévia 2D */
+      clearTimeout(desistir);
+      aviso.remove();
+      stage.classList.remove('is-3d');
+      U.$$('.c3d-canvas, .c3d-ui', stage).forEach(function (n) { n.remove(); });
+    });
   }
 
   function summary() {
@@ -92,7 +145,10 @@
     var t = byId(L.TAMPAS, state.tampa);
     if (t) tags.push(t.nome);
     if (state.texto.trim()) tags.push('“' + state.texto.trim() + '”');
-    if (imagens.length) tags.push(imagens.length + (imagens.length === 1 ? ' imagem' : ' imagens'));
+    if (imagens.length) {
+      var nc = imagens.filter(function (im) { return im.noCopo; }).length, nr = imagens.length - nc;
+      tags.push((nc ? nc + (nc === 1 ? ' imagem no copo' : ' imagens no copo') : '') + (nc && nr ? ' + ' : '') + (nr ? nr + ' de referência' : ''));
+    }
     U.$('#preview-summary').innerHTML = tags.map(function (x) { return '<span>' + U.esc(x) + '</span>'; }).join('');
   }
 
@@ -108,7 +164,6 @@
     U.$('#glitter-box').hidden = state.preenchimento !== 'glitter';
     U.$('#texto-count').textContent = state.texto.length;
     U.$('#ideia-count').textContent = state.ideia.length;
-    U.$('#img-controls').hidden = !imagens.length;
     dataInput.disabled = state.semData;
     freteEstimado();
   }
@@ -139,10 +194,10 @@
   }
 
   /* Preenche os campos a partir do estado salvo */
+  function setRadio(name, val) {
+    U.$$('[name="' + name + '"]', form).forEach(function (i) { i.checked = i.value === String(val); });
+  }
   function syncControls() {
-    var setRadio = function (name, val) {
-      U.$$('[name="' + name + '"]', form).forEach(function (i) { i.checked = i.value === String(val); });
-    };
     setRadio('ocasiao', state.ocasiao);
     setRadio('preenchimento', state.preenchimento);
     setRadio('tampa', state.tampa);
@@ -154,14 +209,17 @@
     U.$('#texto').value = state.texto;
     U.$('#ideia').value = state.ideia;
     U.$('#qtd').value = state.qtd;
-    U.$('#imgEscala').value = state.imgEscala;
-    U.$('#imgPosY').value = state.imgPosY;
     U.$('#semData').checked = !!state.semData;
     dataInput.value = state.data && state.data >= dataInput.min ? state.data : '';
     U.$('#nome').value = cliente.nome || '';
     U.$('#whatsapp').value = cliente.whatsapp ? U.fmtPhone(cliente.whatsapp) : '';
     U.$('#email').value = cliente.email || '';
     U.$('#cep').value = cliente.cep || '';
+  }
+
+  var posEscolhida = false;
+  function fotoNoMeio() {
+    return imagens.some(function (im) { return im.noCopo && Math.abs(im.giro) <= 40 && im.posY >= 0.25 && im.posY < 0.75; });
   }
 
   /* ---------- Eventos do formulário ---------- */
@@ -174,6 +232,7 @@
       state.glitter = sel;
     } else if (['ocasiao', 'preenchimento', 'tampa', 'fonte', 'corTexto', 'posTexto', 'recebimento'].indexOf(n) > -1) {
       state[n] = t.value;
+      if (n === 'posTexto') posEscolhida = true;
     } else if (n === 'semData') {
       state.semData = t.checked;
       U.$('#data-field').classList.remove('has-error');
@@ -188,8 +247,20 @@
   });
   form.addEventListener('input', function (e) {
     var t = e.target;
+    if (t.id === 'texto' && !state.texto.trim() && t.value.trim() && !posEscolhida && fotoNoMeio()) {
+      // nome digitado pela 1ª vez e há uma imagem no meio da frente: põe o texto embaixo para não cobrir a foto
+      state.posTexto = 'base';
+      setRadio('posTexto', 'base');
+    }
     if (t.id === 'texto' || t.id === 'ideia') state[t.id] = t.value;
-    if (t.id === 'imgEscala' || t.id === 'imgPosY') state[t.id] = parseFloat(t.value);
+    if ((t.id === 'imgEscala' || t.id === 'imgAltura' || t.id === 'imgGiro') && imagens[sel]) {
+      var im = imagens[sel];
+      if (t.id === 'imgEscala') im.escala = parseFloat(t.value);
+      if (t.id === 'imgAltura') im.posY = 1 - parseFloat(t.value);
+      if (t.id === 'imgGiro') { im.giro = parseInt(t.value, 10); tituloImg(); }
+      im.manual = true;
+      focar(im);
+    }
     if (t.id === 'whatsapp') t.value = U.fmtPhone(t.value);
     if (t.id === 'cep') {
       var cd = U.onlyDigits(t.value).slice(0, 8);
@@ -204,6 +275,18 @@
       var q = U.$('#qtd');
       q.value = state.qtd = Math.max(1, Math.min(100, (parseInt(q.value, 10) || 1) + parseInt(s.getAttribute('data-step'), 10)));
       refresh();
+    }
+    var gb = e.target.closest('[data-giro]');
+    if (gb && imagens[sel]) {
+      imagens[sel].giro = +gb.getAttribute('data-giro');
+      imagens[sel].manual = true;
+      syncImgControls(); refresh(); focar(imagens[sel]);
+    }
+    if (e.target.closest('#img-uso, #img-usar') && imagens[sel]) {
+      imagens[sel].noCopo = !!e.target.closest('#img-usar');
+      imagens[sel].manual = false;
+      arrumar();
+      renderThumbs(); syncImgControls(); refresh(); focar(imagens[sel]);
     }
     var pr = e.target.closest('[data-preset]');
     if (pr) {
@@ -239,44 +322,99 @@
     });
   }
 
+  var pendentes = 0; // imagens ainda sendo lidas (contam para o limite)
   function addFiles(list) {
-    var files = Array.prototype.slice.call(list || []);
-    var room = 4 - imagens.length;
-    if (room <= 0) { L.toast('Você já enviou 4 imagens. Remova uma para trocar.'); return; }
-    if (files.length > room) L.toast('Usamos as ' + room + ' primeiras imagens (máximo de 4).');
-    files.slice(0, room).forEach(function (f) {
-      if (f.size > 20 * 1024 * 1024) { L.toast('“' + f.name + '” passa de 20 MB.'); return; }
-      readImage(f).then(function (im) {
+    var files = Array.prototype.slice.call(list || []).filter(function (f) {
+      if (f.size > 20 * 1024 * 1024) { L.toast('“' + f.name + '” passa de 20 MB.'); return false; }
+      return true;
+    });
+    if (!files.length) return;
+    var room = MAX_IMG - imagens.length - pendentes;
+    if (room <= 0) { L.toast('Você já enviou ' + MAX_IMG + ' imagens. Remova uma para trocar.'); return; }
+    if (files.length > room) L.toast('Usamos as ' + room + ' primeiras imagens (máximo de ' + MAX_IMG + ').');
+    files = files.slice(0, room);
+    pendentes += files.length;
+    // lê todas e só então adiciona, para manter a ordem em que foram escolhidas
+    Promise.all(files.map(function (f) {
+      return readImage(f).then(null, function () { L.toast('Não conseguimos abrir “' + f.name + '”. Envie em JPG ou PNG.'); return null; });
+    })).then(function (lidas) {
+      pendentes -= files.length;
+      var primeira = -1;
+      lidas.forEach(function (im) {
+        if (!im || imagens.length >= MAX_IMG) return;
+        im.id = 'img' + (++seqImg);
+        im.noCopo = true;
+        im.manual = false;
         imagens.push(im);
-        if (imagens.length === 1) principal = 0;
-        renderThumbs(); refresh();
-      }, function () { L.toast('Não conseguimos abrir “' + f.name + '”. Envie em JPG ou PNG.'); });
+        if (primeira < 0) primeira = imagens.length - 1;
+      });
+      if (primeira < 0) return;
+      arrumar();
+      sel = primeira;
+      renderThumbs(); syncImgControls(); refresh(); focar(imagens[primeira]);
     });
   }
 
+  /* Onde a imagem fica no copo (para a tela e para a mensagem da artista) */
+  function angulo(g) { return ((g % 360) + 540) % 360 - 180; }
+  function lugar(g) {
+    var a = angulo(g);
+    if (Math.abs(a) <= 30) return 'na frente';
+    if (Math.abs(a) >= 150) return 'no verso';
+    return a > 0 ? 'no lado direito' : 'no lado esquerdo';
+  }
+  function lugarCurto(g) { return { 'na frente': 'Frente', 'no verso': 'Verso', 'no lado direito': 'Lado dir.', 'no lado esquerdo': 'Lado esq.' }[lugar(g)]; }
+  function altura(y) { return y < 0.36 ? 'em cima' : y > 0.64 ? 'embaixo' : 'no meio'; }
+  function tamanho(e) { return e < 0.55 ? 'pequena' : e < 1 ? 'média' : 'grande'; }
+
   function renderThumbs() {
     U.$('#thumbs').innerHTML = imagens.map(function (im, i) {
-      return '<div class="thumb' + (i === principal ? ' is-active' : '') + '">' +
-        '<button type="button" class="thumb-img" data-main="' + i + '" aria-label="Usar ' + U.esc(im.name) + ' na prévia"><img src="' + im.url + '" alt=""></button>' +
-        '<button type="button" class="thumb-remove" data-del="' + i + '" aria-label="Remover ' + U.esc(im.name) + '">' + L.icon('close') + '</button>' +
-        '<span class="thumb-tag">' + (i === principal ? 'Na prévia' : 'Referência') + '</span></div>';
+      return '<div class="thumb' + (i === sel ? ' is-active' : '') + (im.noCopo ? '' : ' is-ref') + '">' +
+        '<button type="button" class="thumb-img" data-sel="' + i + '" aria-pressed="' + (i === sel) + '" aria-label="Ajustar a imagem ' + (i + 1) + ' (' + U.esc(im.name) + ')"><img src="' + im.url + '" alt=""></button>' +
+        '<span class="thumb-num">' + (i + 1) + '</span>' +
+        '<button type="button" class="thumb-remove" data-del="' + i + '" aria-label="Remover a imagem ' + (i + 1) + '">' + L.icon('close') + '</button>' +
+        '<span class="thumb-tag' + (im.noCopo ? '' : ' is-ref') + '">' + (im.noCopo ? lugarCurto(im.giro) : 'Referência') + '</span></div>';
     }).join('');
+    var cnt = U.$('#img-count');
+    cnt.hidden = !imagens.length;
+    cnt.textContent = imagens.length + ' de ' + MAX_IMG + ' imagens' + (imagens.length < MAX_IMG ? ' · toque em uma para ajustar' : ' · limite atingido');
+  }
+  function tituloImg() {
+    var im = imagens[sel];
+    if (!im) return;
+    U.$('#img-edit-title').textContent = 'Imagem ' + (sel + 1) + (im.noCopo ? ' · ' + lugar(im.giro) : ' · só referência');
+    var tag = U.$$('#thumbs .thumb-tag')[sel];
+    if (tag) tag.textContent = im.noCopo ? lugarCurto(im.giro) : 'Referência';
+    U.$$('[data-giro]', form).forEach(function (b) { b.classList.toggle('is-active', im.noCopo && Math.abs(angulo(im.giro - +b.getAttribute('data-giro'))) < 1); });
+  }
+  function syncImgControls() {
+    var im = imagens[sel];
+    U.$('#img-controls').hidden = !im;
+    if (!im) return;
+    U.$('#img-uso').hidden = !im.noCopo;
+    U.$('#img-edit-ref').hidden = im.noCopo;
+    U.$('#img-edit-body').hidden = !im.noCopo;
+    U.$('#imgEscala').value = im.escala;
+    U.$('#imgAltura').value = 1 - im.posY;
+    U.$('#imgGiro').value = angulo(im.giro);
+    tituloImg();
   }
   U.$('#thumbs').addEventListener('click', function (e) {
-    var m = e.target.closest('[data-main]');
+    var s = e.target.closest('[data-sel]');
     var d = e.target.closest('[data-del]');
-    if (m) principal = +m.getAttribute('data-main');
+    if (s) { sel = +s.getAttribute('data-sel'); focar(imagens[sel]); }
     if (d) {
       var i = +d.getAttribute('data-del');
       imagens.splice(i, 1);
-      if (principal >= imagens.length || principal === i) principal = 0;
+      if (sel > i || sel >= imagens.length) sel = Math.max(0, sel - 1);
+      arrumar();
     }
-    renderThumbs(); refresh();
+    renderThumbs(); syncImgControls(); refresh();
   });
 
   /* ---------- Ferramentas da prévia ---------- */
   U.$('#shake-btn').addEventListener('click', function () { cup.shake(); });
-  U.$('#cup-stage').addEventListener('click', function () { cup.shake(); });
+  stage.addEventListener('click', function (e) { if (!cup.is3D && e.target.closest('.cup-svg')) cup.shake(); });
 
   function download(blob, name) {
     var a = document.createElement('a');
@@ -339,7 +477,9 @@
       '*Brilho:* ' + brilho,
       '*Tampa:* ' + byId(L.TAMPAS, state.tampa).nome,
       state.texto.trim() ? '*Nome/frase:* “' + state.texto.trim() + '” — letra ' + fonte.nome.toLowerCase() + (cor ? ', cor ' + cor.nome.toLowerCase() : '') + ', ' + pos : null,
-      imagens.length ? '*Imagens de referência:* ' + imagens.length + ' — vou enviar aqui na conversa' : null,
+      imagens.length ? '*Imagens:* ' + imagens.length + ' — vou enviar aqui na conversa, nesta ordem:\n' + imagens.map(function (im, i) {
+        return '   ' + (i + 1) + '. ' + (im.noCopo ? 'no copo, ' + lugar(im.giro) + ', ' + altura(im.posY) + ', tamanho ' + tamanho(im.escala) : 'só como referência');
+      }).join('\n') : null,
       '*Quantidade:* ' + state.qtd,
       '*Para quando:* ' + quando,
       '',
@@ -368,7 +508,10 @@
     var texto = buildMessage(code, d);
     var channel = L.enviarParaLoja({
       texto: texto, assunto: 'Nova ideia de copo ' + code,
-      dados: { codigo: code, tipo: 'personalizado', cliente: d, configuracao: Object.assign({}, state), imagens: imagens.length }
+      dados: {
+        codigo: code, tipo: 'personalizado', cliente: d, configuracao: Object.assign({}, state),
+        imagens: imagens.map(function (im, i) { return { ordem: i + 1, noCopo: im.noCopo, lugar: im.noCopo ? lugar(im.giro) : 'referência', altura: altura(im.posY), tamanho: tamanho(im.escala) }; })
+      }
     });
     sucesso(code, texto, channel);
   });
@@ -415,5 +558,6 @@
 
   syncControls();
   renderThumbs();
+  syncImgControls();
   refresh();
 })();
