@@ -110,6 +110,32 @@
     U.$('#ideia-count').textContent = state.ideia.length;
     U.$('#img-controls').hidden = !imagens.length;
     dataInput.disabled = state.semData;
+    freteEstimado();
+  }
+
+  /* Frete estimado pelo CEP (o valor final vem junto com o orçamento) */
+  var FR = L.frete && L.frete.ativo ? L.frete : null;
+  var freteInfo = null, freteKey = '';
+  function freteEstimado() {
+    var campo = U.$('#cep-field');
+    var envio = state.recebimento === 'envio';
+    campo.hidden = !envio;
+    var cepEl = U.$('#cep'), out = U.$('#cep-frete');
+    var d = U.onlyDigits(cepEl.value);
+    var key = [d, state.qtd, envio].join('|');
+    if (key === freteKey) return;
+    freteKey = key;
+    freteInfo = null;
+    if (!FR || !envio || d.length !== 8) { out.textContent = FR && envio ? 'Digite o CEP para ver uma estimativa do frete.' : ''; return; }
+    if (!FR.ufDoCep(d)) { out.textContent = 'Este CEP não parece válido.'; return; }
+    out.textContent = 'Calculando o frete…';
+    FR.cotar(d, state.qtd, C.precos.personalizadoAPartirDe * state.qtd).then(function (r) {
+      if (key !== freteKey) return;
+      var o = r.opcoes[0];
+      if (!o) { out.textContent = 'A artista informa o frete junto com o orçamento.'; return; }
+      freteInfo = o;
+      out.innerHTML = 'Frete estimado: <strong>' + FR.valorTexto(o) + '</strong> · ' + U.esc(o.nome) + ', ' + FR.prazoTexto(o) + ' após a postagem';
+    }, function () { if (key === freteKey) out.textContent = 'A artista informa o frete junto com o orçamento.'; });
   }
 
   /* Preenche os campos a partir do estado salvo */
@@ -135,7 +161,7 @@
     U.$('#nome').value = cliente.nome || '';
     U.$('#whatsapp').value = cliente.whatsapp ? U.fmtPhone(cliente.whatsapp) : '';
     U.$('#email').value = cliente.email || '';
-    U.$('#cidade').value = cliente.cidade ? cliente.cidade + (cliente.uf ? ' – ' + cliente.uf : '') : '';
+    U.$('#cep').value = cliente.cep || '';
   }
 
   /* ---------- Eventos do formulário ---------- */
@@ -165,6 +191,10 @@
     if (t.id === 'texto' || t.id === 'ideia') state[t.id] = t.value;
     if (t.id === 'imgEscala' || t.id === 'imgPosY') state[t.id] = parseFloat(t.value);
     if (t.id === 'whatsapp') t.value = U.fmtPhone(t.value);
+    if (t.id === 'cep') {
+      var cd = U.onlyDigits(t.value).slice(0, 8);
+      t.value = cd.length > 5 ? cd.slice(0, 5) + '-' + cd.slice(5) : cd;
+    }
     var f = t.closest('.field'); if (f) f.classList.remove('has-error');
     refresh();
   });
@@ -319,8 +349,8 @@
       '*Nome:* ' + d.nome,
       '*WhatsApp:* ' + d.whatsapp,
       d.email ? '*E-mail:* ' + d.email : null,
-      d.cidade ? '*Cidade:* ' + d.cidade : null,
-      state.recebimento ? '*Recebimento:* ' + (state.recebimento === 'envio' ? 'Envio' : 'Retirada') : null
+      state.recebimento ? '*Recebimento:* ' + (state.recebimento === 'envio' ? 'Envio' + (d.cep ? ' — CEP ' + d.cep : '') : 'Retirada') : null,
+      state.recebimento === 'envio' && freteInfo ? '*Frete estimado:* ' + FR.valorTexto(freteInfo) + ' — ' + freteInfo.nome + ', ' + FR.prazoTexto(freteInfo) : null
     ].filter(function (x) { return x !== null; }).join('\n');
   }
 
@@ -329,9 +359,11 @@
     if (!validate()) { L.toast('Confira os campos destacados.'); return; }
     var d = {
       nome: U.$('#nome').value.trim(), whatsapp: U.fmtPhone(U.$('#whatsapp').value),
-      email: U.$('#email').value.trim(), cidade: U.$('#cidade').value.trim()
+      email: U.$('#email').value.trim(), cep: U.onlyDigits(U.$('#cep').value).length === 8 ? U.$('#cep').value.trim() : ''
     };
-    L.cliente.set({ nome: d.nome, whatsapp: d.whatsapp, email: d.email, recebimento: state.recebimento });
+    var salvar = { nome: d.nome, whatsapp: d.whatsapp, email: d.email, recebimento: state.recebimento };
+    if (d.cep) salvar.cep = d.cep;
+    L.cliente.set(salvar);
     var code = U.genCode('ORB-P');
     var texto = buildMessage(code, d);
     var channel = L.enviarParaLoja({

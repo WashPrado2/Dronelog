@@ -17,6 +17,27 @@
       }).join('');
       L.reveal(featured);
     }
+    var faqFrete = U.$('#faq-frete');
+    var F = C.frete || {};
+    if (faqFrete && (F.ativo === false || !C.recebimento.envio.ativo)) {
+      faqFrete.textContent = C.recebimento.envio.ativo
+        ? 'Sim. O frete é calculado no atendimento, de acordo com o seu CEP e a quantidade de copos.' + (C.recebimento.retirada.ativo ? ' Também é possível combinar a retirada.' : '')
+        : 'No momento os pedidos são retirados pessoalmente, em local e horário combinados pelo WhatsApp.';
+    }
+
+    var depo = C.depoimentos || [];
+    if (depo.length && U.$('#depoimentos')) {
+      U.$('#depoimentos').hidden = false;
+      var dg = U.$('#depo-grid');
+      dg.innerHTML = depo.map(function (d) {
+        return '<figure class="depo" data-reveal><span class="depo-mark" aria-hidden="true">“</span>' +
+          '<blockquote>' + U.esc(d.texto) + '</blockquote>' +
+          '<figcaption><strong>' + U.esc(d.nome) + '</strong>' + (d.cidade ? ' · ' + U.esc(d.cidade) : '') +
+          (d.copo ? '<span>Copo ' + U.esc(d.copo) + '</span>' : '') + '</figcaption></figure>';
+      }).join('');
+      L.reveal(dg);
+    }
+
     var cuidados = U.$('#faq-cuidados');
     if (cuidados) cuidados.innerHTML = C.copo.cuidados.map(function (c) { return '<li>' + U.esc(c) + '</li>'; }).join('');
 

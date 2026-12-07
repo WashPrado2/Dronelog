@@ -4,6 +4,8 @@
 (function () {
   'use strict';
   var L = window.LOJA, C = L.config, U = L.util, Cart = L.Cart;
+  var FR = L.frete && L.frete.ativo && C.recebimento.envio.ativo ? L.frete : null;
+  var PIX = +C.descontoPix || 0;
   var params = new URLSearchParams(location.search);
   var p = L.getProduto(params.get('id'));
   var root = U.$('#produto');
@@ -58,7 +60,8 @@
     '<div class="p-info">' +
     '<p class="eyebrow">' + U.esc(p.colecao) + '</p>' +
     '<h1>' + U.esc(p.nome) + '</h1>' +
-    '<div class="p-price"><strong id="p-price">' + L.fmtBRL(L.preco(p, modo || 'pronta')) + '</strong><span>por copo · frete a combinar</span></div>' +
+    '<div class="p-price"><strong id="p-price">' + L.fmtBRL(L.preco(p, modo || 'pronta')) + '</strong><span>por copo</span>' +
+    (PIX ? '<span class="pix-price">ou <b id="p-pix">' + L.fmtBRL(L.preco(p, modo || 'pronta') * (1 - PIX / 100)) + '</b> no Pix</span>' : '') + '</div>' +
     '<p class="p-desc">' + U.esc(p.descricao) + '</p>' +
     (modo ? (
       '<span class="field-label">Como você quer o seu?</span>' + modes + nameField +
@@ -68,7 +71,14 @@
       '<input id="qtd" type="number" inputmode="numeric" min="1" value="1" aria-label="Quantidade"><button type="button" data-step="1" aria-label="Aumentar">' + plus + '</button></div>' +
       '<button type="button" class="btn btn-dark btn-lg" id="add-btn">' + L.icon('bag') + '<span>Adicionar à sacola</span></button>' +
       '<button type="button" class="btn btn-ghost btn-lg" id="buy-btn">Comprar agora</button>' +
-      '</div><p class="field-hint" id="stock-hint" aria-live="polite"></p>'
+      '</div><p class="field-hint" id="stock-hint" aria-live="polite"></p>' +
+      (FR ? '<div class="ship-calc">' +
+        '<label class="field-label" for="calc-cep">' + L.icon('truck') + 'Calcular frete e prazo</label>' +
+        '<div class="ship-calc-row"><input class="field-input" id="calc-cep" inputmode="numeric" autocomplete="postal-code" placeholder="Digite seu CEP" maxlength="9">' +
+        '<button type="button" class="btn btn-ghost" id="calc-btn">Calcular</button></div>' +
+        '<a class="cep-help" href="https://buscacepinter.correios.com.br/app/endereco/index.php" target="_blank" rel="noopener">Não sei meu CEP</a>' +
+        '<div id="calc-result" aria-live="polite"></div></div>' : '') +
+      '<button type="button" class="share-btn" id="share-btn">' + L.icon('share') + 'Compartilhar este copo</button>'
     ) : (
       '<div class="info-card" style="margin-bottom:20px"><div class="info-row">' + L.icon('info') + '<span>Este modelo esgotou. Que tal criar um copo inspirado nele?</span></div></div>' +
       '<a class="btn btn-dark btn-lg" href="crie-seu-copo.html">Criar meu copo</a>'
@@ -83,8 +93,8 @@
     '<details><summary>Prazos e entrega' + plus + '</summary><div class="acc-body">' + listHTML([
       'Pronta entrega: envio em até ' + C.prazos.prontaEntrega + ' dias úteis após a confirmação do pagamento.',
       'Sob encomenda: produção em até ' + C.prazos.encomenda + ' dias úteis após a confirmação do pagamento.',
-      'Frete calculado no atendimento, conforme o CEP.' + (C.recebimento.retirada.ativo ? ' Retirada disponível.' : '')
-    ]) + '</div></details>' +
+      (FR ? 'Frete calculado automaticamente pelo CEP, aqui na página e na finalização do pedido.' : 'Frete calculado no atendimento, conforme o CEP.') + (C.recebimento.retirada.ativo ? ' Retirada sem custo disponível.' : '')
+    ]) + '<p style="margin-top:12px"><a class="link" href="politicas.html">Trocas, devoluções e entregas</a></p></div></details>' +
     '<details><summary>Cuidados' + plus + '</summary><div class="acc-body">' + listHTML(C.copo.cuidados) + '</div></details>' +
     '</div></div></div>';
 
@@ -120,8 +130,57 @@
       hint.textContent = noneLeft ? 'Todas as unidades disponíveis já estão na sua sacola.' :
         (modo === 'pronta' && Cart.usedStock(p.id) ? 'Você já tem ' + Cart.usedStock(p.id) + ' na sacola.' : '');
       U.$('#p-price').textContent = L.fmtBRL(L.preco(p, modo));
+      if (PIX) U.$('#p-pix').textContent = L.fmtBRL(L.preco(p, modo) * (1 - PIX / 100));
       if (nomeField) nomeField.hidden = modo !== 'encomenda';
+      calcular(true);
     };
+
+    /* Calculadora de frete */
+    var calcCep = U.$('#calc-cep');
+    var calcRes = U.$('#calc-result');
+    var calcKey = '';
+    var calcular = function (silencioso) {
+      if (!FR || !calcCep) return;
+      var d = U.onlyDigits(calcCep.value);
+      if (d.length !== 8) {
+        if (!silencioso) calcRes.innerHTML = '<p class="frete-msg is-error">' + L.icon('info') + 'Digite os 8 números do CEP.</p>';
+        return;
+      }
+      var n = parseInt(qtd.value, 10) || 1;
+      var key = d + '|' + n + '|' + modo;
+      if (silencioso && (key === calcKey || !calcKey)) return;
+      calcKey = key;
+      if (!FR.ufDoCep(d)) { calcRes.innerHTML = '<p class="frete-msg is-error">' + L.icon('info') + 'Este CEP não parece válido. Confira os números.</p>'; return; }
+      L.cliente.set({ cep: d.slice(0, 5) + '-' + d.slice(5) });
+      calcRes.innerHTML = '<p class="frete-msg"><span class="spinner" aria-hidden="true"></span>Calculando…</p>';
+      var saida = modo === 'encomenda' ? L.datas.encomenda : L.datas.prontaEntrega;
+      FR.cotar(d, n, L.preco(p, modo) * n).then(function (r) {
+        if (key !== calcKey) return;
+        if (!r.opcoes.length) { calcRes.innerHTML = '<p class="frete-msg">' + L.icon('info') + 'Não conseguimos calcular agora. A artista informa o frete no atendimento.</p>'; return; }
+        var rows = r.opcoes.map(function (o) {
+          return '<li><span><strong>' + U.esc(o.nome) + '</strong><small>Chega até ' + U.fmtDateLong(FR.chegaAte(o, saida)) + '</small></span>' +
+            '<span class="' + (o.gratis ? 'is-green' : '') + '">' + FR.valorTexto(o) + '</span></li>';
+        });
+        if (C.recebimento.retirada.ativo) rows.push('<li><span><strong>Retirada</strong><small>A partir de ' + U.fmtDateLong(saida) + ' · combinada pelo WhatsApp</small></span><span class="is-green">Grátis</span></li>');
+        calcRes.innerHTML = '<ul class="ship-list">' + rows.join('') + '</ul>' +
+          '<p class="field-hint">Para ' + n + (n === 1 ? ' copo' : ' copos') + (modo === 'encomenda' ? ', contando o prazo de produção' : '') + '.' +
+          (FR.gratisAcimaDe ? ' Frete grátis a partir de ' + L.fmtBRL(FR.gratisAcimaDe) + '.' : '') + '</p>';
+      }, function () {
+        calcRes.innerHTML = '<p class="frete-msg">' + L.icon('info') + 'Não conseguimos calcular agora. A artista informa o frete no atendimento.</p>';
+      });
+    };
+    if (calcCep) {
+      var fmtCep = function () {
+        var d = U.onlyDigits(calcCep.value).slice(0, 8);
+        calcCep.value = d.length > 5 ? d.slice(0, 5) + '-' + d.slice(5) : d;
+        return d;
+      };
+      calcCep.addEventListener('input', function () { if (fmtCep().length === 8) calcular(); });
+      calcCep.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); calcular(); } });
+      U.$('#calc-btn').addEventListener('click', function () { calcular(); });
+      var salvo = L.cliente.get().cep;
+      if (salvo) { calcCep.value = salvo; if (fmtCep().length === 8) setTimeout(function () { calcular(); }, 0); }
+    }
     root.addEventListener('change', function (e) {
       if (e.target.name === 'modo') {
         modo = e.target.value;
@@ -148,6 +207,14 @@
     Cart.on(sync);
     sync();
   }
+
+  /* Compartilhar */
+  var shareBtn = U.$('#share-btn');
+  if (shareBtn) shareBtn.addEventListener('click', function () {
+    var data = { title: p.nome + ' · ' + C.marca.nomeCompleto, text: 'Olha esse copo da ' + C.marca.nomeCompleto + ': ' + p.nome, url: location.href };
+    if (navigator.share) { navigator.share(data).catch(function () {}); return; }
+    L.copiar(location.href).then(function () { L.toast('Link copiado! É só colar e enviar.'); }, function () { L.toast('Copie o link na barra do navegador.'); });
+  });
 
   /* Relacionados */
   var rel = L.produtos.filter(function (x) { return x.id !== p.id; }).slice(0, 4);

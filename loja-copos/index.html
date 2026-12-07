@@ -12,6 +12,8 @@
   <meta property="og:image" content="assets/img/og-image.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400..600&family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
@@ -239,7 +241,11 @@
           </details>
           <details>
             <summary>Vocês enviam para todo o Brasil? Quanto custa o frete?<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-            <div class="faq-body"><p>Sim. O frete é calculado no atendimento, de acordo com o seu CEP e a quantidade de copos. Também é possível combinar a retirada.</p></div>
+            <div class="faq-body"><p id="faq-frete">Sim! Digite o seu CEP na página do copo ou na finalização do pedido e veja na hora o valor do frete e a data estimada de chegada. Também é possível combinar a retirada, sem custo.</p></div>
+          </details>
+          <details>
+            <summary>E se o copo chegar com algum problema?<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+            <div class="faq-body"><p>Cada copo é conferido e embalado com proteção reforçada. Se algo chegar diferente do combinado ou com avaria, fale com a gente em até 7 dias do recebimento, com fotos ou vídeo da embalagem, que resolvemos com você. Veja a <a class="link" href="politicas.html">política de trocas e devoluções</a>.</p></div>
           </details>
           <details>
             <summary>Posso colocar um nome em um modelo do catálogo?<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
@@ -254,6 +260,19 @@
             <div class="faq-body"><ul id="faq-cuidados"></ul></div>
           </details>
         </div>
+      </div>
+    </section>
+
+    <!-- ============ DEPOIMENTOS (aparece quando houver depoimentos no config.js) ============ -->
+    <section class="section-tight" id="depoimentos" aria-labelledby="depo-titulo" hidden>
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Quem recebeu, conta</p>
+            <h2 id="depo-titulo">Copos que viraram lembrança</h2>
+          </div>
+        </div>
+        <div class="depo-grid" id="depo-grid"></div>
       </div>
     </section>
 

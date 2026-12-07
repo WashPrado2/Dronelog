@@ -1,0 +1,14 @@
+{
+  "name": "Orbeia Personalizados",
+  "short_name": "Orbeia",
+  "description": "Copos personalizados com glitter flutuante, feitos à mão.",
+  "lang": "pt-BR",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#FAF6F0",
+  "theme_color": "#FAF6F0",
+  "icons": [
+    { "src": "assets/img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "assets/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

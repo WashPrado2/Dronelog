@@ -1,0 +1,12 @@
+# Configuração para hospedar na Netlify (com frete real pelo Melhor Envio).
+# Se o site estiver dentro de uma pasta do repositório, defina essa pasta
+# como "Base directory" nas configurações do site na Netlify.
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[[redirects]]
+  from = "/api/frete"
+  to = "/.netlify/functions/frete"
+  status = 200
+  force = true

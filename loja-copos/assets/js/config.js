@@ -15,6 +15,14 @@ LOJA.config = {
     cidade: '' // ex.: 'Brasília – DF' (aparece no rodapé)
   },
 
+  // Dados exigidos por lei para lojas on-line (Decreto 7.962/2013).
+  // Aparecem no rodapé e na página de políticas assim que preenchidos.
+  empresa: {
+    razaoSocial: '',   // ex.: 'Maria Silva Personalizados ME'
+    documento: '',     // CNPJ (ou CPF, se for MEI sem CNPJ). Ex.: '00.000.000/0001-00'
+    endereco: ''       // ex.: 'Rua X, 123 – Bairro – Cidade/UF – CEP 00000-000'
+  },
+
   contato: {
     // WhatsApp que recebe os pedidos: DDI + DDD + número, só dígitos.
     // Ex.: '5561999998888'. Enquanto estiver vazio, o site oferece
@@ -44,10 +52,82 @@ LOJA.config = {
 
   recebimento: {
     retirada: { ativo: true, texto: 'Retirada combinada pelo WhatsApp' },
-    envio: { ativo: true, texto: 'Envio para todo o Brasil · frete calculado no atendimento' }
+    envio: { ativo: true, texto: 'Para todo o Brasil · frete calculado pelo CEP' }
+  },
+
+  /* ---------------------------------------------------------------
+     FRETE AUTOMÁTICO — o cliente digita o CEP e vê o valor na hora.
+     modo 'tabela': usa os valores abaixo (funciona em qualquer hospedagem).
+     modo 'melhorenvio': cotação real de Correios e transportadoras pelo
+       Melhor Envio. Precisa da conta, do token e da hospedagem na Netlify
+       (passo a passo no README). Se a cotação falhar, a tabela é usada.
+     --------------------------------------------------------------- */
+  frete: {
+    ativo: true,
+    modo: 'tabela',
+    cepOrigem: '',          // CEP de onde os copos são enviados (modo melhorenvio)
+    gratisAcimaDe: 0,       // ex.: 450 → frete grátis em pedidos a partir de R$ 450 (0 = desligado)
+    nomeEnvio: 'Correios',
+    detalheEnvio: 'Com código de rastreio',
+
+    // Tabela por região: valor para 1 copo, acréscimo por copo a mais e
+    // prazo de transporte em dias úteis [mínimo, máximo].
+    // ⚠️ Valores de referência — ajuste com os preços reais da sua agência.
+    tabela: {
+      'Sudeste':      { valor: 29.90, adicional: 8.00,  prazo: [3, 7] },
+      'Sul':          { valor: 34.90, adicional: 9.00,  prazo: [4, 8] },
+      'Centro-Oeste': { valor: 34.90, adicional: 9.00,  prazo: [4, 8] },
+      'Nordeste':     { valor: 44.90, adicional: 11.00, prazo: [6, 12] },
+      'Norte':        { valor: 54.90, adicional: 13.00, prazo: [8, 15] }
+    },
+    // Opcional: valores específicos para um estado (têm prioridade sobre a região).
+    // Ex.: DF: { valor: 19.90, adicional: 5, prazo: [2, 4] }
+    porEstado: {},
+
+    // Entrega local (motoboy/Uber) para uma faixa de CEPs da sua cidade.
+    // Ex.: faixas: [['70000-000', '72799-999']] (Brasília)
+    local: {
+      ativo: false,
+      nome: 'Entrega local',
+      detalhe: 'Motoboy, na sua cidade',
+      faixas: [],
+      valor: 15.00,
+      porCopoAdicional: 0,
+      prazo: [1, 2]
+    },
+
+    // Modo melhorenvio: embalagem de 1 copo (cm e kg), acréscimo para
+    // embalagem/manuseio somado a cada cotação e máximo de opções exibidas.
+    // ⚠️ Confira medidas e peso com o copo já embalado.
+    pacote: { largura: 14, altura: 22, comprimento: 14, peso: 0.8 },
+    acrescimo: 0,
+    maxOpcoes: 4,
+    endpoint: '/api/frete'
+  },
+
+  // Desconto para pagamento no Pix, em % sobre os produtos (0 = sem desconto)
+  descontoPix: 0,
+
+  // Opção de embalagem para presente na finalização do pedido
+  presente: {
+    ativo: true,
+    valor: 0, // 0 = sem custo
+    texto: 'Embalagem para presente com cartão escrito à mão'
+  },
+
+  // Data especial: na finalização, avisa o cliente quando a previsão de
+  // chegada passa desta data (deixe data: '' para desligar)
+  alertaData: {
+    data: '2026-12-24',
+    aviso: 'A previsão de chegada é depois do Natal. Se for presente, conte na mensagem para a artista: ela vê com você a opção mais rápida.'
   },
 
   pagamentos: ['Pix', 'Cartão de crédito', 'Cartão de débito'],
+
+  // Depoimentos de clientes (aparecem na página inicial quando houver).
+  // Use só depoimentos reais, com autorização. Ex.:
+  // { nome: 'Ana', cidade: 'Goiânia – GO', texto: 'Chegou perfeito!', copo: 'Grinch Vibes' }
+  depoimentos: [],
 
   // Faixa no topo do site (deixe '' para esconder)
   aviso: 'Encomendas de Natal abertas · Pronta entrega com envio em até 2 dias úteis',

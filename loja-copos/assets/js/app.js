@@ -381,7 +381,9 @@
     onScroll();
   }
 
+  function U_doc(d) { return (onlyDigits(d).length === 11 ? 'CPF ' : 'CNPJ ') + d; }
   function renderFooter() {
+    var E = C.empresa || {};
     var mount = $('#site-footer');
     if (!mount) return;
     var wa = L.whatsappUrl('Olá! Vim pelo site e gostaria de falar sobre os copos ✨');
@@ -400,7 +402,8 @@
       '<li><a href="index.html#como-funciona">Como funciona</a></li>' +
       '<li><a href="index.html#prazos">Prazos</a></li>' +
       '<li><a href="index.html#duvidas">Dúvidas frequentes</a></li>' +
-      '<li><a href="index.html#cuidados">Cuidados com o copo</a></li></ul></div>' +
+      '<li><a href="index.html#cuidados">Cuidados com o copo</a></li>' +
+      '<li><a href="politicas.html">Trocas, entregas e privacidade</a></li></ul></div>' +
       '<div><h3>Fale com a gente</h3><ul>' +
       (wa ? '<li><a href="' + wa + '" target="_blank" rel="noopener">' + L.icon('whatsapp') + 'WhatsApp</a></li>' : '') +
       '<li><a href="' + L.instagramUrl() + '" target="_blank" rel="noopener">' + L.icon('instagram') + '@' + esc(C.marca.instagram) + '</a></li>' +
@@ -408,6 +411,7 @@
       '</ul></div></div>' +
       '<div class="footer-bottom"><span>© ' + year + ' ' + esc(C.marca.nomeCompleto) + '. Todos os direitos reservados.</span>' +
       '<span>Pagamento: ' + esc(C.pagamentos.join(' · ')) + '</span></div>' +
+      (E.razaoSocial || E.documento || E.endereco ? '<p class="footer-legal">' + [E.razaoSocial, E.documento ? (U_doc(E.documento)) : '', E.endereco].filter(Boolean).map(esc).join(' · ') + '</p>' : '') +
       '</div></footer>';
   }
 
@@ -490,10 +494,22 @@
     var notes = [];
     if (Cart.has('pronta')) notes.push('Pronta entrega: envio até ' + fmtDate(L.datas.prontaEntrega));
     if (Cart.has('encomenda')) notes.push('Encomenda: pronto a partir de ' + fmtDate(L.datas.encomenda));
+    var F = C.frete || {};
+    var freteAuto = F.ativo !== false && C.recebimento.envio.ativo;
+    var lim = freteAuto ? +F.gratisAcimaDe || 0 : 0;
+    var sub = Cart.subtotal();
+    var bar = '';
+    if (lim) {
+      var falta = Math.round((lim - sub) * 100) / 100;
+      bar = '<div class="free-ship">' + (falta > 0
+        ? '<p>Faltam <strong>' + L.fmtBRL(falta) + '</strong> para ganhar frete grátis</p>'
+        : '<p><strong>Você ganhou frete grátis</strong> ' + L.icon('sparkle') + '</p>') +
+        '<span class="free-bar"><span style="width:' + Math.min(100, Math.round(sub / lim * 100)) + '%"></span></span></div>';
+    }
     box.innerHTML = '<ul class="lines">' + Cart.items.map(function (i) { return cartLineHTML(i); }).join('') + '</ul>' +
-      '<div class="drawer-foot">' +
-      '<div class="sum-row"><span>Subtotal</span><strong>' + L.fmtBRL(Cart.subtotal()) + '</strong></div>' +
-      '<p class="drawer-note">' + L.icon('truck') + 'Frete combinado no atendimento.</p>' +
+      '<div class="drawer-foot">' + bar +
+      '<div class="sum-row"><span>Subtotal</span><strong>' + L.fmtBRL(sub) + '</strong></div>' +
+      '<p class="drawer-note">' + L.icon('truck') + (freteAuto ? 'Frete calculado pelo CEP na próxima etapa.' : 'Frete combinado no atendimento.') + '</p>' +
       '<p class="drawer-note">' + L.icon('clock') + notes.join(' · ') + '</p>' +
       '<a class="btn btn-dark btn-block" href="sacola.html">Finalizar pedido' + L.icon('arrow') + '</a>' +
       '<button type="button" class="btn btn-link btn-block" data-close-cart>Continuar comprando</button></div>';

@@ -9,6 +9,8 @@
   <meta property="og:title" content="Crie seu copo · Orbeia Personalizados">
   <meta property="og:image" content="assets/img/og-image.jpg">
   <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400..600&family=Fredoka:wght@600&family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
@@ -164,12 +166,13 @@
               <span class="field-error" id="email-err">Confira o e-mail.</span>
             </div>
             <div class="field">
-              <label class="field-label" for="cidade">Cidade / UF <span class="opt">(opcional)</span></label>
-              <input class="field-input" id="cidade" name="cidade" autocomplete="address-level2" placeholder="Ex.: Brasília – DF">
-            </div>
-            <div class="field">
               <span class="field-label">Como quer receber?</span>
               <div class="radio-chips" id="recebimento" role="radiogroup" aria-label="Como quer receber"></div>
+            </div>
+            <div class="field" id="cep-field">
+              <label class="field-label" for="cep">CEP <span class="opt">(para estimar o frete)</span></label>
+              <input class="field-input" id="cep" name="cep" autocomplete="postal-code" inputmode="numeric" placeholder="00000-000" maxlength="9">
+              <span class="field-hint" id="cep-frete" aria-live="polite"></span>
             </div>
           </div>
         </section>
@@ -192,6 +195,7 @@
   <script src="assets/js/config.js" defer></script>
   <script src="assets/js/produtos.js" defer></script>
   <script src="assets/js/app.js" defer></script>
+  <script src="assets/js/frete.js" defer></script>
   <script src="assets/js/cup.js" defer></script>
   <script src="assets/js/criar.js" defer></script>
 </body>
