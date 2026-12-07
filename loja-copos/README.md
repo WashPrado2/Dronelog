@@ -135,14 +135,18 @@ do mouse), escolhe as vistas **Frente, Lado, Verso e Tampa** e abre em **tela ch
 move entre as paredes e assenta no fundo; a tampa, o gelo, as luzinhas, o canudo, o nome e as imagens aparecem
 em volta do copo, inclusive a arte da frente vista por trás através do vidro.
 
-- **Até 8 imagens.** Elas se arrumam sozinhas em volta do copo (até 4 numa fileira, de 5 a 8 em duas fileiras
-  alternadas). Tocando numa imagem, o cliente ajusta tamanho, altura e posição ao redor do copo (ou escolhe
-  Frente, Lado direito, Verso ou Lado esquerdo), ou marca como "só referência". A mensagem para a artista diz
-  onde cada imagem fica, na ordem em que o cliente vai enviá-las na conversa.
+- **Até 8 imagens.** Elas se arrumam sozinhas em volta do copo sem se sobrepor (até 4 numa fileira, de 5 a 8
+  em duas fileiras alternadas; fotos em pé, como prints de celular, ficam mais estreitas para caber).
+- **Ajuste direto no copo.** Tocando numa imagem (na miniatura ou no próprio copo), abre o modo de ajuste — em
+  tela cheia no celular e no tablet, na própria prévia no computador: o cliente arrasta a imagem para mover,
+  usa pinça, roda do mouse ou − e + para o tamanho, leva para Frente, Lado ou Verso com um toque e passa para a
+  próxima imagem pelas setas. A imagem em ajuste fica destacada e as outras esmaecidas; se ela encostar em
+  outra, aparece o aviso "Está por cima da imagem N". Também dá para marcar uma imagem como "só referência".
+  A mensagem para a artista diz onde cada imagem fica, na ordem em que o cliente vai enviá-las na conversa.
 - **"Salvar prévia"** baixa uma imagem com o copo de frente, de lado e de verso.
 - A biblioteca 3D ([three.js](https://threejs.org), gratuita) é carregada do CDN jsDelivr (com unpkg de reserva)
   só nessa página. Em aparelhos sem suporte a 3D (WebGL) ou se o CDN não responder, a página mostra a prévia 2D
-  de antes, sem erro para o cliente.
+  de antes (com réguas para tamanho e posição das imagens), sem erro para o cliente.
 
 ## Atualizar o catálogo e o estoque
 

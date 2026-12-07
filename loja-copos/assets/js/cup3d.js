@@ -80,6 +80,14 @@
     }
     return t ? [t] : [];
   }
+  /* Retângulo de uma imagem na arte (px): cabe num quadrado de lado "base", sem distorcer.
+     Assim fotos em pé (prints de celular) não invadem a fileira de cima ou de baixo. */
+  function retangulo(im) {
+    var base = WRAP_W * 0.3 * (im.escala || 0.9), a = im.aspect || 1;
+    var w = a >= 1 ? base / a : base, h = a >= 1 ? base : base * a;
+    if (h > WRAP_H * 0.96) { w *= WRAP_H * 0.96 / h; h = WRAP_H * 0.96; }
+    return { cx: WRAP_W * (0.5 + (im.giro || 0) / 360), cy: WRAP_H * (im.posY == null ? 0.5 : im.posY), w: w, h: h };
+  }
   function canvas(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 
   /* ===================================================================== */
@@ -183,6 +191,9 @@
     arte.position.y = arteVerso.position.y = (ART_Y0 + ART_Y1) / 2;
     arteVerso.renderOrder = 1;
     copo.add(arte, arteVerso);
+    this.malhaArte = arte;
+    this.raio = new T.Raycaster();
+    this.ponteiro = new T.Vector2();
 
     /* Glitter / neve entre as paredes */
     this.matFloco = new T.MeshStandardMaterial({ metalness: 0.45, roughness: 0.38, side: T.DoubleSide, envMapIntensity: 1.5 });
@@ -523,18 +534,21 @@
 
   Cup3D.prototype.desenharArte = function () {
     var o = this.opts, self = this, ctx = this.cvArte.getContext('2d'), W = WRAP_W, H = WRAP_H;
+    var ed = this.edit ? this.edit.id : null;
+    this.artePendente = false;
     ctx.clearRect(0, 0, W, H);
-    (o.imagens || []).forEach(function (im) {
-      if (!im.noCopo) return;
+    var lista = (o.imagens || []).filter(function (im) { return im.noCopo; });
+    var editada = ed ? lista.filter(function (im) { return im.id === ed; })[0] : null;
+    var pintar = function (im) {
       var el = self.foto(im);
       if (!el) return;
-      var w = W * 0.3 * (im.escala || 0.9), h = w * (im.aspect || 1);
-      var cx = W * (0.5 + (im.giro || 0) / 360), cy = H * (im.posY == null ? 0.5 : im.posY);
+      var r = retangulo(im);
       [-W, 0, W].forEach(function (dx) {
-        var x = cx + dx - w / 2;
-        if (x < W && x + w > 0) ctx.drawImage(el, x, cy - h / 2, w, h);
+        var x = r.cx + dx - r.w / 2;
+        if (x < W && x + r.w > 0) ctx.drawImage(el, x, r.cy - r.h / 2, r.w, r.h);
       });
-    });
+    };
+    lista.forEach(function (im) { if (im !== editada) pintar(im); });
     var linhas = linhasTexto(o.texto);
     if (linhas.length) {
       var fnt = this.fonte();
@@ -560,6 +574,26 @@
         document.fonts.load(fnt.peso + ' 40px "' + fnt.familia + '"').then(function () { self.desenharArte(); }, function () {});
       }
     }
+    if (editada) {
+      /* Em edição: o resto fica esmaecido e a imagem escolhida vem por cima, com moldura e alças */
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.fillStyle = 'rgba(248,243,236,.62)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'source-over';
+      pintar(editada);
+      var r = retangulo(editada), p = 12;
+      [-W, 0, W].forEach(function (dx) {
+        var x = r.cx + dx - r.w / 2 - p, y = r.cy - r.h / 2 - p, w = r.w + 2 * p, h = r.h + 2 * p;
+        if (x > W || x + w < 0) return;
+        ctx.setLineDash([]); ctx.lineWidth = 11; ctx.strokeStyle = 'rgba(30,26,22,.6)'; ctx.strokeRect(x, y, w, h);
+        ctx.setLineDash([28, 18]); ctx.lineWidth = 6; ctx.strokeStyle = '#FFFFFF'; ctx.strokeRect(x, y, w, h);
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = 'rgba(30,26,22,.75)'; ctx.lineWidth = 5;
+        [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].forEach(function (c) {
+          ctx.beginPath(); ctx.arc(c[0], c[1], 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        });
+      });
+    }
     this.texArte.needsUpdate = true;
   };
 
@@ -571,7 +605,16 @@
     if (o.tampa !== this.sig.l) { this.sig.l = o.tampa; this.trocarTampa(); }
     var s3 = (o.imagens || []).map(function (im) { return [im.id, im.noCopo ? 1 : 0, im.escala, im.posY, im.giro].join(':'); }).join(',') +
       '|' + o.texto + '|' + o.fonte + '|' + o.corTexto + '|' + o.posTexto;
-    if (s3 !== this.sig.a) { this.sig.a = s3; this.desenharArte(); }
+    if (s3 !== this.sig.a) {
+      this.sig.a = s3;
+      // durante o arrasto redesenha no máximo uma vez por quadro
+      if (this.rodando) this.artePendente = true; else this.desenharArte();
+    }
+    if (this.edit && !this.imagemEditada()) {
+      var resto = this.imagensNoCopo();
+      if (resto.length) this.selecionar(resto[0].id, true);
+      else this.sairEdicao();
+    } else if (this.edit) this.marcarEdicao();
   };
 
   /* ---------------------------- Câmera ------------------------------ */
@@ -649,7 +692,29 @@
       '<div class="c3d-views" role="group" aria-label="Ver o copo de">' +
       ['frente', 'lado', 'verso', 'tampa'].map(function (v) {
         return '<button type="button" data-vista="' + v + '" aria-pressed="false">' + v.charAt(0).toUpperCase() + v.slice(1) + '</button>';
-      }).join('') + '</div>';
+      }).join('') + '</div>' +
+      /* Modo de edição de uma imagem */
+      '<div class="c3d-edit" role="group" aria-label="Ajustar a imagem no copo">' +
+      '<div class="c3d-edit-top">' +
+      '<button type="button" class="c3d-seta" data-c3d="ant" aria-label="Imagem anterior">' + ic('chevron-left') + '</button>' +
+      '<span class="c3d-edit-tit" aria-live="polite"></span>' +
+      '<button type="button" class="c3d-seta" data-c3d="prox" aria-label="Próxima imagem">' + ic('chevron') + '</button>' +
+      '</div>' +
+      '<p class="c3d-edit-dica">' + ic('hand') + '<span>Arraste a imagem para mover</span></p>' +
+      '<p class="c3d-edit-aviso" role="status" hidden></p>' +
+      '<div class="c3d-edit-bar">' +
+      '<div class="c3d-edit-lugar" role="group" aria-label="Levar a imagem para">' +
+      [['0', 'Frente'], ['90', 'Lado dir.'], ['180', 'Verso'], ['-90', 'Lado esq.']].map(function (l) {
+        return '<button type="button" data-lugar="' + l[0] + '" aria-pressed="false">' + l[1] + '</button>';
+      }).join('') + '</div>' +
+      '<div class="c3d-edit-acoes">' +
+      '<div class="c3d-edit-tam">' +
+      '<button type="button" class="c3d-btn" data-c3d="img-menos" aria-label="Diminuir a imagem">' + ic('minus') + '</button>' +
+      '<span>Tamanho</span>' +
+      '<button type="button" class="c3d-btn" data-c3d="img-mais" aria-label="Aumentar a imagem">' + ic('plus') + '</button>' +
+      '</div>' +
+      '<button type="button" class="c3d-ok" data-c3d="concluir">' + ic('check') + '<span>Pronto</span></button>' +
+      '</div></div></div>';
     el.appendChild(this.renderer.domElement);
     el.appendChild(ui);
     this.ui = ui;
@@ -671,10 +736,133 @@
   };
   Cup3D.prototype.ampliar = function (sim) {
     var el = this.el;
+    if (!sim && this.edit && this.edit.abriuTela) this.edit.abriuTela = false;
     el.classList.toggle('is-full', sim);
     document.documentElement.classList.toggle('c3d-aberto', sim);
     if (sim) this.renderer.domElement.focus({ preventScroll: true });
     this.redimensionar();
+  };
+
+  /* ----------------------- Edição das imagens ---------------------- */
+  Cup3D.prototype.imagensNoCopo = function () {
+    return (this.opts.imagens || []).filter(function (im) { return im.noCopo; });
+  };
+  Cup3D.prototype.imagemEditada = function () {
+    var id = this.edit && this.edit.id;
+    return id ? this.imagensNoCopo().filter(function (im) { return im.id === id; })[0] || null : null;
+  };
+  /* Entra no modo de edição da imagem "id" (em tela cheia, se pedido) */
+  Cup3D.prototype.editar = function (id, telaCheia) {
+    var antes = this.edit;
+    this.edit = { id: id, abriuTela: antes ? antes.abriuTela : false };
+    if (!this.imagemEditada()) { this.edit = antes; return false; }
+    this.interagiu();
+    this.arrasto = null;
+    this.el.classList.add('is-editando');
+    if (telaCheia && !this.el.classList.contains('is-full')) { this.ampliar(true); this.edit.abriuTela = true; }
+    this.ui.querySelector('.c3d-edit-dica').classList.remove('is-gone');
+    this.marcarEdicao();
+    this.enquadrar(true);
+    this.desenharArte();
+    return true;
+  };
+  Cup3D.prototype.sairEdicao = function () {
+    if (!this.edit) return;
+    var abriu = this.edit.abriuTela;
+    this.edit = null;
+    this.arrasto = null;
+    this.el.classList.remove('is-editando');
+    if (abriu) this.ampliar(false);
+    var m = this.meta;
+    m.zoom = 1; m.alvo = CENTRO; m.pitch = 0.1;
+    this.desenharArte();
+    if (this.opts.aoSairEdicao) this.opts.aoSairEdicao();
+  };
+  Cup3D.prototype.selecionar = function (id, enquadrar) {
+    if (!this.edit) return;
+    this.edit.id = id;
+    this.marcarEdicao();
+    if (enquadrar) this.enquadrar(true);
+    this.desenharArte();
+    if (this.opts.aoSelecionar) this.opts.aoSelecionar(id);
+  };
+  Cup3D.prototype.marcarEdicao = function () {
+    var im = this.imagemEditada(), ui = this.ui;
+    if (!im) return;
+    var todas = this.opts.imagens || [];
+    ui.querySelector('.c3d-edit-tit').textContent = this.opts.descreverImagem ? this.opts.descreverImagem(im) : 'Imagem ' + (todas.indexOf(im) + 1);
+    var varias = this.imagensNoCopo().length > 1;
+    Array.prototype.forEach.call(ui.querySelectorAll('.c3d-seta'), function (b) { b.hidden = !varias; });
+    /* Avisa quando a imagem encosta em outra (a pessoa decide se quer assim) */
+    var a = retangulo(im), toca = [];
+    this.imagensNoCopo().forEach(function (o) {
+      if (o === im) return;
+      var b = retangulo(o);
+      var dx = Math.abs(((a.cx - b.cx) % WRAP_W + WRAP_W * 1.5) % WRAP_W - WRAP_W / 2);
+      if (dx < (a.w + b.w) / 2 - 6 && Math.abs(a.cy - b.cy) < (a.h + b.h) / 2 - 6) toca.push(todas.indexOf(o) + 1);
+    });
+    var aviso = ui.querySelector('.c3d-edit-aviso');
+    aviso.hidden = !toca.length;
+    if (toca.length) {
+      aviso.textContent = 'Está por cima ' + (toca.length > 1 ? 'das imagens ' + toca.slice(0, -1).join(', ') + ' e ' + toca[toca.length - 1] : 'da imagem ' + toca[0]);
+    }
+    var g = im.giro || 0;
+    Array.prototype.forEach.call(ui.querySelectorAll('[data-lugar]'), function (b) {
+      var d = Math.abs((((g - +b.getAttribute('data-lugar')) % 360) + 540) % 360 - 180);
+      b.setAttribute('aria-pressed', String(d < 1));
+    });
+  };
+  /* Gira o copo e aproxima a câmera para a imagem em edição ficar de frente e bem visível */
+  Cup3D.prototype.enquadrar = function (comZoom) {
+    var im = this.imagemEditada();
+    if (!im) return;
+    var r = retangulo(im), m = this.meta, faixa = ART_Y1 - ART_Y0;
+    m.yaw = this.maisPerto(-(r.cx / WRAP_W - 0.5) * Math.PI * 2);
+    m.pitch = 0.05;
+    if (comZoom) {
+      var alto = Math.max(r.h, r.w * 0.8) / WRAP_H * faixa;
+      m.zoom = lim(alto / 0.36 / (VISTA.cima - VISTA.baixo), 0.72, 0.95);
+    }
+    m.alvo = this.limitarAlvo(ART_Y1 - r.cy / WRAP_H * faixa, m.zoom);
+    this.velYaw = 0;
+    this.marcarVista(null);
+  };
+  /* Aplica a mudança (giro, posY, escala) pela página, que guarda o estado */
+  Cup3D.prototype.mudarImagem = function (patch, final) {
+    var im = this.imagemEditada();
+    if (!im) return;
+    if (patch.escala != null) patch.escala = Math.round(lim(patch.escala, 0.25, 1.6) * 1000) / 1000;
+    if (patch.posY != null) patch.posY = Math.round(lim(patch.posY, 0.04, 0.96) * 1000) / 1000;
+    if (patch.giro != null) patch.giro = Math.round(((((patch.giro % 360) + 540) % 360) - 180) * 10) / 10;
+    if (this.opts.aoEditar) this.opts.aoEditar(im.id, patch, !!final);
+    else { Object.assign(im, patch); this.update(); }
+    if (final) this.marcarEdicao();
+  };
+  /* Quantos pixels da tela valem 1 cm na frente do copo */
+  Cup3D.prototype.pxPorCm = function () {
+    var d = this.distancia(this._w / this._h, this.folgaAtual()) * this.cam.zoom;
+    return this._h / (2 * Math.max(1, d - RA) * Math.tan(VISTA.fov * Math.PI / 360));
+  };
+  /* Qual imagem está sob o dedo / mouse (ou null) */
+  Cup3D.prototype.acertar = function (x, y) {
+    var box = this.renderer.domElement.getBoundingClientRect();
+    this.ponteiro.set((x - box.left) / box.width * 2 - 1, -((y - box.top) / box.height) * 2 + 1);
+    this.raio.setFromCamera(this.ponteiro, this.camera);
+    var hit = this.raio.intersectObject(this.malhaArte, false)[0];
+    if (!hit || !hit.uv) return null;
+    var px = hit.uv.x * WRAP_W, py = (1 - hit.uv.y) * WRAP_H, ed = this.edit && this.edit.id;
+    var lista = this.imagensNoCopo().slice().reverse();
+    lista.sort(function (a, b) { return (b.id === ed) - (a.id === ed); });
+    for (var i = 0; i < lista.length; i++) {
+      var r = retangulo(lista[i]);
+      var dx = ((px - r.cx) % WRAP_W + WRAP_W * 1.5) % WRAP_W - WRAP_W / 2;
+      if (Math.abs(dx) <= r.w / 2 + 26 && Math.abs(py - r.cy) <= r.h / 2 + 26) return lista[i].id;
+    }
+    return null;
+  };
+  Cup3D.prototype.folgaAtual = function () {
+    var h = this._h || 400;
+    return this.edit ? Math.min(0.3, 104 / h) : Math.min(0.15, 64 / h);
   };
 
   Cup3D.prototype.ligarControles = function () {
@@ -696,9 +884,24 @@
       }
       if (acao === 'ampliar') self.ampliar(!el.classList.contains('is-full'));
       if (acao === 'fechar') self.ampliar(false);
+      var im = self.imagemEditada();
+      if (!im) return;
+      var lugar = b.getAttribute('data-lugar');
+      if (lugar !== null) { self.mudarImagem({ giro: +lugar }, true); self.enquadrar(false); }
+      if (acao === 'img-mais' || acao === 'img-menos') {
+        self.mudarImagem({ escala: (im.escala || 0.9) * (acao === 'img-mais' ? 1.12 : 1 / 1.12) }, true);
+        self.enquadrar(false);
+      }
+      if (acao === 'ant' || acao === 'prox') {
+        var lista = self.imagensNoCopo(), k = lista.indexOf(im), n = lista.length;
+        self.selecionar(lista[(k + (acao === 'prox' ? 1 : -1) + n) % n].id, true);
+      }
+      if (acao === 'concluir') self.sairEdicao();
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && el.classList.contains('is-full')) self.ampliar(false);
+      if (e.key !== 'Escape') return;
+      if (self.edit) self.sairEdicao();
+      else if (el.classList.contains('is-full')) self.ampliar(false);
     });
 
     cv.addEventListener('pointerdown', function (e) {
@@ -710,12 +913,49 @@
       self.interagiu();
       ultimo = performance.now();
       pinca = 0;
+      self._toque = Object.keys(toques).length === 1 ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: ultimo } : null;
+      if (!self.edit) return;
+      var n = Object.keys(toques).length;
+      if (n === 1) {
+        var id = self.acertar(e.clientX, e.clientY);
+        if (id) {
+          var trocou = id !== self.edit.id;
+          if (trocou) self.selecionar(id, false);
+          var im = self.imagemEditada();
+          self.arrasto = { id: e.pointerId, x0: e.clientX, y0: e.clientY, giro0: im.giro || 0, posY0: im.posY == null ? 0.5 : im.posY, trocou: trocou, mexeu: false };
+        }
+      } else if (n === 2) {
+        // dois dedos na edição: pinça muda o tamanho da imagem
+        self.arrasto = { pinca: true, mexeu: false };
+      }
     });
     cv.addEventListener('pointermove', function (e) {
       var p = toques[e.pointerId];
       if (!p) return;
       var ids = Object.keys(toques), box = tamanho(), m = self.meta, c = self.cam;
       var dx = e.clientX - p.x, dy = e.clientY - p.y;
+      var arr = self.arrasto;
+      if (self.edit && arr) {
+        p.x = e.clientX; p.y = e.clientY;
+        if (arr.pinca && ids.length >= 2) {
+          var t1 = toques[ids[0]], t2 = toques[ids[1]], d = Math.hypot(t1.x - t2.x, t1.y - t2.y);
+          var im1 = self.imagemEditada();
+          if (pinca && im1) { self.mudarImagem({ escala: (im1.escala || 0.9) * d / pinca }, false); arr.mexeu = true; }
+          pinca = d;
+        } else if (!arr.pinca && String(arr.id) === String(e.pointerId)) {
+          var ppc = self.pxPorCm(), mx = e.clientX - arr.x0, my = e.clientY - arr.y0;
+          if (Math.abs(mx) + Math.abs(my) > 3) arr.mexeu = true;
+          if (arr.mexeu) {
+            self.mudarImagem({
+              giro: arr.giro0 + mx / ppc / RA * 180 / Math.PI,
+              posY: arr.posY0 + my / ppc / (ART_Y1 - ART_Y0)
+            }, false);
+            var dica = self.ui.querySelector('.c3d-edit-dica');
+            if (dica) dica.classList.add('is-gone');
+          }
+        }
+        return;
+      }
       if (ids.length >= 2) {
         p.x = e.clientX; p.y = e.clientY;
         var a = toques[ids[0]], b = toques[ids[1]];
@@ -745,6 +985,20 @@
       delete toques[e.pointerId];
       pinca = 0;
       if (performance.now() - ultimo > 90) self.velYaw = 0;
+      var tq = self._toque;
+      self._toque = null;
+      if (!self.edit && tq && tq.id === e.pointerId && !Object.keys(toques).length && self.opts.aoTocarImagem &&
+        Math.hypot(e.clientX - tq.x, e.clientY - tq.y) < 8 && performance.now() - tq.t < 500) {
+        var tocada = self.acertar(e.clientX, e.clientY);
+        if (tocada) { self.velYaw = 0; self.opts.aoTocarImagem(tocada); return; }
+      }
+      var arr = self.arrasto;
+      if (self.edit && arr && !Object.keys(toques).length) {
+        self.arrasto = null;
+        self.mudarImagem({}, true);
+        // no fim, o copo gira para deixar a imagem de frente de novo
+        if (arr.mexeu || arr.trocou) self.enquadrar(arr.trocou);
+      }
     };
     cv.addEventListener('pointerup', soltar);
     cv.addEventListener('pointercancel', soltar);
@@ -756,10 +1010,28 @@
       e.preventDefault();
       var box = tamanho();
       self.interagiu();
+      var imr = self.imagemEditada();
+      if (imr) {
+        self.mudarImagem({ escala: (imr.escala || 0.9) * Math.exp(-e.deltaY * 0.0015) }, false);
+        clearTimeout(self._rodaFim);
+        self._rodaFim = setTimeout(function () { self.mudarImagem({}, true); }, 350);
+        return;
+      }
       self.zoomPor(Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), (e.clientY - box.top) / box.height);
     }, { passive: false });
     cv.addEventListener('keydown', function (e) {
-      var m = self.meta, k = e.key;
+      var m = self.meta, k = e.key, im = self.imagemEditada();
+      if (im) {
+        var g = im.giro || 0, y = im.posY == null ? 0.5 : im.posY, es = im.escala || 0.9;
+        if (k === 'ArrowLeft' || k === 'ArrowRight') self.mudarImagem({ giro: g + (k === 'ArrowLeft' ? -5 : 5) }, true);
+        else if (k === 'ArrowUp' || k === 'ArrowDown') self.mudarImagem({ posY: y + (k === 'ArrowUp' ? -0.03 : 0.03) }, true);
+        else if (k === '+' || k === '=') self.mudarImagem({ escala: es * 1.08 }, true);
+        else if (k === '-') self.mudarImagem({ escala: es / 1.08 }, true);
+        else return;
+        e.preventDefault();
+        self.enquadrar(false);
+        return;
+      }
       if (k === 'ArrowLeft' || k === 'ArrowRight') { m.yaw += (k === 'ArrowLeft' ? -1 : 1) * Math.PI / 8; }
       else if (k === 'ArrowUp' || k === 'ArrowDown') { m.pitch = lim(m.pitch + (k === 'ArrowUp' ? 0.15 : -0.15), -0.15, 1.25); }
       else if (k === '+' || k === '=') self.zoomPor(1 / 1.25);
@@ -777,7 +1049,6 @@
     var w = Math.max(1, Math.round(box.width)), h = Math.max(1, Math.round(box.height));
     if (w === this._w && h === this._h) return;
     this._w = w; this._h = h;
-    this.folga = Math.min(0.15, 64 / h);
     this.renderer.setSize(w, h, false);
     this.pintarFundo(w, h);
   };
@@ -840,7 +1111,8 @@
     this.redimensionar();
     this.passoCamera(dt);
     this.passoParticulas(dt);
-    this.posicionar(this.cam, this._w / this._h, this.folga);
+    if (this.artePendente) this.desenharArte();
+    this.posicionar(this.cam, this._w / this._h, this.folgaAtual());
     this.renderer.render(this.cena, this.camera);
   };
 
@@ -858,7 +1130,7 @@
     }
     document.addEventListener('visibilitychange', atualizar);
     this.redimensionar();
-    this.posicionar(this.cam, this._w / this._h, this.folga);
+    this.posicionar(this.cam, this._w / this._h, this.folgaAtual());
     this.renderer.render(this.cena, this.camera);
     atualizar();
   };
@@ -874,8 +1146,10 @@
     ctx.fillStyle = '#F4ECE1';
     ctx.fillRect(0, 0, folha.width, folha.height);
     var antesTam = R3.getSize(new T.Vector2()), antesPR = R3.getPixelRatio(), antesFundo = this.cena.background;
-    var antesZ = this.copo.rotation.z;
+    var antesZ = this.copo.rotation.z, antesEd = this.edit;
     this.copo.rotation.z = 0;
+    this.edit = null;          // a imagem salva sai sem a moldura de edição
+    this.desenharArte();
     this.cena.background = new T.Color('#F4ECE1');
     R3.setPixelRatio(1);
     R3.setSize(pw, ph, false);
@@ -898,9 +1172,11 @@
     }
     this.cena.background = antesFundo;
     this.copo.rotation.z = antesZ;
+    this.edit = antesEd;
+    if (antesEd) this.desenharArte();
     R3.setPixelRatio(antesPR);
     R3.setSize(antesTam.x, antesTam.y, false);
-    this.posicionar(this.cam, antesTam.x / antesTam.y, this.folga);
+    this.posicionar(this.cam, antesTam.x / antesTam.y, this.folgaAtual());
     R3.render(this.cena, this.camera);
     return new Promise(function (resolve, reject) {
       try { folha.toBlob(function (b) { if (b) resolve(b); else reject(new Error('Falha ao gerar imagem')); }, 'image/png'); } catch (e) { reject(e); }

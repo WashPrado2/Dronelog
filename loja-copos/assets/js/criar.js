@@ -29,10 +29,10 @@
   function posAuto(k, n) {
     if (n <= 4) {
       var g = [[0], [0, 180], [0, 120, -120], [0, 90, 180, -90]][n - 1];
-      return { giro: g[k], posY: 0.5, escala: [0.9, 0.8, 0.7, 0.62][n - 1] };
+      return { giro: g[k], posY: 0.45, escala: [0.9, 0.8, 0.7, 0.62][n - 1] };
     }
-    return k < 4 ? { giro: [0, 90, 180, -90][k], posY: 0.3, escala: 0.5 }
-      : { giro: [45, 135, -135, -45][k - 4], posY: 0.72, escala: 0.5 };
+    return k < 4 ? { giro: [0, 90, 180, -90][k], posY: 0.26, escala: 0.5 }
+      : { giro: [45, 135, -135, -45][k - 4], posY: 0.76, escala: 0.5 };
   }
   function arrumar() {
     var noCopo = imagens.filter(function (im) { return im.noCopo; });
@@ -41,6 +41,14 @@
       var p = posAuto(k, noCopo.length);
       im.giro = p.giro; im.posY = p.posY; im.escala = p.escala;
     });
+    ajustarTexto();
+  }
+  /* Enquanto a pessoa não escolher a posição do nome, ele vai para onde não cobre as imagens:
+     embaixo se há uma foto no meio da frente; no meio quando as imagens estão em duas fileiras. */
+  function ajustarTexto() {
+    if (posEscolhida || !state.texto.trim()) return;
+    var pos = fotoNoMeio() ? 'base' : 'centro';
+    if (pos !== state.posTexto) { state.posTexto = pos; setRadio('posTexto', pos); }
   }
   var imagens = [];   // { id, name, url, aspect, escala, posY, giro, noCopo }
   var sel = 0;        // imagem sendo ajustada
@@ -118,16 +126,37 @@
     aviso.innerHTML = '<span class="spinner" aria-hidden="true"></span>Carregando a prévia 3D…';
     stage.appendChild(aviso);
     var desistir = setTimeout(function () { aviso.remove(); stage.classList.remove('is-3d'); }, 20000);
-    L.Cup3D.criar(stage, Object.assign(cupOpts(), { seed: 31, label: LABEL })).then(function (c3) {
+    L.Cup3D.criar(stage, Object.assign(cupOpts(), {
+      seed: 31, label: LABEL,
+      descreverImagem: descrever,
+      aoTocarImagem: function (id) { abrirEditor(imagens.indexOf(imgPorId(id))); },
+      aoEditar: function (id, patch, final) {
+        var im = imgPorId(id);
+        if (!im) return;
+        Object.assign(im, patch);
+        im.manual = true;
+        if (final) { renderThumbs(); syncImgControls(); refresh(); } else cup.update(cupOpts());
+      },
+      aoSelecionar: function (id) {
+        var i = imagens.indexOf(imgPorId(id));
+        if (i < 0) return;
+        sel = i;
+        renderThumbs(); syncImgControls();
+      },
+      aoSairEdicao: function () {
+        var th = U.$$('#thumbs .thumb-img')[sel];
+        if (th) th.focus({ preventScroll: true });
+      }
+    })).then(function (c3) {
       clearTimeout(desistir);
       aviso.remove();
       stage.classList.add('is-3d');
       var svg = cup.svg;
       cup = c3;
       var nota = U.$('#preview-note-txt');
-      if (nota) nota.textContent = 'Prévia ilustrativa em 3D: arraste para girar e aproxime para ver os detalhes. A arte final é criada pela artista especialmente para você.';
+      if (nota) nota.textContent = 'Prévia ilustrativa em 3D: arraste para girar, aproxime para ver os detalhes e toque numa imagem para ajustá-la. A arte final é criada pela artista especialmente para você.';
       if (svg) { svg.classList.add('is-saindo'); setTimeout(function () { svg.remove(); }, 600); }
-      refresh();
+      refresh(); syncImgControls(); renderThumbs();
     }, function () {
       /* Sem 3D (biblioteca bloqueada ou aparelho sem WebGL): fica a prévia 2D */
       clearTimeout(desistir);
@@ -219,7 +248,7 @@
 
   var posEscolhida = false;
   function fotoNoMeio() {
-    return imagens.some(function (im) { return im.noCopo && Math.abs(im.giro) <= 40 && im.posY >= 0.25 && im.posY < 0.75; });
+    return imagens.some(function (im) { return im.noCopo && Math.abs(angulo(im.giro)) <= 40 && im.posY >= 0.32 && im.posY <= 0.68; });
   }
 
   /* ---------- Eventos do formulário ---------- */
@@ -247,12 +276,9 @@
   });
   form.addEventListener('input', function (e) {
     var t = e.target;
-    if (t.id === 'texto' && !state.texto.trim() && t.value.trim() && !posEscolhida && fotoNoMeio()) {
-      // nome digitado pela 1ª vez e há uma imagem no meio da frente: põe o texto embaixo para não cobrir a foto
-      state.posTexto = 'base';
-      setRadio('posTexto', 'base');
-    }
+    var primeiraVez = t.id === 'texto' && !state.texto.trim() && t.value.trim();
     if (t.id === 'texto' || t.id === 'ideia') state[t.id] = t.value;
+    if (primeiraVez) ajustarTexto(); // nome digitado pela 1ª vez: posição que não cobre as fotos
     if ((t.id === 'imgEscala' || t.id === 'imgAltura' || t.id === 'imgGiro') && imagens[sel]) {
       var im = imagens[sel];
       if (t.id === 'imgEscala') im.escala = parseFloat(t.value);
@@ -282,6 +308,7 @@
       imagens[sel].manual = true;
       syncImgControls(); refresh(); focar(imagens[sel]);
     }
+    if (e.target.closest('#img-ajustar')) abrirEditor(sel);
     if (e.target.closest('#img-uso, #img-usar') && imagens[sel]) {
       imagens[sel].noCopo = !!e.target.closest('#img-usar');
       imagens[sel].manual = false;
@@ -358,13 +385,35 @@
   /* Onde a imagem fica no copo (para a tela e para a mensagem da artista) */
   function angulo(g) { return ((g % 360) + 540) % 360 - 180; }
   function lugar(g) {
-    var a = angulo(g);
-    if (Math.abs(a) <= 30) return 'na frente';
-    if (Math.abs(a) >= 150) return 'no verso';
-    return a > 0 ? 'no lado direito' : 'no lado esquerdo';
+    var a = angulo(g), m = Math.abs(a), lado = a > 0 ? 'direito' : 'esquerdo';
+    if (m <= 22.5) return 'na frente';
+    if (m < 67.5) return 'entre a frente e o lado ' + lado;
+    if (m <= 112.5) return 'no lado ' + lado;
+    if (m < 157.5) return 'entre o lado ' + lado + ' e o verso';
+    return 'no verso';
   }
-  function lugarCurto(g) { return { 'na frente': 'Frente', 'no verso': 'Verso', 'no lado direito': 'Lado dir.', 'no lado esquerdo': 'Lado esq.' }[lugar(g)]; }
+  function lugarCurto(g) {
+    var a = angulo(g), m = Math.abs(a), d = a > 0 ? 'dir.' : 'esq.';
+    if (m <= 22.5) return 'Frente';
+    if (m < 67.5) return 'Frente-' + d;
+    if (m <= 112.5) return 'Lado ' + d;
+    if (m < 157.5) return 'Verso-' + d;
+    return 'Verso';
+  }
+  function descrever(im) {
+    var i = imagens.indexOf(im);
+    return 'Imagem ' + (i + 1) + ' · ' + (im.noCopo ? lugar(im.giro) + ', ' + altura(im.posY) : 'só referência');
+  }
   function altura(y) { return y < 0.36 ? 'em cima' : y > 0.64 ? 'embaixo' : 'no meio'; }
+  function imgPorId(id) { return imagens.filter(function (im) { return im.id === id; })[0]; }
+  /* Abre o ajuste da imagem direto no copo 3D (em tela cheia no celular e no tablet) */
+  function abrirEditor(i) {
+    var im = imagens[i];
+    if (!cup.is3D || !cup.editar || !im || !im.noCopo) return false;
+    var cheia = !window.matchMedia || window.matchMedia('(max-width: 979px)').matches;
+    if (!cheia) stage.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    return cup.editar(im.id, cheia);
+  }
   function tamanho(e) { return e < 0.55 ? 'pequena' : e < 1 ? 'média' : 'grande'; }
 
   function renderThumbs() {
@@ -377,12 +426,12 @@
     }).join('');
     var cnt = U.$('#img-count');
     cnt.hidden = !imagens.length;
-    cnt.textContent = imagens.length + ' de ' + MAX_IMG + ' imagens' + (imagens.length < MAX_IMG ? ' · toque em uma para ajustar' : ' · limite atingido');
+    cnt.textContent = imagens.length + ' de ' + MAX_IMG + ' imagens' + (imagens.length < MAX_IMG ? ' · toque em uma para ajustar' + (cup.is3D ? ' no copo' : '') : ' · limite atingido');
   }
   function tituloImg() {
     var im = imagens[sel];
     if (!im) return;
-    U.$('#img-edit-title').textContent = 'Imagem ' + (sel + 1) + (im.noCopo ? ' · ' + lugar(im.giro) : ' · só referência');
+    U.$('#img-edit-title').textContent = descrever(im);
     var tag = U.$$('#thumbs .thumb-tag')[sel];
     if (tag) tag.textContent = im.noCopo ? lugarCurto(im.giro) : 'Referência';
     U.$$('[data-giro]', form).forEach(function (b) { b.classList.toggle('is-active', im.noCopo && Math.abs(angulo(im.giro - +b.getAttribute('data-giro'))) < 1); });
@@ -391,9 +440,11 @@
     var im = imagens[sel];
     U.$('#img-controls').hidden = !im;
     if (!im) return;
+    var em3d = !!(cup.is3D && cup.editar);
     U.$('#img-uso').hidden = !im.noCopo;
     U.$('#img-edit-ref').hidden = im.noCopo;
-    U.$('#img-edit-body').hidden = !im.noCopo;
+    U.$('#img-edit-3d').hidden = !(im.noCopo && em3d);
+    U.$('#img-edit-body').hidden = !(im.noCopo && !em3d);
     U.$('#imgEscala').value = im.escala;
     U.$('#imgAltura').value = 1 - im.posY;
     U.$('#imgGiro').value = angulo(im.giro);
@@ -402,7 +453,10 @@
   U.$('#thumbs').addEventListener('click', function (e) {
     var s = e.target.closest('[data-sel]');
     var d = e.target.closest('[data-del]');
-    if (s) { sel = +s.getAttribute('data-sel'); focar(imagens[sel]); }
+    if (s) {
+      sel = +s.getAttribute('data-sel');
+      if (!abrirEditor(sel)) focar(imagens[sel]);
+    }
     if (d) {
       var i = +d.getAttribute('data-del');
       imagens.splice(i, 1);

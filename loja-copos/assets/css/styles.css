@@ -796,6 +796,45 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .preview-stage.is-full .c3d-fechar { display: grid; }
 .preview-stage.is-full .c3d-views { bottom: max(16px, env(safe-area-inset-bottom)); }
 html.c3d-aberto, html.c3d-aberto body { overflow: hidden; }
+/* Modo de edição de uma imagem no copo */
+.c3d-edit { display: none; }
+.preview-stage.is-editando .c3d-edit { display: block; }
+.preview-stage.is-editando .c3d-side,
+.preview-stage.is-editando .c3d-views,
+.preview-stage.is-editando .c3d-hint,
+.preview-stage.is-editando .c3d-badge,
+.preview-stage.is-editando .c3d-fechar { display: none !important; }
+.preview-stage.is-editando .c3d-canvas { touch-action: none; cursor: move; }
+.c3d-edit-top { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 99px; background: rgba(255, 255, 255, .92); box-shadow: 0 2px 10px rgba(60, 40, 20, .14); max-width: calc(100% - 20px); }
+.c3d-edit-tit { padding: 0 8px; font-size: .8rem; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.c3d-seta { flex: none; width: 34px; height: 34px; border-radius: 99px; border: 0; background: var(--bg-2); color: var(--ink); display: grid; place-items: center; }
+.c3d-seta .icon { width: 18px; height: 18px; }
+.c3d-seta[hidden] { display: none; }
+.c3d-edit-dica { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; margin: 0; padding: 6px 12px; border-radius: 99px; background: rgba(30, 26, 22, .74); color: #FBF7F1; font-size: .76rem; font-weight: 600; white-space: nowrap; pointer-events: none; transition: opacity .5s; }
+.c3d-edit-dica .icon { width: 15px; height: 15px; }
+.c3d-edit-dica.is-gone { opacity: 0; }
+.c3d-edit-aviso { position: absolute; left: 50%; bottom: 112px; transform: translateX(-50%); margin: 0; padding: 6px 12px; border-radius: 99px; background: #FFF1D6; color: #7A4B00; border: 1px solid #F1D29A; font-size: .74rem; font-weight: 700; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 8px rgba(60, 40, 20, .12); }
+.c3d-edit-aviso[hidden] { display: none; }
+.preview-stage.is-full .c3d-edit-aviso { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 102px); }
+.c3d-edit-bar { position: absolute; left: 10px; right: 10px; bottom: 10px; display: grid; justify-items: center; gap: 8px; }
+.c3d-edit-bar, .c3d-edit-acoes { pointer-events: none; }
+.c3d-edit-bar button, .c3d-edit-lugar, .c3d-edit-tam { pointer-events: auto; }
+.c3d-edit-lugar { display: flex; gap: 2px; padding: 3px; border-radius: 99px; background: rgba(255, 255, 255, .92); box-shadow: 0 2px 10px rgba(60, 40, 20, .14); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.c3d-edit-lugar::-webkit-scrollbar { display: none; }
+.c3d-edit-lugar button { min-height: 30px; padding: 0 10px; border: 0; border-radius: 99px; background: transparent; font-size: .74rem; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+.c3d-edit-lugar button[aria-pressed="true"] { background: var(--ink); color: #FBF7F1; }
+.c3d-edit-acoes { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.c3d-edit-tam { display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 99px; background: rgba(255, 255, 255, .92); box-shadow: 0 2px 10px rgba(60, 40, 20, .14); }
+.c3d-edit-tam span { font-size: .74rem; font-weight: 700; color: var(--ink-2); padding: 0 4px; }
+.c3d-edit-tam .c3d-btn { width: 36px; height: 36px; box-shadow: none; background: var(--bg-2); border: 0; }
+.c3d-ok { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 20px; border: 0; border-radius: 99px; background: var(--ink); color: #FBF7F1; font-size: .86rem; font-weight: 800; box-shadow: 0 4px 14px rgba(30, 26, 22, .28); }
+.c3d-ok .icon { width: 17px; height: 17px; }
+.preview-stage.is-full .c3d-edit-top { top: max(12px, env(safe-area-inset-top)); }
+.preview-stage.is-full .c3d-edit-dica { top: calc(max(12px, env(safe-area-inset-top)) + 50px); }
+.preview-stage.is-full .c3d-edit-bar { bottom: max(16px, env(safe-area-inset-bottom)); }
+/* Painel da imagem no formulário (com 3D) */
+.img-edit-3d { display: grid; gap: 8px; justify-items: start; margin-top: 6px; }
+.img-edit-3d p { margin: 0; font-size: .82rem; color: var(--muted); line-height: 1.45; }
 /* Prévia estreita (celulares pequenos): controles mais compactos */
 .preview-stage.is-3d { container-type: inline-size; }
 @container (max-width: 360px) {
@@ -806,6 +845,8 @@ html.c3d-aberto, html.c3d-aberto body { overflow: hidden; }
   .c3d-views { bottom: 8px; padding: 3px; }
   .c3d-views button { min-height: 30px; padding: 0 8px; font-size: .72rem; }
   .c3d-hint { bottom: 48px; font-size: .7rem; padding: 5px 10px; }
+  .c3d-edit-lugar button { padding: 0 8px; font-size: .7rem; }
+  .c3d-edit-tit { font-size: .74rem; }
 }
 html.c3d-aberto #peek-btn { display: none; }
 
