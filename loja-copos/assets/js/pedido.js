@@ -51,7 +51,7 @@
       html = '<div class="success"><span class="spinner spinner-lg" aria-hidden="true"></span><h1 class="pedido-title">Confirmando o seu pagamento…</h1><p>Só um instante.</p></div>';
     } else if (st === 'approved') {
       texto = mensagem(info, 'APROVADO ✅');
-      html = '<div class="success">' +
+      html = '<div class="success">' + (exemplo ? '<p class="pedido-exemplo">Tela de exemplo</p><br>' : '') +
         '<span class="dlg-icon is-success">' + L.icon('check') + '</span>' +
         '<h1 class="pedido-title">Pagamento aprovado!</h1>' +
         '<p>Recebemos o seu pagamento' + (valor != null ? ' de <strong>' + L.fmtBRL(+valor) + '</strong>' : '') + (forma(info) ? ' no ' + U.esc(forma(info)) : '') +
@@ -92,7 +92,7 @@
   }
 
   if (exemplo) {
-    render('approved', { codigo: salvo.codigo || 'ORB-EXEMPLO', valor: salvo.total != null ? salvo.total : 337.7, metodo: 'pix', tipo: 'bank_transfer' });
+    render('approved', { codigo: salvo.codigo || 'ORB-EXEMPLO', valor: salvo.total != null ? salvo.total : 337.7 });
   } else if (/^\d+$/.test(pagId)) {
     render('carregando');
     fetch(((C.mercadoPago || {}).endpoint || '/api/pagamento') + '?id=' + encodeURIComponent(pagId), { cache: 'no-store' })

@@ -773,9 +773,9 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .summary .fine .icon, .pay-fine .icon { width: 14px; height: 14px; vertical-align: -2px; }
 
 /* Faixa da prévia para aprovação */
-.previa-bar { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 16px; background: var(--ink); color: #FBF7F1; font-size: .8rem; line-height: 1.4; text-align: center; }
+.previa-bar { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 16px; background: var(--accent-soft); color: var(--accent-ink); border-bottom: 1px solid rgba(30, 26, 22, .08); font-size: .8rem; line-height: 1.4; text-align: center; }
 .previa-bar .icon { width: 16px; height: 16px; flex: none; }
-.previa-bar strong { color: #F3C9A8; }
+.pedido-exemplo { display: inline-block; margin: 0 0 14px; padding: 4px 12px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-ink) !important; font-size: .8rem; font-weight: 700; }
 
 /* Página de confirmação do pagamento */
 .pedido-title { font-size: clamp(1.9rem, 4vw, 2.6rem); }

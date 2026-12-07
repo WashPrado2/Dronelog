@@ -641,7 +641,7 @@
   if (C.previa) {
     var pv = document.createElement('div');
     pv.className = 'previa-bar';
-    pv.innerHTML = L.icon('info') + '<span><strong>Prévia para aprovação</strong> · esta versão ainda não recebe pedidos nem pagamentos de verdade</span>';
+    pv.innerHTML = L.icon('info') + '<span><strong>Prévia para aprovação</strong> · ainda não recebe pedidos nem pagamentos de verdade</span>';
     document.body.insertBefore(pv, document.body.firstChild);
   }
   renderHeader();
