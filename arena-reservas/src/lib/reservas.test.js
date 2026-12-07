@@ -115,8 +115,8 @@ describe('reservar e pagar', () => {
 describe('pagar depois do jogo', () => {
   it('só aparece para clientes liberados pela arena', () => {
     const s = base({ config: { liberados: ['11988887777'] } })
-    expect(formasDePagar(s.config, 100, cliente.tel).map((f) => f.id)).toEqual(['total', 'sinal', 'depois'])
-    expect(formasDePagar(s.config, 100, '11900000000').map((f) => f.id)).toEqual(['total', 'sinal'])
+    expect(formasDePagar(s.config, 100, cliente.tel).map((f) => f.id)).toEqual(['total', 'sinal', 'dividir', 'depois'])
+    expect(formasDePagar(s.config, 100, '11900000000').map((f) => f.id)).toEqual(['total', 'sinal', 'dividir'])
     const r = reservar(s, { quadraId: 'q1', data: TER, hora: '08:00', duracao: 60, cliente, forma: 'depois' }, AGORA)
     expect(r.reserva.status).toBe(STATUS.confirmada)
     expect(reservar(s, { quadraId: 'q2', data: TER, hora: '08:00', duracao: 60, cliente: { nome: 'Z', tel: '11900000000' }, forma: 'depois' }, AGORA).ok).toBe(false)

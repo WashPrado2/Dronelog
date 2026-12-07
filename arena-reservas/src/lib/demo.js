@@ -1,8 +1,10 @@
 // Dados de exemplo, montados em volta da data de hoje, para apresentar o app.
-import { addDias, diaDaSemana, hoje, horaParaMin, newId } from './utils.js'
-import { CONFIG_PADRAO, STATUS, gerarCodigo, instante, normalizarEstado, precoReserva, valorSinal } from './reservas.js'
+import { addDias, diaDaSemana, diasNoMes, hoje, horaParaMin, newId } from './utils.js'
+import { CONFIG_PADRAO, FIXO, STATUS, devidoFixo, gerarCodigo, instante, montarExtras, normalizarEstado, precoReserva, valorCota, valorExtras, valorSinal } from './reservas.js'
 
 export const TEL_LIBERADO_DEMO = '11912345678'
+export const TEL_CREDITO_DEMO = '11976543210' // tem crédito de pacote
+export const TEL_FALTAS_DEMO = '11947776655' // faltou 2 vezes: paga tudo na hora
 
 export function estadoDeExemplo(agora = Date.now()) {
   const h = hoje()
@@ -18,9 +20,11 @@ export function estadoDeExemplo(agora = Date.now()) {
       { id: 'a3', nome: 'Aula · Iniciante manhã', dias: [2, 4], hora: '07:00', duracao: 60, quadraIds: ['q1'] },
       { id: 'a4', nome: 'Aula · Iniciante noite', dias: [2, 4], hora: '19:00', duracao: 60, quadraIds: ['q2'] },
       { id: 'a5', nome: 'Aula · Kids', dias: [6], hora: '09:00', duracao: 60, quadraIds: ['q3'] }
-    ]
+    ],
+    promocoes: [{ id: 'pr1', nome: 'Manhã de semana', dias: [1, 2, 3, 4, 5], de: '07:00', ate: '12:00', descontoPct: 20, ativo: true }],
+    ultimaHora: { ativo: true, horas: 3, descontoPct: 15 }
   }
-  const estado = { versao: 1, exemplo: true, config, reservas: [], bloqueios: [] }
+  const estado = { versao: 1, exemplo: true, config, reservas: [], bloqueios: [], fixos: [], creditos: [], compras: [], espera: [], chuvas: [] }
   const add = (d, hora, duracao, quadraIds, nome, tel, { pagoPct = 100, tipo = 'avulsa', status = STATUS.confirmada, forma, checkin, evento, cancelada } = {}) => {
     const valor = precoReserva(config, quadraIds, d, hora, duracao)
     const valorPago = Math.round(valor * pagoPct) / 100
@@ -81,6 +85,62 @@ export function estadoDeExemplo(agora = Date.now()) {
   const pedido = add(sabado, '14:00', 180, ['q3', 'q4'], 'Carolina Mendes', '11954329876', { tipo: 'evento', pagoPct: 0, status: STATUS.pedido, evento: { tipo: 'aniversario', pessoas: 20 }, forma: 'sinal' })
   pedido.criadoEm = agora - 2 * 3600000
   pedido.obs = 'Queremos chegar 30 min antes para arrumar a mesa do bolo.'
+  // extras: churrasqueira e mesas no evento, bola numa reserva
+  const comExtras = (r, ids, pct) => {
+    r.extras = montarExtras(config, ids)
+    r.valorQuadra = r.valor
+    r.valor = r.valor + valorExtras(r.extras)
+    if (pct != null) r.pagamentos = [{ id: newId(), valor: valorSinal(r.valor, pct), forma: 'pix', em: r.criadoEm + 120000 }]
+  }
+  comExtras(estado.reservas.find((r) => r.cliente.nome.startsWith('Renata')), ['churrasqueira', 'mesas'], 50)
+  comExtras(pedido, ['churrasqueira'])
+  comExtras(estado.reservas.find((r) => r.cliente.nome === 'Marina Costa'), ['bola'], 50)
+
+  // grupo que dividiu a quadra: 2 de 4 já pagaram a sua parte
+  const div = add(amanha, '18:00', 60, ['q4'], 'Gabriel Rocha', '11963217654', { pagoPct: 0, forma: 'dividir' })
+  div.divisao = { pessoas: 4, cota: valorCota(div.valor, 4) }
+  div.valorAgora = div.divisao.cota
+  div.pagamentos = [1, 2].map((i) => ({ id: newId(), valor: div.divisao.cota, forma: 'pix', em: div.criadoEm + i * 600000 }))
+  // amanhã às 21h as duas internas estão ocupadas: alguém entrou na lista de espera
+  add(amanha, '21:00', 120, ['q2'], 'Henrique Dias', '11952223344', { pagoPct: 50 })
+  const espera = (d, hora, duracao, tipo, nome, tel, horasAtras) =>
+    estado.espera.push({ id: newId(), data: d, hora, duracao, tipo, cliente: { nome, tel }, criadoEm: agora - horasAtras * 3600000, avisadoEm: null })
+  espera(amanha, '21:00', 60, 'interna', 'Camila Freitas', '11958887766', 5)
+  // o cancelamento do Bruno liberou a quadra externa: quem esperava pode ser avisado
+  espera(depois, '20:00', 120, 'externa', 'Sofia Martins', '11941112233', 26)
+
+  // pacote de crédito: Juliana comprou o de R$ 500 (pagou R$ 450) e já usou numa reserva
+  const comp = { id: newId(), codigo: gerarCodigo(estado), pacoteId: 'pc1', nome: 'Pacote 500', preco: 450, credito: 500, cliente: { nome: 'Juliana Prado', tel: TEL_CREDITO_DEMO }, pagamentos: [{ id: newId(), valor: 450, forma: 'pix', em: agora - 10 * 86400000 }], status: 'paga', pagaEm: agora - 10 * 86400000, expiraEm: null, criadoEm: agora - 10 * 86400000, origem: 'app' }
+  estado.compras.push(comp)
+  const jul = estado.reservas.find((r) => r.cliente.tel === TEL_CREDITO_DEMO)
+  jul.pagamentos = [{ id: newId(), valor: jul.valor, forma: 'credito', em: jul.criadoEm }]
+  estado.creditos.push({ id: newId(), tel: TEL_CREDITO_DEMO, valor: 500, motivo: 'Pacote 500', ref: comp.id, em: comp.pagaEm })
+  estado.creditos.push({ id: newId(), tel: TEL_CREDITO_DEMO, valor: -jul.valor, motivo: 'Usado na reserva', ref: jul.id, em: jul.criadoEm })
+
+  // faltou duas vezes sem avisar: agora só reserva pagando tudo
+  for (const d of [addDias(h, -4), addDias(h, -11)]) {
+    const r = add(d, '07:00', 60, ['q4'], 'Vinícius Melo', TEL_FALTAS_DEMO, { pagoPct: 50 })
+    r.faltou = true
+    r.faltouEm = instante(d, horaParaMin('07:30'))
+    r.valorOriginal = r.valor
+    r.valor = r.pagamentos[0].valor
+  }
+
+  // horários fixos (toda semana, pago por mês)
+  const comp0 = h.slice(0, 7)
+  const fimMes = `${comp0}-${String(diasNoMes(comp0)).padStart(2, '0')}`
+  const fixo = (diaRef, hora, duracao, quadraId, nome, tel, semanasAtras) => {
+    const inicio = addDias(diaRef, -7 * semanasAtras)
+    const f = { id: newId(), codigo: gerarCodigo(estado), quadraId, diaSemana: diaDaSemana(diaRef), hora, duracao, inicio, fim: null, descontoPct: config.fixo?.descontoPct ?? 10, excecoes: [], checkins: {}, cliente: { nome, tel }, pagamentos: [], status: FIXO.ativo, expiraEm: null, valorAgora: 0, criadoEm: instante(inicio, 0) - 86400000, origem: 'app' }
+    estado.fixos.push(f)
+    return f
+  }
+  // André: toda semana neste dia, 19h às 21h na Quadra 3, mês pago
+  const andre = fixo(h, '19:00', 120, 'q3', 'André Ribeiro', '11981234567', 3)
+  andre.pagamentos = [{ id: newId(), valor: devidoFixo(config, andre, fimMes), forma: 'pix', em: instante(andre.inicio, 0) }]
+  // Marcos: deve o último jogo
+  const marcos = fixo(addDias(h, 3), '20:00', 60, 'q4', 'Marcos Vieira', '11970001234', 3)
+  marcos.pagamentos = [{ id: newId(), valor: devidoFixo(config, marcos, addDias(h, -11)), forma: 'pix', em: instante(marcos.inicio, 0) }]
 
   return normalizarEstado(estado)
 }

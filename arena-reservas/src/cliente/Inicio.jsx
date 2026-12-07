@@ -1,10 +1,21 @@
 // Página inicial do cliente: chamada para reservar, mapa das quadras, próximos horários, preços e regras.
 import { useMemo } from 'react'
-import { CalendarCheck, Clock, MapPin, PartyPopper, QrCode, Wallet } from 'lucide-react'
+import { ArrowRight, CalendarCheck, Clock, CloudRain, Gift, MapPin, PartyPopper, QrCode, Repeat, Tag, Users, Wallet } from 'lucide-react'
 import { useReservas } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
+import { linkMapa } from '../lib/mensagens.js'
 import { TIPO_QUADRA, horariosDoDia, ocupacoes } from '../lib/reservas.js'
-import { addDias, fmtBRL, hoje } from '../lib/utils.js'
+import { DIAS_SEMANA, addDias, fmtBRL, hoje } from '../lib/utils.js'
+import { PacotesSheet } from './Pacotes.jsx'
+
+/** "Seg a sex", "Sáb e dom", "Seg, Qua" */
+function nomeDias(dias) {
+  const d = [...dias].sort()
+  if (d.join() === '1,2,3,4,5') return 'Seg a sex'
+  if (d.join() === '0,6') return 'Sáb e dom'
+  if (d.length === 7) return 'Todos os dias'
+  return d.map((x) => DIAS_SEMANA[x]).join(', ')
+}
 
 /** Preço redondo sem centavos (R$ 80), quebrado com centavos (R$ 82,50). */
 const precoCurto = (v) => (Number.isInteger(Number(v)) ? `R$ ${Number(v)}` : fmtBRL(v))
@@ -50,9 +61,13 @@ export function MapaArena({ config, ocupadasAgora }) {
 
 export function Inicio() {
   const { state, agora } = useReservas()
-  const { navegar } = useUi()
+  const { navegar, abrirSheet } = useUi()
   const { config } = state
   const h = hoje()
+  const mapa = linkMapa(config)
+  const promos = (config.promocoes || []).filter((x) => x.ativo !== false && Number(x.descontoPct) > 0)
+  const ultima = config.ultimaHora?.ativo && Number(config.ultimaHora.descontoPct) > 0 ? config.ultimaHora : null
+  const pacote = [...(config.pacotes || [])].sort((a, b) => b.credito - b.preco - (a.credito - a.preco))[0]
 
   const ocupadasAgora = useMemo(() => {
     const d = new Date(agora)
@@ -93,6 +108,11 @@ export function Inicio() {
             {config.endereco && (
               <span className="row" style={{ gap: 6 }}>
                 <MapPin size={15} /> {config.endereco}
+                {mapa && (
+                  <a href={mapa} target="_blank" rel="noreferrer" className="bold">
+                    Como chegar
+                  </a>
+                )}
               </span>
             )}
           </div>
@@ -127,12 +147,70 @@ export function Inicio() {
           <div className="horarios">
             {proximos.lista.map((x) => (
               <button key={x.hora} className="hora-btn" onClick={() => navegar('reservar', { data: proximos.data, hora: x.hora, duracao: proximos.duracao })}>
+                {x.promo && <i className="hora-tag">−{x.promo.pct}%</i>}
                 <b>{x.hora}</b>
                 <span>
                   {x.livres.length} quadra{x.livres.length > 1 ? 's' : ''} · {fmtBRL(x.aPartirDe).replace(',00', '')}
                 </span>
               </button>
             ))}
+          </div>
+        </section>
+      )}
+
+      {(promos.length > 0 || ultima || config.fixo?.ativo || pacote) && (
+        <section>
+          <div className="card-title" style={{ marginBottom: 8 }}>
+            Para pagar menos
+          </div>
+          <div className="vantagens">
+            {(promos.length > 0 || ultima) && (
+              <button className="vantagem" onClick={() => navegar('reservar')}>
+                <span className="icon-tile">
+                  <Tag size={20} />
+                </span>
+                <span className="grow">
+                  <span className="opcao-titulo">Horários em promoção</span>
+                  {promos.map((x) => (
+                    <span key={x.id} className="opcao-sub">
+                      {x.nome}: <b>−{x.descontoPct}%</b> · {nomeDias(x.dias)}, {x.de} às {x.ate}
+                    </span>
+                  ))}
+                  {ultima && (
+                    <span className="opcao-sub">
+                      Última hora: <b>−{ultima.descontoPct}%</b> em horário livre que começa nas próximas {ultima.horas}h
+                    </span>
+                  )}
+                </span>
+                <ArrowRight size={18} className="faint" />
+              </button>
+            )}
+            {config.fixo?.ativo && (
+              <button className="vantagem" onClick={() => navegar('reservar', { modo: 'fixo' })}>
+                <span className="icon-tile">
+                  <Repeat size={20} />
+                </span>
+                <span className="grow">
+                  <span className="opcao-titulo">Horário fixo · −{config.fixo.descontoPct}%</span>
+                  <span className="opcao-sub">Sua quadra garantida toda semana no mesmo horário. Paga por mês.</span>
+                </span>
+                <ArrowRight size={18} className="faint" />
+              </button>
+            )}
+            {pacote && (
+              <button className="vantagem" onClick={() => abrirSheet(() => <PacotesSheet />)}>
+                <span className="icon-tile">
+                  <Gift size={20} />
+                </span>
+                <span className="grow">
+                  <span className="opcao-titulo">Pacotes de crédito</span>
+                  <span className="opcao-sub">
+                    Pague {fmtBRL(pacote.preco).replace(',00', '')} e ganhe {fmtBRL(pacote.credito).replace(',00', '')} para usar quando quiser.
+                  </span>
+                </span>
+                <ArrowRight size={18} className="faint" />
+              </button>
+            )}
           </div>
         </section>
       )}
@@ -200,12 +278,24 @@ export function Inicio() {
           </div>
           <div className="row small" style={{ alignItems: 'flex-start' }}>
             <CalendarCheck size={16} className="faint" style={{ marginTop: 2 }} />
-            <span>Cancelamento grátis pelo app até {config.cancelamentoHoras} horas antes; a arena devolve o valor pago pelo Pix.</span>
+            <span>Cancelamento ou remarcação grátis pelo app até {config.cancelamentoHoras} horas antes; a arena devolve o valor pelo Pix ou ele vira crédito.</span>
           </div>
           <div className="row small" style={{ alignItems: 'flex-start' }}>
             <QrCode size={16} className="faint" style={{ marginTop: 2 }} />
             <span>O voucher fica em “Minhas reservas”. Dá para mandar no grupo do WhatsApp.</span>
           </div>
+          {config.dividir?.ativo && (
+            <div className="row small" style={{ alignItems: 'flex-start' }}>
+              <Users size={16} className="faint" style={{ marginTop: 2 }} />
+              <span>Dá para dividir a quadra: cada jogador paga a sua parte pelo Pix.</span>
+            </div>
+          )}
+          {config.chuva?.ativo && config.quadras.some((q) => q.tipo === 'externa') && (
+            <div className="row small" style={{ alignItems: 'flex-start' }}>
+              <CloudRain size={16} className="faint" style={{ marginTop: 2 }} />
+              <span>Choveu e a arena fechou as quadras externas? Você remarca sem custo ou fica com o valor como crédito.</span>
+            </div>
+          )}
         </div>
       </div>
     </div>

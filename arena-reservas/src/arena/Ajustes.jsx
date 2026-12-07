@@ -5,7 +5,7 @@ import { useReservas } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
 import { Alert, Chips, ConfirmSheet, Field, MoneyInput, PageHead, Segmented, Sheet } from '../components/ui.jsx'
 import { nomesQuadras } from '../lib/reservas.js'
-import { DIAS_SEMANA, fmtDuracao, fmtTelefone, minParaHora, newId, soDigitos } from '../lib/utils.js'
+import { DIAS_SEMANA, fmtBRL, fmtDuracao, fmtTelefone, minParaHora, newId, soDigitos } from '../lib/utils.js'
 
 const CORES_DESTAQUE = [
   { id: 'azul', label: 'Azul', cor: '#1f5fd6' },
@@ -90,6 +90,213 @@ function NovaAula() {
   )
 }
 
+const nomeDias = (dias) => {
+  const d = [...dias].sort()
+  if (d.join() === '1,2,3,4,5') return 'Seg a sex'
+  if (d.join() === '0,6') return 'Sáb e dom'
+  if (d.length === 7) return 'Todos os dias'
+  return d.map((x) => DIAS_SEMANA[x]).join(', ')
+}
+
+function NovaPromocao() {
+  const { state, salvarConfig } = useReservas()
+  const { fecharSheet, avisar } = useUi()
+  const { config } = state
+  const [nome, setNome] = useState('')
+  const [dias, setDias] = useState([1, 2, 3, 4, 5])
+  const [de, setDe] = useState('07:00')
+  const [ate, setAte] = useState('12:00')
+  const [pct, setPct] = useState(20)
+  const ok = nome.trim() && dias.length && (Number(ate.slice(0, 2)) || 24) > Number(de.slice(0, 2))
+  return (
+    <Sheet
+      title="Nova promoção"
+      subtitle="Desconto automático para quem reserva nesses horários."
+      onClose={() => fecharSheet()}
+      footer={
+        <>
+          <button className="btn btn-secondary" onClick={() => fecharSheet()}>
+            Voltar
+          </button>
+          <button
+            className="btn btn-primary"
+            disabled={!ok}
+            onClick={() => {
+              salvarConfig({ promocoes: [...(config.promocoes || []), { id: newId(), nome: nome.trim(), dias: [...dias].sort(), de, ate, descontoPct: pct, ativo: true }] })
+              avisar('Promoção criada')
+              fecharSheet()
+            }}
+          >
+            Criar promoção
+          </button>
+        </>
+      }
+    >
+      <div className="stack">
+        <Field label="Nome" htmlFor="pr-nome" hint="Aparece para o cliente. Ex.: Manhã de semana, Almoço, Domingo à noite.">
+          <input id="pr-nome" className="input" value={nome} onChange={(e) => setNome(e.target.value)} autoFocus />
+        </Field>
+        <Field label="Dias">
+          <div className="dias-semana">
+            {DIAS_SEMANA.map((d, i) => (
+              <button key={d} type="button" className={dias.includes(i) ? 'on' : ''} aria-pressed={dias.includes(i)} onClick={() => setDias(dias.includes(i) ? dias.filter((x) => x !== i) : [...dias, i])}>
+                {d}
+              </button>
+            ))}
+          </div>
+        </Field>
+        <div className="grid-3">
+          <Field label="Começando de" htmlFor="pr-de">
+            <select id="pr-de" className="input" value={de} onChange={(e) => setDe(e.target.value)}>
+              {HORAS.slice(5).map((h) => (
+                <option key={h}>{h}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Até" htmlFor="pr-ate">
+            <select id="pr-ate" className="input" value={ate} onChange={(e) => setAte(e.target.value)}>
+              {[...HORAS.slice(6), '00:00'].map((h) => (
+                <option key={h} value={h}>
+                  {nomeHora(h)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Desconto" htmlFor="pr-pct">
+            <select id="pr-pct" className="input" value={pct} onChange={(e) => setPct(Number(e.target.value))}>
+              {[10, 15, 20, 25, 30, 40, 50].map((p) => (
+                <option key={p} value={p}>
+                  {p}%
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+      </div>
+    </Sheet>
+  )
+}
+
+function NovoPacote() {
+  const { state, salvarConfig } = useReservas()
+  const { fecharSheet, avisar } = useUi()
+  const { config } = state
+  const [preco, setPreco] = useState(900)
+  const [credito, setCredito] = useState(1000)
+  const ok = Number(preco) > 0 && Number(credito) >= Number(preco)
+  const nome = `Pacote ${fmtBRL(credito).replace('R$ ', '').replace(',00', '')}`
+  return (
+    <Sheet
+      title="Novo pacote de crédito"
+      onClose={() => fecharSheet()}
+      footer={
+        <>
+          <button className="btn btn-secondary" onClick={() => fecharSheet()}>
+            Voltar
+          </button>
+          <button
+            className="btn btn-primary"
+            disabled={!ok}
+            onClick={() => {
+              salvarConfig({ pacotes: [...(config.pacotes || []), { id: newId(), nome, preco: Number(preco), credito: Number(credito) }].sort((a, b) => a.preco - b.preco) })
+              avisar('Pacote criado')
+              fecharSheet()
+            }}
+          >
+            Criar pacote
+          </button>
+        </>
+      }
+    >
+      <div className="stack">
+        <div className="grid-2">
+          <Field label="O cliente paga">
+            <MoneyInput value={preco} onChange={setPreco} autoFocus />
+          </Field>
+          <Field label="E ganha de crédito">
+            <MoneyInput value={credito} onChange={setCredito} />
+          </Field>
+        </div>
+        {ok && Number(credito) > Number(preco) && (
+          <Alert tone="success">
+            Bônus de {fmtBRL(credito - preco)} ({Math.round(((credito - preco) / preco) * 100)}%). O dinheiro entra antes e o cliente volta mais vezes.
+          </Alert>
+        )}
+        {!ok && <Alert tone="warning">O crédito precisa ser igual ou maior que o valor pago.</Alert>}
+      </div>
+    </Sheet>
+  )
+}
+
+function NovoExtra() {
+  const { state, salvarConfig } = useReservas()
+  const { fecharSheet, avisar } = useUi()
+  const { config } = state
+  const [nome, setNome] = useState('')
+  const [preco, setPreco] = useState('')
+  const [onde, setOnde] = useState('todas')
+  const ok = nome.trim() && Number(preco) > 0
+  return (
+    <Sheet
+      title="Novo item para alugar"
+      onClose={() => fecharSheet()}
+      footer={
+        <>
+          <button className="btn btn-secondary" onClick={() => fecharSheet()}>
+            Voltar
+          </button>
+          <button
+            className="btn btn-primary"
+            disabled={!ok}
+            onClick={() => {
+              salvarConfig({ extras: [...(config.extras || []), { id: newId(), nome: nome.trim(), preco: Number(preco), onde }] })
+              avisar('Item adicionado')
+              fecharSheet()
+            }}
+          >
+            Adicionar
+          </button>
+        </>
+      }
+    >
+      <div className="stack">
+        <Field label="Item" htmlFor="ex-nome">
+          <input id="ex-nome" className="input" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Rede de vôlei, Coletes, Freezer" autoFocus />
+        </Field>
+        <Field label="Preço">
+          <MoneyInput value={preco} onChange={setPreco} />
+        </Field>
+        <Field label="Oferecer em">
+          <Segmented
+            options={[
+              { id: 'todas', label: 'Todas as reservas' },
+              { id: 'evento', label: 'Só eventos' }
+            ]}
+            value={onde}
+            onChange={setOnde}
+          />
+        </Field>
+      </div>
+    </Sheet>
+  )
+}
+
+/** Linha de lista com botão de remover (promoções, pacotes, extras). */
+function LinhaRemover({ titulo, sub, onRemover, extra }) {
+  return (
+    <div className="list-item" style={{ minHeight: 0 }}>
+      <div className="grow" style={{ minWidth: 0 }}>
+        <div className="bold ellipsis">{titulo}</div>
+        <div className="small muted">{sub}</div>
+      </div>
+      {extra}
+      <button className="icon-btn" aria-label={`Remover ${titulo}`} onClick={onRemover}>
+        <Trash2 size={16} />
+      </button>
+    </div>
+  )
+}
+
 export function Ajustes() {
   const { state, salvarConfig, carregarExemplo, zerar } = useReservas()
   const { rota, abrirSheet, avisar } = useUi()
@@ -104,6 +311,9 @@ export function Ajustes() {
 
   const setPg = (patch) => salvarConfig({ pagamento: { ...pg, ...patch } })
   const setEv = (patch) => salvarConfig({ evento: { ...ev, ...patch } })
+  const setSub = (chave, patch) => salvarConfig({ [chave]: { ...config[chave], ...patch } })
+  const remover = (chave, id, nome) =>
+    abrirSheet(() => <ConfirmSheet title={`Remover ${nome}?`} message="Deixa de aparecer para os clientes. O que já foi vendido ou reservado continua valendo." confirmLabel="Remover" danger onConfirm={() => salvarConfig({ [chave]: (config[chave] || []).filter((x) => x.id !== id) })} />)
   const setPix = (patch) => salvarConfig({ pix: { ...config.pix, ...patch } })
   const setPreco = (tipo, faixa, v) => salvarConfig({ precos: { ...config.precos, [tipo]: { ...config.precos[tipo], [faixa]: v } } })
   const setQuadra = (id, patch) => salvarConfig({ quadras: config.quadras.map((q) => (q.id === id ? { ...q, ...patch } : q)) })
@@ -291,6 +501,192 @@ export function Ajustes() {
               ))}
             </select>
           </Field>
+        </section>
+
+        <section className="card card-pad stack">
+          <div className="row-between">
+            <div className="card-title">Promoções</div>
+            <button className="btn btn-secondary btn-sm" onClick={() => abrirSheet(() => <NovaPromocao />)}>
+              <Plus size={15} /> Nova
+            </button>
+          </div>
+          <div className="small muted">Desconto automático nos horários que costumam ficar vazios. O cliente vê a etiqueta no horário.</div>
+          {(config.promocoes || []).length > 0 && (
+            <div className="list lista-config" style={{ margin: '0 -16px' }}>
+              {config.promocoes.map((p) => (
+                <LinhaRemover
+                  key={p.id}
+                  titulo={`${p.nome} · −${p.descontoPct}%`}
+                  sub={`${nomeDias(p.dias)}, ${p.de} às ${nomeHora(p.ate)}`}
+                  onRemover={() => remover('promocoes', p.id, p.nome)}
+                  extra={
+                    <label className="check" style={{ marginRight: 4 }}>
+                      <input type="checkbox" checked={p.ativo !== false} onChange={(e) => salvarConfig({ promocoes: config.promocoes.map((x) => (x.id === p.id ? { ...x, ativo: e.target.checked } : x)) })} aria-label={`${p.nome} ativa`} />
+                      <span className="small">Ativa</span>
+                    </label>
+                  }
+                />
+              ))}
+            </div>
+          )}
+          <label className="check">
+            <input type="checkbox" checked={!!config.ultimaHora?.ativo} onChange={(e) => setSub('ultimaHora', { ativo: e.target.checked })} />
+            <span>
+              Promoção de última hora
+              <span className="tiny muted" style={{ display: 'block' }}>
+                Horário livre que começa daqui a pouco sai mais barato, em vez de ficar vazio.
+              </span>
+            </span>
+          </label>
+          {config.ultimaHora?.ativo && (
+            <div className="grid-2">
+              <Field label="Começa nas próximas" htmlFor="aj-uh-h">
+                <select id="aj-uh-h" className="input" value={config.ultimaHora.horas} onChange={(e) => setSub('ultimaHora', { horas: Number(e.target.value) })}>
+                  {[1, 2, 3, 4, 6].map((h) => (
+                    <option key={h} value={h}>
+                      {h} hora{h > 1 ? 's' : ''}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Desconto" htmlFor="aj-uh-pct">
+                <select id="aj-uh-pct" className="input" value={config.ultimaHora.descontoPct} onChange={(e) => setSub('ultimaHora', { descontoPct: Number(e.target.value) })}>
+                  {[10, 15, 20, 25, 30, 40].map((p) => (
+                    <option key={p} value={p}>
+                      {p}%
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+          )}
+          <div className="tiny muted">Promoções não somam: vale o maior desconto. Eventos e horário fixo têm preço próprio.</div>
+        </section>
+
+        <section className="card card-pad stack">
+          <div className="card-title">Horário fixo (toda semana)</div>
+          <label className="check">
+            <input type="checkbox" checked={!!config.fixo?.ativo} onChange={(e) => setSub('fixo', { ativo: e.target.checked })} />
+            <span>
+              Oferecer no site
+              <span className="tiny muted" style={{ display: 'block' }}>
+                O grupo escolhe o horário, paga o primeiro mês pelo Pix e joga toda semana. A arena também pode lançar no balcão.
+              </span>
+            </span>
+          </label>
+          <div className="grid-2">
+            <Field label="Desconto em cada jogo" htmlFor="aj-fx-pct">
+              <select id="aj-fx-pct" className="input" value={config.fixo?.descontoPct ?? 10} onChange={(e) => setSub('fixo', { descontoPct: Number(e.target.value) })}>
+                {[0, 5, 10, 15, 20].map((p) => (
+                  <option key={p} value={p}>
+                    {p === 0 ? 'Sem desconto' : `${p}%`}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Livre nas próximas" htmlFor="aj-fx-sem" hint="Para aceitar, a quadra precisa estar livre nessas semanas.">
+              <select id="aj-fx-sem" className="input" value={config.fixo?.semanasMin ?? 4} onChange={(e) => setSub('fixo', { semanasMin: Number(e.target.value) })}>
+                {[2, 4, 8, 12].map((n) => (
+                  <option key={n} value={n}>
+                    {n} semanas
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <div className="tiny muted">O desconto novo vale para horários fixos criados a partir de agora.</div>
+        </section>
+
+        <section className="card card-pad stack">
+          <div className="row-between">
+            <div className="card-title">Pacotes de crédito</div>
+            <button className="btn btn-secondary btn-sm" onClick={() => abrirSheet(() => <NovoPacote />)}>
+              <Plus size={15} /> Novo
+            </button>
+          </div>
+          <div className="small muted">O cliente paga menos e ganha crédito em reais para usar em qualquer reserva. Crédito em reais funciona com preços diferentes de dia, noite e fim de semana.</div>
+          {(config.pacotes || []).length ? (
+            <div className="list lista-config" style={{ margin: '0 -16px -16px' }}>
+              {config.pacotes.map((p) => (
+                <LinhaRemover key={p.id} titulo={p.nome} sub={`Paga ${fmtBRL(p.preco)} · ganha ${fmtBRL(p.credito)}${p.credito > p.preco ? ` (+${Math.round(((p.credito - p.preco) / p.preco) * 100)}%)` : ''}`} onRemover={() => remover('pacotes', p.id, p.nome)} />
+              ))}
+            </div>
+          ) : (
+            <div className="small muted">Nenhum pacote à venda.</div>
+          )}
+        </section>
+
+        <section className="card card-pad stack">
+          <div className="card-title">Regras do dia a dia</div>
+          <label className="check">
+            <input type="checkbox" checked={!!config.dividir?.ativo} onChange={(e) => setSub('dividir', { ativo: e.target.checked })} />
+            <span>
+              Dividir o valor entre os jogadores
+              <span className="tiny muted" style={{ display: 'block' }}>
+                Quem reserva paga a sua parte e manda o Pix da parte de cada um no grupo.
+              </span>
+            </span>
+          </label>
+          {config.dividir?.ativo && (
+            <Field label="Dividir entre até" htmlFor="aj-div">
+              <select id="aj-div" className="input" value={config.dividir.maxPessoas} onChange={(e) => setSub('dividir', { maxPessoas: Number(e.target.value) })}>
+                {[4, 6, 8, 10, 12, 16, 20].map((n) => (
+                  <option key={n} value={n}>
+                    {n} pessoas
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          <div className="grid-2">
+            <Field label="Quem falta sem avisar" htmlFor="aj-faltas" hint="Depois disso, só reserva pagando tudo na hora.">
+              <select id="aj-faltas" className="input" value={config.faltas?.limite ?? 2} onChange={(e) => setSub('faltas', { limite: Number(e.target.value) })}>
+                <option value={0}>Não usar esta regra</option>
+                {[1, 2, 3].map((n) => (
+                  <option key={n} value={n}>
+                    {n} falta{n > 1 ? 's' : ''}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Contando os últimos" htmlFor="aj-faltas-d">
+              <select id="aj-faltas-d" className="input" value={config.faltas?.dias ?? 90} onChange={(e) => setSub('faltas', { dias: Number(e.target.value) })}>
+                {[30, 60, 90, 180].map((d) => (
+                  <option key={d} value={d}>
+                    {d} dias
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <label className="check">
+            <input type="checkbox" checked={!!config.chuva?.ativo} onChange={(e) => setSub('chuva', { ativo: e.target.checked })} />
+            <span>
+              Regra de chuva nas quadras externas
+              <span className="tiny muted" style={{ display: 'block' }}>
+                Na agenda, “Choveu?” fecha as externas no período. O cliente remarca sem custo ou fica com crédito; no horário fixo, o jogo sai da conta.
+              </span>
+            </span>
+          </label>
+        </section>
+
+        <section className="card card-pad stack">
+          <div className="row-between">
+            <div className="card-title">Aluguel e extras</div>
+            <button className="btn btn-secondary btn-sm" onClick={() => abrirSheet(() => <NovoExtra />)}>
+              <Plus size={15} /> Novo
+            </button>
+          </div>
+          <div className="small muted">Bola, churrasqueira, mesas, som... O cliente escolhe ao reservar e o valor entra na reserva.</div>
+          {(config.extras || []).length ? (
+            <div className="list lista-config" style={{ margin: '0 -16px -16px' }}>
+              {config.extras.map((x) => (
+                <LinhaRemover key={x.id} titulo={x.nome} sub={`${fmtBRL(x.preco)} · ${x.onde === 'evento' ? 'só eventos' : 'todas as reservas'}`} onRemover={() => remover('extras', x.id, x.nome)} />
+              ))}
+            </div>
+          ) : (
+            <div className="small muted">Nenhum item.</div>
+          )}
         </section>
 
         <section className="card card-pad stack">

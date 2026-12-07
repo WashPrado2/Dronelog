@@ -191,7 +191,7 @@ function CartaoPedido({ r }) {
   )
 }
 
-export function Eventos() {
+export function Eventos({ semTitulo }) {
   const { state, agora } = useReservas()
   const { abrirSheet } = useUi()
   const { config } = state
@@ -201,7 +201,7 @@ export function Eventos() {
 
   return (
     <div className="stack-lg">
-      <PageHead title="Eventos" sub="Confraternizações, aniversários e eventos de empresa pedidos pelo site." />
+      {!semTitulo && <PageHead title="Eventos" sub="Confraternizações, aniversários e eventos de empresa pedidos pelo site." />}
       <div className="arena-dupla">
         <div>
           <div className="section-title">Pedidos esperando resposta</div>

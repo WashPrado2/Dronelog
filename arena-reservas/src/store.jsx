@@ -4,8 +4,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { estadoDeExemplo } from './lib/demo.js'
 import * as R from './lib/reservas.js'
 
-const CHAVE = 'arena_reservas_v1'
+const CHAVE = 'arena_reservas_v2'
 const CHAVE_CLIENTE = 'arena_reservas_cliente'
+const soDigitosStore = (t) => String(t || '').replace(/\D/g, '')
 
 function ler(chave) {
   try {
@@ -93,11 +94,33 @@ export function ReservasProvider({ children }) {
       pedirEvento: (p) => aplicar((s, n) => R.pedirEvento(s, p, n)),
       aprovarEvento: (id, p) => aplicar((s, n) => R.aprovarEvento(s, id, p, n)),
       recusarEvento: (id, motivo) => aplicar((s, n) => R.recusarEvento(s, id, motivo, n)),
+      remarcar: (id, novo, opcoes) => aplicar((s, n) => R.remarcar(s, id, novo, n, opcoes)),
+      falta: (id, desfazer) => aplicar((s, n) => R.marcarFalta(s, id, n, desfazer)),
+      chuva: (p) => aplicar((s, n) => R.declararChuva(s, p, n)),
+      chuvaCredito: (id) => aplicar((s, n) => R.chuvaParaCredito(s, id, n)),
+      criarFixo: (p, opcoes) => aplicar((s, n) => R.criarFixo(s, p, n, opcoes)),
+      pagarFixo: (id, valor, forma) => aplicar((s, n) => R.pagarFixo(s, id, { valor, forma }, n)),
+      folga: (id, data, opcoes) => aplicar((s, n) => R.folgaFixo(s, id, data, opcoes, n)),
+      encerrarFixo: (id, quando) => aplicar((s, n) => R.encerrarFixo(s, id, { quando }, n)),
+      checkinFixo: (id, data) => aplicar((s, n) => R.checkinFixo(s, id, data, n)),
+      entrarNaEspera: (p) => aplicar((s, n) => R.entrarNaEspera(s, p, n)),
+      sairDaEspera: (id) => aplicar((s) => R.sairDaEspera(s, id)),
+      avisarEspera: (id) => aplicar((s, n) => R.avisarEspera(s, id, n)),
+      comprarPacote: (p, opcoes) => aplicar((s, n) => R.comprarPacote(s, p, n, opcoes)),
+      pagarCompra: (id, valor, forma) => aplicar((s, n) => R.pagarCompra(s, id, { valor, forma }, n)),
+      ajustarCredito: (p) => aplicar((s, n) => R.ajustarCredito(s, p, n)),
       bloquear: (p) => aplicar((s, n) => R.bloquear(s, p, n)),
       desbloquear: (id) => aplicar((s) => R.desbloquear(s, id)),
       salvarConfig: (mudancas) => aplicar((s) => ({ ok: true, estado: { ...s, config: { ...s.config, ...mudancas } } })),
       carregarExemplo: () => aplicar(() => ({ ok: true, estado: estadoDeExemplo() })),
-      zerar: () => aplicar((s) => ({ ok: true, estado: { ...R.estadoVazio(), config: { ...s.config, liberados: [], aulasFixas: s.config.aulasFixas } } }))
+      zerar: () => aplicar((s) => ({ ok: true, estado: { ...R.estadoVazio(), config: { ...s.config, liberados: [], aulasFixas: s.config.aulasFixas } } })),
+      // telefone com a lista de liberados (pagar depois)
+      liberar: (tel, sim) =>
+        aplicar((s) => {
+          const t = soDigitosStore(tel)
+          const lista = (s.config.liberados || []).filter((x) => x !== t)
+          return { ok: true, estado: { ...s, config: { ...s.config, liberados: sim ? [...lista, t] : lista } } }
+        })
     }),
     [aplicar]
   )

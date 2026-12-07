@@ -215,7 +215,9 @@ h1, h2, h3, h4, p { margin: 0; }
 .stack-lg { display: flex; flex-direction: column; gap: 24px; }
 .contents { display: contents; }
 .grow { flex: 1; min-width: 0; }
-.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.grid-2 > .btn { min-width: 0; white-space: normal; text-align: center; line-height: 1.2; padding-left: 10px; padding-right: 10px; }
+.arena-dupla { display: grid; gap: 20px; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .center { text-align: center; }
 .tone-success { color: var(--success); }
@@ -1062,3 +1064,64 @@ table.precos td:first-child { font-weight: 500; }
 .rodape a, .rodape button { color: var(--muted); }
 .link-discreto { border: none; background: none; padding: 0; font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
 .tab-conta { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 17px; height: 17px; border-radius: 9px; padding: 0 4px; background: var(--danger); color: #fff; font-size: 10.5px; font-weight: 700; line-height: 17px; }
+
+/* melhorias: promoções, divisão, crédito, horário fixo, lista de espera */
+.hora-btn { position: relative; }
+.hora-tag { position: absolute; top: -7px; right: -4px; font-style: normal; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--success); color: #fff; font-variant-numeric: tabular-nums; }
+.hora-btn.lotado { background: var(--surface-2); border-style: dashed; }
+.hora-btn.lotado b { color: var(--faint); text-decoration: line-through; text-decoration-thickness: 1px; font-weight: 500; }
+.hora-btn.lotado span { color: var(--accent-text); font-weight: 600; }
+.promo-linha { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--success); margin-top: -6px; }
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.stepper button { width: 38px; height: 36px; border: none; background: none; font-size: 18px; font-weight: 600; color: var(--text); }
+.stepper button:disabled { color: var(--faint); }
+.stepper span { min-width: 32px; text-align: center; font-weight: 700; font-size: 15px; }
+.forma-bloco.on { border-radius: var(--radius); box-shadow: 0 0 0 3px var(--accent-soft); }
+.forma-bloco.on .forma { box-shadow: none; }
+.forma-bloco.on:has(.forma-extra) .forma { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.forma-extra { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px 12px 44px; border: 1px solid var(--accent); border-top: none; border-radius: 0 0 var(--radius) var(--radius); background: var(--surface); }
+.info-fixo { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius); background: var(--accent-soft); color: var(--text); }
+.info-fixo svg { color: var(--accent-text); flex-shrink: 0; margin-top: 1px; }
+.cotas { display: flex; gap: 4px; }
+.cotas i { flex: 1; height: 8px; border-radius: 4px; background: var(--surface-3); }
+.cotas i.paga { background: var(--success); }
+.pacotes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.pacote { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); text-align: left; color: inherit; }
+.pacote.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.pacote-nome { font-size: 12.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+.pacote-credito { font-size: 24px; font-weight: 750; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.pacote-sub { font-size: 13px; color: var(--muted); }
+.pacote-sub b { color: var(--text); }
+.pacote-bonus { margin-top: 6px; font-size: 11.5px; font-weight: 700; color: var(--success); background: var(--success-soft); padding: 2px 8px; border-radius: 999px; }
+.credito-card { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); }
+.credito-valor { font-size: 22px; font-weight: 750; letter-spacing: -0.02em; }
+.data-bloco.fixo { background: var(--accent-soft); color: var(--accent-text); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0 6px; }
+.data-bloco.fixo b { font-size: 13px; }
+.vantagens { display: grid; gap: 10px; }
+.vantagem { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 14px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); text-align: left; color: inherit; }
+.vantagem:hover { border-color: var(--line-strong); }
+.vantagem .opcao-sub b { color: var(--success); }
+.vantagem > svg { align-self: center; }
+.lista-regras { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+@media (min-width: 700px) {
+  .vantagens { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+}
+
+/* agenda: horário fixo, chuva e foco numa quadra */
+.ag-bloco.fixo { background: var(--surface-2); border-color: var(--line); box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; }
+.ag-bloco.fixo.devendo { box-shadow: inset 3px 0 0 var(--warning); }
+.ag-legenda i.fixo { background: var(--surface-2); border-color: var(--line); box-shadow: inset 3px 0 0 var(--accent); }
+.ag-foco { display: none; }
+@media (max-width: 1023px) {
+  .ag-foco { display: block; }
+  .agenda.uma { min-width: 0; }
+}
+.chuva-faixa { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: var(--radius); background: var(--info-soft); color: var(--text); }
+.chuva-faixa svg { color: var(--info); flex-shrink: 0; margin-top: 2px; }
+.cliente-linha { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+.mini-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.mini-kpis > div { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
+.mini-kpis span { display: block; font-size: 11.5px; color: var(--muted); }
+.mini-kpis b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.lista-config .list-item { min-height: 0; }
+.round-btn.on { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent-line); }

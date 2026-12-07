@@ -284,3 +284,20 @@ export function ConfirmSheet({ title, message, confirmLabel = 'Confirmar', dange
     </Sheet>
   )
 }
+
+/** Contador com − e + (ex.: quantas pessoas vão dividir). */
+export function Stepper({ value, onChange, min = 1, max = 99, label }) {
+  return (
+    <div className="stepper" role="group" aria-label={label}>
+      <button type="button" onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min} aria-label="Menos">
+        −
+      </button>
+      <span className="num" aria-live="polite">
+        {value}
+      </span>
+      <button type="button" onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max} aria-label="Mais">
+        +
+      </button>
+    </div>
+  )
+}

@@ -1,6 +1,6 @@
 // App de reservas: o site do cliente (reservar, pagar, voucher) e a área da arena (com senha).
 import { useEffect, useState } from 'react'
-import { CalendarCheck, CalendarDays, Globe, House, LogOut, PartyPopper, ScanLine, Settings, Ticket, Wallet } from 'lucide-react'
+import { CalendarCheck, CalendarDays, Globe, House, LogOut, PartyPopper, ScanLine, Settings, Ticket, Users, UsersRound, Wallet } from 'lucide-react'
 import logo from './assets/logo.svg'
 import { ReservasProvider, useReservas } from './store.jsx'
 import { UiProvider, useUi } from './app-context.jsx'
@@ -16,7 +16,8 @@ import { Minhas } from './cliente/Minhas.jsx'
 import { Agenda } from './arena/Agenda.jsx'
 import { Conferir } from './arena/Conferir.jsx'
 import { AReceber } from './arena/Receber.jsx'
-import { Eventos } from './arena/Eventos.jsx'
+import { Grupos } from './arena/Grupos.jsx'
+import { Clientes } from './arena/Clientes.jsx'
 import { Ajustes } from './arena/Ajustes.jsx'
 
 function useTema(tema, cor) {
@@ -140,21 +141,22 @@ function ClienteShell({ onArena }) {
   )
 }
 
-const TELAS_ARENA = { agenda: Agenda, conferir: Conferir, receber: AReceber, eventos: Eventos, ajustes: Ajustes }
+const TELAS_ARENA = { agenda: Agenda, conferir: Conferir, receber: AReceber, grupos: Grupos, eventos: Grupos, clientes: Clientes, ajustes: Ajustes }
 
 function ArenaShell({ onSair }) {
   const { state, agora } = useReservas()
   const { rota, navegar } = useUi()
   const pend = pendencias(state, agora)
   const Tela = TELAS_ARENA[rota.tela] || Agenda
-  const ativo = TELAS_ARENA[rota.tela] ? rota.tela : 'agenda'
+  const ativo = rota.tela === 'eventos' ? 'grupos' : TELAS_ARENA[rota.tela] ? rota.tela : 'agenda'
   const nav = [
     { id: 'agenda', label: 'Agenda', curto: 'Agenda', icon: CalendarDays },
     { id: 'conferir', label: 'Conferir voucher', curto: 'Voucher', icon: ScanLine },
-    { id: 'receber', label: 'A receber', curto: 'Receber', icon: Wallet, conta: pend.naoPagaram.length + pend.devolucoes.length },
-    { id: 'eventos', label: 'Eventos', curto: 'Eventos', icon: PartyPopper, conta: pend.pedidos.length },
-    { id: 'ajustes', label: 'Ajustes', curto: 'Ajustes', icon: Settings }
+    { id: 'receber', label: 'A receber', curto: 'Receber', icon: Wallet, conta: pend.naoPagaram.length + pend.fixosDevendo.length + pend.devolucoes.length },
+    { id: 'grupos', label: 'Fixos e eventos', curto: 'Grupos', icon: UsersRound, conta: pend.pedidos.length + pend.espera.length },
+    { id: 'clientes', label: 'Clientes', curto: 'Clientes', icon: Users }
   ]
+  const ajustes = { id: 'ajustes', label: 'Ajustes', icon: Settings }
   return (
     <div className="app com-menu">
       <aside className="sidebar" aria-label="Menu">
@@ -169,6 +171,10 @@ function ArenaShell({ onSair }) {
           ))}
         </nav>
         <div className="side-foot">
+          <button className={`side-item ${ativo === 'ajustes' ? 'on' : ''}`} onClick={() => navegar('ajustes')} aria-current={ativo === 'ajustes' ? 'page' : undefined}>
+            <ajustes.icon size={18} />
+            <span>{ajustes.label}</span>
+          </button>
           <button className="side-item" onClick={() => onSair(false)}>
             <Globe size={18} />
             <span>Ver site de reservas</span>
@@ -182,12 +188,17 @@ function ArenaShell({ onSair }) {
       </aside>
       <header className="topbar">
         <Marca sub="Área da arena" onClick={() => navegar('agenda')} />
-        <button className="round-btn" onClick={() => onSair(true)} aria-label="Sair da área da arena" title="Sair">
-          <LogOut size={18} />
-        </button>
+        <div className="row" style={{ gap: 8 }}>
+          <button className={`round-btn ${ativo === 'ajustes' ? 'on' : ''}`} onClick={() => navegar('ajustes')} aria-label="Ajustes" title="Ajustes">
+            <Settings size={18} />
+          </button>
+          <button className="round-btn" onClick={() => onSair(true)} aria-label="Sair da área da arena" title="Sair">
+            <LogOut size={18} />
+          </button>
+        </div>
       </header>
       <main className="content">
-        <Tela key={rota.tela} />
+        <Tela key={rota.tela + JSON.stringify(rota.params || {})} />
       </main>
       <nav className="tabbar" aria-label="Navegação principal">
         <div className="tabbar-inner">

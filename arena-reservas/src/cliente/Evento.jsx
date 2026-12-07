@@ -4,7 +4,7 @@ import { Send } from 'lucide-react'
 import { useReservas } from '../store.jsx'
 import { useUi } from '../app-context.jsx'
 import { Alert, Chips, Field, PageHead, Segmented } from '../components/ui.jsx'
-import { TIPOS_EVENTO, nomesQuadras, precoReserva, sugerirQuadras } from '../lib/reservas.js'
+import { TIPOS_EVENTO, montarExtras, nomesQuadras, precoReserva, sugerirQuadras, valorExtras } from '../lib/reservas.js'
 import { addDias, fmtBRL, fmtTelefone, horaParaMin, hoje, minParaHora, soDigitos } from '../lib/utils.js'
 import { VoucherSheet } from './Voucher.jsx'
 
@@ -20,6 +20,9 @@ export function Evento() {
   const [qtd, setQtd] = useState(2)
   const [pessoas, setPessoas] = useState('')
   const [obs, setObs] = useState('')
+  const [extrasIds, setExtrasIds] = useState([])
+  const extrasOpcoes = config.extras || []
+  const extras = montarExtras(config, extrasIds)
   const [nome, setNome] = useState(cliente.nome || '')
   const [tel, setTel] = useState(cliente.tel ? fmtTelefone(cliente.tel) : '')
   const [erro, setErro] = useState('')
@@ -31,14 +34,14 @@ export function Evento() {
   }, [config.abertura, config.fechamento, duracao])
   const horaValida = inicios.includes(hora) ? hora : inicios[0]
   const sugeridas = data && horaValida ? sugerirQuadras(state, data, horaValida, duracao, qtd, agora) : null
-  const estimativa = sugeridas ? precoReserva(config, sugeridas, data, horaValida, duracao) : 0
+  const estimativa = sugeridas ? precoReserva(config, sugeridas, data, horaValida, duracao) + valorExtras(extras) : 0
   const duracoes = []
   for (let hh = ev.minHoras; hh <= ev.maxHoras; hh++) duracoes.push(hh * 60)
 
   const enviar = () => {
     setErro('')
     const c = { nome: nome.trim(), tel: soDigitos(tel) }
-    const res = pedirEvento({ data, hora: horaValida, duracao, qtdQuadras: qtd, cliente: c, pessoas, tipoEvento, obs })
+    const res = pedirEvento({ data, hora: horaValida, duracao, qtdQuadras: qtd, cliente: c, pessoas, tipoEvento, obs, extras: extrasIds })
     if (!res.ok) return setErro(res.erro)
     setCliente(c)
     avisar('Pedido enviado para a arena')
@@ -84,6 +87,11 @@ export function Evento() {
           <Field label="Quantas quadras">
             <Segmented options={config.quadras.map((_, i) => ({ id: i + 1, label: String(i + 1) }))} value={qtd} onChange={setQtd} />
           </Field>
+          {extrasOpcoes.length > 0 && (
+            <Field label="Vai precisar de algo?" hint="A arena confirma a disponibilidade junto com o evento.">
+              <Chips multiple options={extrasOpcoes.map((x) => ({ id: x.id, label: `${x.nome} · ${fmtBRL(x.preco).replace(',00', '')}` }))} value={extrasIds} onChange={setExtrasIds} />
+            </Field>
+          )}
           <Field label="Observações" htmlFor="ev-obs" hint="Horário de chegada, o que vocês precisam, se vão levar comida...">
             <textarea id="ev-obs" className="input" rows={3} value={obs} onChange={(e) => setObs(e.target.value)} />
           </Field>
@@ -109,7 +117,7 @@ export function Evento() {
                 {fmtBRL(estimativa)}
               </div>
               <div className="small muted">
-                {qtd} quadra{qtd > 1 ? 's' : ''} × {duracao / 60}h · livres agora: {nomesQuadras(config, sugeridas)}. Sinal de {ev.sinalPct}% ({fmtBRL((estimativa * ev.sinalPct) / 100)}) para garantir depois da aprovação.
+                {qtd} quadra{qtd > 1 ? 's' : ''} × {duracao / 60}h · livres agora: {nomesQuadras(config, sugeridas)}.{extras.length > 0 && ` Inclui ${extras.map((x) => x.nome.toLowerCase()).join(', ')}.`} Sinal de {ev.sinalPct}% ({fmtBRL((estimativa * ev.sinalPct) / 100)}) para garantir depois da aprovação.
               </div>
             </>
           ) : (
