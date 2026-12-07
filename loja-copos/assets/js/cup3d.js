@@ -1067,7 +1067,7 @@
     w = cv.width; h = cv.height;
     var x = cv.getContext('2d');
     var g = x.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#F8F1E7'); g.addColorStop(0.72, '#EFE3D3'); g.addColorStop(1, '#E5D4BF');
+    g.addColorStop(0, '#FFF1DF'); g.addColorStop(0.72, '#FADFBD'); g.addColorStop(1, '#F2CDA0');
     x.fillStyle = g; x.fillRect(0, 0, w, h);
     var m = Math.max(w, h);
     [[0.12, 0.12, 0.1, '242,207,142', 0.5], [0.86, 0.09, 0.08, '245,221,170', 0.55], [0.95, 0.31, 0.12, '237,194,126', 0.32],
@@ -1143,14 +1143,14 @@
     var topo = Math.round(18 * scale), legenda = Math.round(40 * scale), rodape = this.opts.label ? Math.round(30 * scale) : Math.round(10 * scale);
     var folha = canvas(pw * 3 + gap * 4, topo + ph + legenda + rodape);
     var ctx = folha.getContext('2d');
-    ctx.fillStyle = '#F4ECE1';
+    ctx.fillStyle = '#FDE9D0';
     ctx.fillRect(0, 0, folha.width, folha.height);
     var antesTam = R3.getSize(new T.Vector2()), antesPR = R3.getPixelRatio(), antesFundo = this.cena.background;
     var antesZ = this.copo.rotation.z, antesEd = this.edit;
     this.copo.rotation.z = 0;
     this.edit = null;          // a imagem salva sai sem a moldura de edição
     this.desenharArte();
-    this.cena.background = new T.Color('#F4ECE1');
+    this.cena.background = new T.Color('#FDE9D0');
     R3.setPixelRatio(1);
     R3.setSize(pw, ph, false);
     var vistas = [['Frente', 0], ['Lado', -Math.PI / 2], ['Verso', Math.PI]];
@@ -1162,12 +1162,12 @@
       var x = gap + i * (pw + gap);
       ctx.drawImage(R3.domElement, x, topo, pw, ph);
       ctx.font = '700 ' + Math.round(15 * scale) + 'px "Plus Jakarta Sans", sans-serif';
-      ctx.fillStyle = '#2A221C';
+      ctx.fillStyle = '#343111';
       ctx.fillText(v[0], x + pw / 2, topo + ph + legenda / 2);
     });
     if (this.opts.label) {
       ctx.font = '600 ' + Math.round(11 * scale) + 'px "Plus Jakarta Sans", sans-serif';
-      ctx.fillStyle = 'rgba(92,74,58,.75)';
+      ctx.fillStyle = 'rgba(72,72,23,.8)';
       ctx.fillText(this.opts.label, folha.width / 2, folha.height - rodape / 2 - 2 * scale);
     }
     this.cena.background = antesFundo;

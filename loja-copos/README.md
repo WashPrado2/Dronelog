@@ -148,6 +148,19 @@ em volta do copo, inclusive a arte da frente vista por trás através do vidro.
   só nessa página. Em aparelhos sem suporte a 3D (WebGL) ou se o CDN não responder, a página mostra a prévia 2D
   de antes (com réguas para tamanho e posição das imagens), sem erro para o cliente.
 
+## Identidade visual
+
+- **Logo:** o nome ORBEIA com a letra da marca, vetorizado da arte enviada pela dona (fica nítido em qualquer
+  tamanho). Aparece em marrom tostado no cabeçalho e em creme no rodapé, com "personalizados" embaixo. O
+  arquivo solto está em `assets/img/logo-orbeia.svg` (serve para redes sociais e etiquetas). O ícone da aba e da
+  tela inicial do celular usa o "O" do logo.
+- **Cores (paleta da marca):** creme quente `#FDD8AE` no fundo, oliva bem escuro `#343111` e verde-oliva
+  escuro `#484817` nos textos, verde-folha escuro `#36471A` nos botões, faixa do topo, rodapé e blocos de
+  destaque, cobre alaranjado `#E76D2A` nos ícones e números, marrom tostado `#813812` nos destaques de texto e
+  links, verde-sálvia `#829F71` nos selos e no bloco do Instagram, âmbar dourado `#C79D44` na etiqueta
+  "Exclusivo". Os textos seguem o contraste recomendado para leitura (WCAG AA). Tudo fica no topo de
+  `assets/css/styles.css`, em `:root`.
+
 ## Atualizar o catálogo e o estoque
 
 Tudo fica em `assets/js/produtos.js`. Cada copo é um bloco:
@@ -210,7 +223,7 @@ loja-copos/
 │   └── lib/                   cálculo do pedido no servidor (usa config.js e produtos.js)
 └── assets/
     ├── css/styles.css         visual completo (cores e fontes no topo, em :root)
-    ├── img/                   fotos, favicon e imagem de compartilhamento
+    ├── img/                   fotos, logo, favicon e imagem de compartilhamento
     └── js/
         ├── config.js          ← configurações da loja
         ├── produtos.js        ← catálogo e estoque

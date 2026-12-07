@@ -45,9 +45,9 @@ LOJA.config = {
   // Prazos em DIAS ÚTEIS (fins de semana e feriados não contam)
   prazos: {
     prontaEntrega: 2,      // postagem/entrega dos copos prontos
-    encomenda: 10,         // produção de um modelo do catálogo
-    personalizadoMin: 15,  // produção de um copo criado pelo cliente
-    personalizadoMax: 20
+    encomenda: 7,          // produção de um modelo do catálogo
+    personalizadoMin: 10,  // produção de um copo criado pelo cliente
+    personalizadoMax: 15
   },
 
   recebimento: {
