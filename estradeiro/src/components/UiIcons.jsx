@@ -16,6 +16,11 @@ const PATHS = {
   chevronDown: 'M6 9l6 6 6-6',
   fuel: 'M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13M15 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3M7 8h5',
   clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zm0-15v5l3 2',
+  back: 'M15 18l-6-6 6-6',
+  plus: 'M12 5v14M5 12h14',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  toll: 'M4 20V10m16 10V10M2 10h20M7 10V6h10v4M12 14v3',
+  car: 'M5 17h14M5 17v2m14-2v2M4 13l1.6-5A2 2 0 0 1 7.5 6.6h9a2 2 0 0 1 1.9 1.4L20 13M4 13h16v4H4zM7.5 15h.01M16.5 15h.01',
 };
 
 export function UiIcon({ name, size = 22, stroke = 2 }) {

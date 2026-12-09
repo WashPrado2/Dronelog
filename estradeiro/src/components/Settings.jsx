@@ -3,6 +3,13 @@ import VehicleEditor from './VehicleEditor.jsx';
 import { MAP_STYLES } from '../mapStyles.js';
 import { SUPABASE_SQL } from '../services/reports.js';
 
+// [chave, nome, fundo, painel, cor principal]
+const THEMES = [
+  ['dia', 'Dia', '#f3f4f6', '#ffffff', '#ff5a1f'],
+  ['noite', 'Noite', '#0f1115', '#1f2229', '#ffc21a'],
+  ['rodovia', 'Rodovia', '#f3f4f6', '#ffffff', '#0e7a4a'],
+];
+
 export default function Settings({ settings, setSettings, vehicle, setVehicle, onClose, anp }) {
   const set = (patch) => setSettings({ ...settings, ...patch });
   const [copied, setCopied] = useState(false);
@@ -13,6 +20,18 @@ export default function Settings({ settings, setSettings, vehicle, setVehicle, o
     <div className="sheet-modal" onClick={onClose}>
       <div className="modal-card tall" onClick={(e) => e.stopPropagation()}>
         <div className="row between"><h3>Ajustes</h3><button className="x" onClick={onClose}>✕</button></div>
+
+        <h4>🎨 Cores do app</h4>
+        <div className="theme-grid">
+          {THEMES.map(([k, label, bg, panel, brand]) => (
+            <button key={k} className={'theme-btn' + ((settings.theme || 'dia') === k ? ' on' : '')} onClick={() => set({ theme: k })}>
+              <span className="theme-sw" style={{ background: bg }}>
+                <i style={{ background: panel }} /><i style={{ background: brand }} />
+              </span>
+              {label}
+            </button>
+          ))}
+        </div>
 
         <h4>🚗 Meu veículo</h4>
         <VehicleEditor vehicle={vehicle} onChange={setVehicle} />

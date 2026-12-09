@@ -33,7 +33,7 @@ import { buildMapData } from './mapData.js';
 import { getConfig } from './config.js';
 
 const DEFAULT_SETTINGS = {
-  mapStyle: 'mapa', voice: true, tolerance: 7, alertCameras: true, alertBumps: true, alertReports: true,
+  theme: 'dia', homeCollapsed: false, mapStyle: 'mapa', voice: true, tolerance: 7, alertCameras: true, alertBumps: true, alertReports: true,
   alertRoad: true, alertTolls: true, avoidTolls: false, showTraffic: false, nightAuto: true,
   tomtomKey: '', supabaseUrl: '', supabaseKey: '', show: {},
 };
@@ -102,6 +102,13 @@ export default function App() {
 
   useEffect(() => setVoiceEnabled(settings.voice), [settings.voice]);
   useEffect(() => { if (engineRef.current) engineRef.current.settings = { ...engineRef.current.settings, ...settings }; }, [settings]);
+
+  // cores do app (Ajustes → Cores do app)
+  useEffect(() => {
+    const t = settings.theme || 'dia';
+    document.documentElement.dataset.theme = t;
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'noite' ? '#16181d' : '#ffffff');
+  }, [settings.theme]);
   useWakeLock(mode === 'nav');
 
   const showToast = useCallback((msg, ms = 2800) => {
@@ -153,6 +160,15 @@ export default function App() {
 
   // recalcula quando o usuário muda origem/paradas/pedágio no planejador
   const replan = (o, st) => { if (dest) calc(o ?? originCoord, dest, st ?? stops); };
+
+  // marcar/desmarcar "Sem pedágio" recalcula as rotas
+  const tollsRef = useRef(settings.avoidTolls);
+  useEffect(() => {
+    if (tollsRef.current === settings.avoidTolls) return;
+    tollsRef.current = settings.avoidTolls;
+    if (dest && mode === 'routes') calc(originCoord, dest, stops);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.avoidTolls]);
 
   // ------------------------------------------------------------------ resumo por rota (custo, tempo)
   const fuel = vehicle.fuel;
@@ -444,27 +460,34 @@ export default function App() {
             </div>
           ) : (
             <div className="planner">
-              <div className="pl-row">
-                <PlaceInput placeholder="Saindo de… (sua localização)" icon="🟢" value={origin || (myCoord ? { title: 'Sua localização' } : null)} near={myCoord}
-                  recents={recents} extraOptions={myLocOption}
-                  onSelect={(p) => { const o = p.me ? null : p; setOrigin(o); replan(p.coord); }}
-                  onClear={() => setOrigin(null)} />
-                <button className="icon-btn" title="Inverter" onClick={() => { if (!dest) return; const o = origin || (myCoord ? { title: 'Sua localização', coord: myCoord } : null); if (!o) return; setOrigin(dest); setDest(o); calc(dest.coord, o, [...stops].reverse()); }}><UiIcon name="swap" size={20} /></button>
+              <div className="pl-head">
+                <button className="pl-back" onClick={clearAll} aria-label="Voltar"><UiIcon name="back" size={22} /></button>
+                <b>Sua viagem</b>
+                <button className="pl-swap" title="Inverter origem e destino" onClick={() => { if (!dest) return; const o = origin || (myCoord ? { title: 'Sua localização', coord: myCoord } : null); if (!o) return; setOrigin(dest); setDest(o); calc(dest.coord, o, [...stops].reverse()); }}><UiIcon name="swap" size={20} /></button>
               </div>
-              {stops.map((s, i) => (
-                <div className="pl-row" key={i}>
-                  <PlaceInput placeholder={`Parada ${i + 1}`} icon="🟠" value={s} near={myCoord} onSelect={(p) => { const st = stops.map((x, j) => (j === i ? p : x)); setStops(st); replan(null, st); }} />
-                  <button className="icon-btn" onClick={() => { const st = stops.filter((_, j) => j !== i); setStops(st); replan(null, st); }}>✕</button>
+              <div className="pl-box">
+                <div className="pl-row">
+                  <PlaceInput placeholder="De onde você sai?" icon={<i className="pl-dot from" />} value={origin || (myCoord ? { title: 'Sua localização' } : null)} near={myCoord}
+                    recents={recents} extraOptions={myLocOption}
+                    onSelect={(p) => { const o = p.me ? null : p; setOrigin(o); replan(p.coord); }}
+                    onClear={() => setOrigin(null)} />
                 </div>
-              ))}
-              <div className="pl-row">
-                <PlaceInput placeholder="Para onde?" icon="🔴" value={dest} near={myCoord} recents={recents} onSelect={chooseDest} autoFocus={!dest} />
-                <button className="icon-btn" title="Fechar" onClick={clearAll}>✕</button>
+                {stops.map((s, i) => (
+                  <div className="pl-row" key={i}>
+                    <PlaceInput placeholder={`Parada ${i + 1}`} icon={<i className="pl-dot stop">{i + 1}</i>} value={s} near={myCoord} onSelect={(p) => { const st = stops.map((x, j) => (j === i ? p : x)); setStops(st); replan(null, st); }} />
+                    <button className="pl-del" aria-label={`Tirar parada ${i + 1}`} onClick={() => { const st = stops.filter((_, j) => j !== i); setStops(st); replan(null, st); }}><UiIcon name="close" size={18} /></button>
+                  </div>
+                ))}
+                <div className="pl-row">
+                  <PlaceInput placeholder="Para onde vamos?" icon={<i className="pl-dot to" />} value={dest} near={myCoord} recents={recents} onSelect={chooseDest} autoFocus={!dest} />
+                </div>
               </div>
               <div className="pl-opts">
-                {stops.length < 3 && dest ? <button className="link" onClick={() => setModal({ addStop: true })}>+ Parada</button> : null}
-                <label className="check"><input type="checkbox" checked={settings.avoidTolls} onChange={(e) => { setSettings({ ...settings, avoidTolls: e.target.checked }); }} /> Evitar pedágio</label>
-                <button className="link" onClick={() => setModal('settings')}>⚙️ Veículo: {vehicle.icon} {FUEL_TYPES[vehicle.fuel].short}</button>
+                {stops.length < 3 && dest ? <button className="opt" onClick={() => setModal({ addStop: true })}><UiIcon name="plus" size={16} /> Parada</button> : null}
+                <button className={'opt' + (settings.avoidTolls ? ' on' : '')} aria-pressed={settings.avoidTolls} onClick={() => setSettings({ ...settings, avoidTolls: !settings.avoidTolls })}>
+                  <UiIcon name={settings.avoidTolls ? 'check' : 'toll'} size={16} /> Sem pedágio
+                </button>
+                <button className="opt" onClick={() => setModal('settings')}><UiIcon name="car" size={16} /> {FUEL_TYPES[vehicle.fuel].short}</button>
               </div>
             </div>
           )}
@@ -478,7 +501,7 @@ export default function App() {
         const fabs = (
           <div className={'fabs' + (mode === 'routes' ? ' with-sheet ' + sheet : ' inline')}>
             <button className="fab" onClick={() => setModal('layers')} title="Tipo de mapa e camadas"><UiIcon name="layers" /></button>
-            <button className="fab" onClick={locate} title="Minha localização"><UiIcon name="locate" /></button>
+            <button className="fab locate" onClick={locate} title="Minha localização"><UiIcon name="locate" /></button>
             <button className="fab report" onClick={() => setModal('report')} title="Informar alerta"><UiIcon name="alert" /></button>
           </div>
         );
