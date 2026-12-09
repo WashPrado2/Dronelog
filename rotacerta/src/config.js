@@ -1,0 +1,38 @@
+import { load } from './lib/storage.js';
+
+// Configuração dos serviços. Tudo funciona sem chave; as chaves opcionais liberam
+// trânsito em tempo real (TomTom) e alertas compartilhados entre usuários (Supabase).
+// Podem vir do arquivo .env (VITE_...) ou ser coladas na tela de Ajustes do app.
+
+const env = import.meta.env || {};
+
+const list = (v, def) => (v ? String(v).split(',').map((s) => s.trim()).filter(Boolean) : def);
+
+export const DEFAULTS = {
+  osrmUrl: env.VITE_OSRM_URL || 'https://router.project-osrm.org',
+  photonUrl: env.VITE_PHOTON_URL || 'https://photon.komoot.io',
+  overpassUrls: list(env.VITE_OVERPASS_URLS, [
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.private.coffee/api/interpreter',
+    'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+  ]),
+  tomtomKey: env.VITE_TOMTOM_KEY || '',
+  supabaseUrl: env.VITE_SUPABASE_URL || '',
+  supabaseKey: env.VITE_SUPABASE_ANON_KEY || '',
+  dataBase: (env.BASE_URL || '/') + 'data/',
+};
+
+/** Configuração atual (valores colados em Ajustes têm prioridade sobre o .env). */
+export function getConfig() {
+  const s = load('settings', {}) || {};
+  return {
+    ...DEFAULTS,
+    tomtomKey: (s.tomtomKey || DEFAULTS.tomtomKey || '').trim(),
+    supabaseUrl: (s.supabaseUrl || DEFAULTS.supabaseUrl || '').trim().replace(/\/$/, ''),
+    supabaseKey: (s.supabaseKey || DEFAULTS.supabaseKey || '').trim(),
+  };
+}
+
+// Limites do Brasil (para filtrar buscas)
+export const BRAZIL_BBOX = [-74.1, -34.0, -28.6, 5.4];
+export const BRAZIL_CENTER = [-51.9, -14.2];

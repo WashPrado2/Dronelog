@@ -1,0 +1,38 @@
+# Atualiza toda semana os preços de combustível (ANP) usados pelo app RotaCerta.
+# Também pode ser rodado na mão: aba "Actions" → "Atualizar preços ANP" → "Run workflow".
+name: Atualizar preços ANP
+
+on:
+  schedule:
+    - cron: '17 13 * * 6' # sábados ~10h (Brasília); a ANP publica às sextas
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rotacerta
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: rotacerta/package-lock.json
+      - run: npm ci
+      - run: node scripts/atualizar-precos-anp.mjs
+      - name: Salvar se mudou
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data/anp
+          if git diff --cached --quiet; then
+            echo "Sem mudanças."
+          else
+            git commit -m "Atualiza preços de combustível (ANP)"
+            git push
+          fi

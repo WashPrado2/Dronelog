@@ -1,0 +1,235 @@
+// Motor de navegação: acompanha a posição na rota, próximas manobras, voz,
+// tempo restante, desvio de rota e alertas estilo detector de radar.
+
+import { LineIndex, nearestOnLine, pointAtDistance, haversine } from '../lib/geo.js';
+import { speakDist } from '../lib/format.js';
+import { voiceFor, pela } from './instructions.js';
+import { REPORT_TYPES } from './reports.js';
+
+/** Junta radares, lombadas, pedágios, trechos ruins e alertas da comunidade em uma lista ao longo da rota. */
+export function buildAlertItems(features, reports = []) {
+  const items = [];
+  if (features) {
+    for (const c of features.cameras || []) items.push({ id: c.id, kind: 'camera', along: c.along, coord: c.coord, limit: c.maxspeed, label: c.maxspeed ? `Radar ${c.maxspeed} km/h` : 'Radar fixo', voice: 'Radar', alertDist: 600 });
+    for (const b of features.bumps || []) items.push({ id: b.id, kind: 'bump', along: b.along, coord: b.coord, label: 'Lombada', voice: 'Lombada', alertDist: 250 });
+    for (const t of features.tolls || []) items.push({ id: t.id, kind: 'toll', along: t.along, coord: t.coord, label: t.name || 'Pedágio', voice: 'Pedágio', alertDist: 1500 });
+    for (const h of features.hazards || []) items.push({ id: h.id, kind: 'hazard', along: h.along, coord: h.coord, label: h.label, voice: h.label, alertDist: 500 });
+    for (const s of features.roadSegs || []) items.push({ id: s.id, kind: 'road', along: s.from, coord: s.coord, label: s.label, voice: `${s.label} por ${speakDist(s.length)}`, alertDist: 1000, length: s.length });
+  }
+  for (const r of reports) {
+    const def = REPORT_TYPES[r.type];
+    if (!def) continue;
+    items.push({
+      id: r.id, kind: def.camera ? 'camera' : 'report', type: r.type, along: r.along, coord: r.coord,
+      label: def.label, voice: def.voice, alertDist: def.alertDist, limit: r.speedLimit || null, report: r,
+    });
+  }
+  return items.sort((a, b) => a.along - b.along);
+}
+
+/** Distâncias para avisar a manobra conforme a velocidade. */
+function promptPlan(speedKmh) {
+  if (speedKmh > 80) return [2000, 800, 200];
+  if (speedKmh > 45) return [1000, 400, 100];
+  return [400, 150, 40];
+}
+
+export class NavigationEngine {
+  constructor(route, { items = [], speedLimits = null, settings = {}, durationFactor = 1, onEvent = () => {} } = {}) {
+    this.onEvent = onEvent;
+    this.settings = { tolerance: 7, alertCameras: true, alertBumps: true, alertReports: true, alertRoad: true, alertTolls: true, ...settings };
+    this.speedLimits = speedLimits;
+    this.durationFactor = durationFactor;
+    this.setRoute(route, items);
+  }
+
+  setRoute(route, items = this.items || []) {
+    this.route = route;
+    this.index = new LineIndex(route.coords, route.cum);
+    this.total = route.geomDistance;
+    // distância exibida: a do roteador (mais fiel à estrada) proporcional ao trecho percorrido na geometria
+    const ratio = route.distance && route.geomDistance ? route.distance / route.geomDistance : 1;
+    this.distScale = Math.min(1.5, Math.max(0.8, ratio || 1));
+    this.items = items;
+    // tempo acumulado no início de cada manobra
+    this.stepTime = [];
+    let t = 0;
+    for (const s of route.steps) { this.stepTime.push(t); t += s.duration || 0; }
+    this.totalTime = t || route.duration;
+    this.lastIdx = 0;
+    this.along = 0;
+    this.offCount = 0;
+    this.spoken = new Map(); // stepIndex -> Set(threshold)
+    this.alerted = new Set();
+    this.lastOverBeep = 0;
+    this.lastStepIdx = -1;
+    this.arrived = false;
+  }
+
+  setItems(items) { this.items = items; }
+
+  stepIndexAt(along) {
+    const st = this.route.steps;
+    let i = 0;
+    while (i + 1 < st.length && st[i + 1].startDist <= along + 1) i++;
+    return i;
+  }
+
+  remainingTime(along, stepIdx) {
+    const st = this.route.steps;
+    const s = st[stepIdx];
+    const next = st[stepIdx + 1];
+    const span = next ? next.startDist - s.startDist : this.total - s.startDist;
+    const frac = span > 0 ? Math.min(1, Math.max(0, (along - s.startDist) / span)) : 0;
+    const elapsed = this.stepTime[stepIdx] + frac * (s.duration || 0);
+    return Math.max(0, (this.totalTime - elapsed) * this.durationFactor);
+  }
+
+  /** pos: { coord: [lon, lat], speed (m/s ou null), heading, accuracy, timestamp } */
+  update(pos) {
+    const route = this.route;
+    const speedKmh = pos.speed != null && pos.speed >= 0 ? pos.speed * 3.6 : null;
+
+    // 1) encaixa a posição na rota (primeiro perto da última posição conhecida)
+    let snap = nearestOnLine(pos.coord, route.coords, route.cum, this.lastIdx - 30, this.lastIdx + 1500);
+    if (!snap || snap.dist > 60) {
+      const g = this.index.nearest(pos.coord, 500);
+      if (g && (!snap || g.dist < snap.dist)) snap = g;
+    }
+    const tol = Math.max(40, Math.min(120, (pos.accuracy || 20) * 1.5));
+    const off = !snap || snap.dist > tol;
+    this.offCount = off ? this.offCount + 1 : 0;
+    if (snap && !off) {
+      // não deixa "voltar" na rota por ruído do GPS
+      if (snap.along >= this.along - 30 || snap.along < this.along - 2000) {
+        this.lastIdx = snap.index;
+        this.along = snap.along;
+      }
+    }
+    const along = this.along;
+    const offRoute = this.offCount >= 3;
+    if (offRoute && this.offCount === 3) this.onEvent({ type: 'offroute', pos });
+
+    // 2) manobras
+    const stepIdx = this.stepIndexAt(along);
+    const steps = route.steps;
+    const next = steps[stepIdx + 1] || null;
+    const distToManeuver = next ? Math.max(0, next.startDist - along) : Math.max(0, this.total - along);
+    if (stepIdx !== this.lastStepIdx) {
+      this.lastStepIdx = stepIdx;
+      // depois de uma manobra, se a próxima está longe, diz por quanto tempo seguir
+      if (next && distToManeuver > 5000 && !this.spoken.get(`long-${stepIdx}`)) {
+        this.spoken.set(`long-${stepIdx}`, true);
+        const via = steps[stepIdx].name ? ` ${pela(steps[stepIdx].name)}` : '';
+        this.onEvent({ type: 'voice', text: `Siga${via} por ${speakDist(distToManeuver)}` });
+      }
+    }
+    if (next && !offRoute) {
+      const plan = promptPlan(speedKmh ?? 50);
+      let done = this.spoken.get(stepIdx + 1);
+      if (!done) this.spoken.set(stepIdx + 1, (done = new Set()));
+      for (let k = 0; k < plan.length; k++) {
+        const th = plan[k];
+        if (distToManeuver <= th && !done.has(k)) {
+          for (let j = 0; j <= k; j++) done.add(j);
+          const last = k === plan.length - 1;
+          this.onEvent({ type: 'voice', text: last ? next.text : voiceFor(next, speakDist(distToManeuver)), maneuver: true });
+          break;
+        }
+      }
+    }
+
+    // 3) chegada
+    const remaining = Math.max(0, this.total - along);
+    const destDist = haversine(pos.coord, route.coords[route.coords.length - 1]);
+    if (!this.arrived && (remaining < 30 || destDist < 35)) {
+      this.arrived = true;
+      this.onEvent({ type: 'arrived' });
+    }
+
+    // 4) limite de velocidade e alertas
+    this.speedLimits?.ensure(along);
+    let limit = this.speedLimits?.limitAt(along) ?? null;
+    const upcoming = [];
+    let active = null;
+    const s = this.settings;
+    for (const it of this.items) {
+      if (it.along < along - 20) continue;
+      const dist = it.along - along;
+      if (dist > 3000) break;
+      if ((it.kind === 'camera' && !s.alertCameras) || (it.kind === 'bump' && !s.alertBumps) || (it.kind === 'report' && !s.alertReports)
+        || (it.kind === 'road' && !s.alertRoad) || (it.kind === 'toll' && !s.alertTolls)) continue;
+      upcoming.push({ ...it, dist });
+      const sp = (speedKmh ?? 60) / 3.6;
+      const alertDist = it.kind === 'camera' ? Math.min(1000, Math.max(300, sp * 20)) : it.kind === 'bump' ? Math.min(400, Math.max(150, sp * 10)) : it.alertDist || 500;
+      if (dist <= alertDist && dist >= -20) {
+        if (!active) active = { ...it, dist };
+        if (!this.alerted.has(it.id)) {
+          this.alerted.add(it.id);
+          const lim = it.kind === 'camera' && (it.limit || limit) ? `. Limite ${it.limit || limit}` : '';
+          this.onEvent({ type: 'alert', item: it, dist, text: `${it.voice} a ${speakDist(Math.max(50, dist))}${lim}` });
+        }
+      }
+    }
+    if (active?.kind === 'camera' && active.limit) limit = active.limit;
+    const overLimit = limit != null && speedKmh != null && speedKmh > limit + (s.tolerance ?? 7);
+    if (overLimit) {
+      const now = pos.timestamp || Date.now();
+      const gap = active?.kind === 'camera' ? 1500 : 5000;
+      if (now - this.lastOverBeep > gap) {
+        this.lastOverBeep = now;
+        this.onEvent({ type: 'overspeed', limit, speed: speedKmh, camera: active?.kind === 'camera' });
+      }
+    }
+
+    const remainingTime = this.remainingTime(along, stepIdx);
+    return {
+      along, remaining: remaining * this.distScale, remainingTime, eta: new Date(Date.now() + remainingTime * 1000),
+      distToRoute: snap ? snap.dist : null, offRoute, snapped: snap && !off ? snap.point : pos.coord,
+      stepIdx, step: steps[stepIdx], next, after: steps[stepIdx + 2] || null, distToManeuver,
+      speedKmh, limit, overLimit, upcoming, active, arrived: this.arrived,
+      progress: this.total ? along / this.total : 0,
+    };
+  }
+}
+
+/** Simula o carro andando pela rota (para testar o app em casa). */
+export class RouteSimulator {
+  constructor(route, { multiplier = 4, startAlong = 0 } = {}) {
+    this.route = route;
+    this.multiplier = multiplier;
+    this.along = startAlong;
+    this.timer = null;
+    this.speed = 0;
+  }
+
+  speedAt(along) {
+    const st = this.route.steps;
+    let i = 0;
+    while (i + 1 < st.length && st[i + 1].startDist <= along) i++;
+    const s = st[i];
+    const v = s && s.duration > 0 ? s.distance / s.duration : 14;
+    return Math.min(31, Math.max(6, v)); // entre ~20 e ~110 km/h
+  }
+
+  start(onPosition) {
+    this.stop();
+    let last = performance.now();
+    this.timer = setInterval(() => {
+      const now = performance.now();
+      const dt = (now - last) / 1000;
+      last = now;
+      const target = this.speedAt(this.along);
+      this.speed += (target - this.speed) * Math.min(1, dt * 0.8);
+      this.along = Math.min(this.route.geomDistance, this.along + this.speed * dt * this.multiplier);
+      const p = pointAtDistance(this.route.coords, this.route.cum, this.along);
+      onPosition({ coord: p.point, speed: this.speed, heading: p.bearing, accuracy: 5, timestamp: Date.now(), simulated: true });
+      if (this.along >= this.route.geomDistance) this.stop();
+    }, 500);
+  }
+
+  stop() {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+}

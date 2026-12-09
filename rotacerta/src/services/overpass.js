@@ -1,0 +1,296 @@
+// Dados do OpenStreetMap ao longo da rota via Overpass API:
+// postos de combustível, radares fixos, pedágios, lombadas, placas de perigo,
+// trechos sem asfalto / com pavimento ruim e limites de velocidade.
+
+import { getConfig } from '../config.js';
+import { fetchWithTimeout } from './http.js';
+import { LineIndex, simplify, sliceByDistance, sideOf, haversine, bearing, angleDiff } from '../lib/geo.js';
+
+export async function overpass(query, { signal, timeout = 90000 } = {}) {
+  const { overpassUrls } = getConfig();
+  let lastErr;
+  for (const url of overpassUrls) {
+    try {
+      const res = await fetchWithTimeout(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+        body: 'data=' + encodeURIComponent(query),
+      }, timeout, signal);
+      if (!res.ok) throw new Error(`Overpass ${res.status}`);
+      const json = await res.json();
+      if (json.remark && /runtime error|timed out|out of memory/i.test(json.remark) && !(json.elements || []).length) {
+        throw new Error('Overpass: ' + json.remark);
+      }
+      return json;
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error('Overpass indisponível');
+}
+
+const polyString = (coords) => coords.map((p) => `${p[1].toFixed(5)},${p[0].toFixed(5)}`).join(',');
+
+/** Divide uma linha em pedaços de até n pontos (com 1 ponto de sobreposição). */
+export function chunkLine(coords, n = 350) {
+  const out = [];
+  for (let i = 0; i < coords.length - 1; i += n) out.push(coords.slice(i, Math.min(coords.length, i + n + 1)));
+  return out;
+}
+
+export function routeFeaturesQuery(poly) {
+  const P = poly;
+  return `[out:json][timeout:120];
+(
+  node["amenity"="fuel"](around:1200,${P});
+  way["amenity"="fuel"](around:1200,${P});
+)->.f;
+(
+  node["highway"="speed_camera"](around:120,${P});
+  node["barrier"="toll_booth"](around:150,${P});
+  node["traffic_calming"~"^(bump|hump|table|cushion|yes|rumble_strip)$"](around:60,${P});
+  node["hazard"](around:150,${P});
+)->.n;
+(
+  way["highway"]["highway"!~"^(track|path|footway|cycleway|steps|pedestrian|bridleway|service|construction|proposed)$"]["surface"~"^(unpaved|dirt|gravel|fine_gravel|ground|sand|earth|mud|compacted|grass|pebblestone)$"](around:40,${P});
+  way["highway"]["highway"!~"^(track|path|footway|cycleway|steps|pedestrian|bridleway|proposed)$"]["smoothness"~"^(bad|very_bad|horrible|very_horrible|impassable)$"](around:40,${P});
+  way["highway"="construction"](around:40,${P});
+)->.w;
+.f out center;
+.n out;
+.w out geom;`;
+}
+
+export const HAZARD_PT = {
+  animal_crossing: 'Travessia de animais', cyclists: 'Ciclistas', children: 'Crianças', curve: 'Curva perigosa',
+  curves: 'Curvas perigosas', dangerous_junction: 'Cruzamento perigoso', falling_rocks: 'Queda de pedras',
+  fog: 'Neblina', ice: 'Pista escorregadia', landslide: 'Deslizamento', school_zone: 'Área escolar',
+  slippery: 'Pista escorregadia', steep_incline: 'Ladeira íngreme', turn: 'Curva', turns: 'Curvas',
+  pedestrians: 'Pedestres', frost_heave: 'Pavimento irregular', bump: 'Lombada', damaged_road: 'Pista danificada',
+  queues_likely: 'Fila provável', road_works: 'Obras', flooding: 'Alagamento', low_flying_aircraft: 'Aeronaves',
+};
+
+const SURFACE_PT = {
+  unpaved: 'sem pavimento', dirt: 'terra', gravel: 'cascalho', fine_gravel: 'cascalho fino', ground: 'terra',
+  sand: 'areia', earth: 'terra', mud: 'lama', compacted: 'terra compactada', grass: 'grama', pebblestone: 'cascalho',
+};
+const SMOOTH_PT = {
+  bad: 'pavimento ruim', very_bad: 'pavimento muito ruim', horrible: 'pavimento péssimo',
+  very_horrible: 'pavimento péssimo', impassable: 'intransitável',
+};
+
+/** Interpreta a tag maxspeed do OSM (km/h). */
+export function parseMaxspeed(v) {
+  if (v == null) return null;
+  const s = String(v).split(';')[0].trim().toLowerCase();
+  if (!s || s === 'none' || s === 'signals' || s === 'walk') return null;
+  const m = s.match(/^(\d{1,3})(?:\s*(mph|km\/h|kmh))?$/);
+  if (!m) return null;
+  const n = parseInt(m[1], 10);
+  return m[2] === 'mph' ? Math.round(n * 1.609) : n;
+}
+
+const elCoord = (el) => (el.type === 'node' ? [el.lon, el.lat] : el.center ? [el.center.lon, el.center.lat] : null);
+
+/**
+ * Converte a resposta do Overpass em itens posicionados ao longo da rota.
+ * Exportada separadamente para facilitar testes.
+ */
+export function processRouteElements(route, elements, index = new LineIndex(route.coords, route.cum)) {
+  const stations = [], cameras = [], tolls = [], bumps = [], hazards = [], roadSegs = [];
+  const seen = new Set();
+  for (const el of elements) {
+    const key = el.type + '/' + el.id;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const t = el.tags || {};
+    if (el.type === 'way' && el.geometry && (t.highway)) {
+      // trecho ruim/sem asfalto: só conta se a via realmente fizer parte da rota
+      const alongs = [];
+      for (const g of el.geometry) {
+        const near = index.nearest([g.lon, g.lat], 25);
+        if (near) alongs.push(near.along);
+      }
+      if (alongs.length < 2) continue;
+      const from = Math.min(...alongs), to = Math.max(...alongs);
+      if (to - from < 150) continue;
+      let kind, label;
+      if (t.highway === 'construction') { kind = 'obra'; label = 'Via em obras'; }
+      else if (t.surface && SURFACE_PT[t.surface]) { kind = 'terra'; label = `Trecho de ${SURFACE_PT[t.surface]}`; }
+      else { kind = 'ruim'; label = `Trecho com ${SMOOTH_PT[t.smoothness] || 'pavimento ruim'}`; }
+      roadSegs.push({ kind, label, from, to, name: t.ref || t.name || '' });
+      continue;
+    }
+    const c = elCoord(el);
+    if (!c) continue;
+    if (t.amenity === 'fuel') {
+      const near = index.nearest(c, 1300);
+      if (!near) continue;
+      const a = route.coords[near.index], b = route.coords[near.index + 1] || a;
+      stations.push({
+        id: key, coord: c, along: near.along, offset: near.dist, side: sideOf(c, a, b),
+        name: t.name || t.brand || t.operator || 'Posto', brand: t.brand || t.operator || '',
+        city: t['addr:city'] || '', street: t['addr:street'] || '', number: t['addr:housenumber'] || '',
+        open24: t.opening_hours === '24/7', opening: t.opening_hours || '',
+        diesel: t['fuel:diesel'] === 'yes' || t['fuel:HGV_diesel'] === 'yes' || t.hgv === 'yes',
+        gnv: t['fuel:cng'] === 'yes', shop: !!t.shop, restaurant: t.restaurant === 'yes' || !!t['amenity_1'],
+        tags: t,
+      });
+    } else if (t.highway === 'speed_camera') {
+      const near = index.nearest(c, 60);
+      if (!near) continue;
+      cameras.push({ id: key, coord: c, along: near.along, maxspeed: parseMaxspeed(t.maxspeed), name: t.name || '', direction: t.direction || '', source: 'osm' });
+    } else if (t.barrier === 'toll_booth') {
+      const near = index.nearest(c, 120);
+      if (!near) continue;
+      tolls.push({ id: key, coord: c, along: near.along, name: t.name || t.operator || 'Pedágio', charge: t.charge || '' });
+    } else if (t.traffic_calming) {
+      const near = index.nearest(c, 25);
+      if (!near) continue;
+      bumps.push({ id: key, coord: c, along: near.along, kind: t.traffic_calming });
+    } else if (t.hazard) {
+      const near = index.nearest(c, 100);
+      if (!near) continue;
+      hazards.push({ id: key, coord: c, along: near.along, label: HAZARD_PT[t.hazard] || 'Atenção', kind: t.hazard });
+    }
+  }
+
+  // o mesmo posto pode existir como ponto e como área: mantém um
+  stations.sort((a, b) => a.along - b.along);
+  const dedupStations = [];
+  for (const s of stations) {
+    const dup = dedupStations.find((d) => Math.abs(d.along - s.along) < 300 && haversine(d.coord, s.coord) < 80);
+    if (dup) { if (!dup.brand && s.brand) Object.assign(dup, { brand: s.brand, name: s.name }); continue; }
+    dedupStations.push(s);
+  }
+  // une trechos ruins sobrepostos do mesmo tipo
+  roadSegs.sort((a, b) => a.from - b.from);
+  const merged = [];
+  for (const s of roadSegs) {
+    const last = merged[merged.length - 1];
+    if (last && last.kind === s.kind && s.from <= last.to + 200) last.to = Math.max(last.to, s.to);
+    else merged.push({ ...s });
+  }
+  for (const s of merged) {
+    s.length = s.to - s.from;
+    s.along = s.from;
+    s.coords = sliceByDistance(route.coords, route.cum, s.from, s.to);
+    s.coord = s.coords[0];
+    s.id = `seg-${s.kind}-${Math.round(s.from)}`;
+  }
+  const byAlong = (a, b) => a.along - b.along;
+  return {
+    stations: dedupStations,
+    cameras: dedupe(cameras.sort(byAlong), 30),
+    tolls: dedupe(tolls.sort(byAlong), 200),
+    bumps: dedupe(bumps.sort(byAlong), 15),
+    hazards: hazards.sort(byAlong),
+    roadSegs: merged,
+  };
+}
+
+function dedupe(list, minGap) {
+  const out = [];
+  for (const x of list) if (!out.length || x.along - out[out.length - 1].along > minGap) out.push(x);
+  return out;
+}
+
+const featureCache = new Map();
+
+/** Busca tudo de uma vez ao longo da rota (em pedaços, para rotas longas). */
+export async function fetchRouteFeatures(route, { signal, onProgress } = {}) {
+  if (featureCache.has(route.id)) return featureCache.get(route.id);
+  const simp = simplify(route.coords, 60);
+  const chunks = chunkLine(simp, 350);
+  const elements = [];
+  let failed = 0;
+  for (let i = 0; i < chunks.length; i++) {
+    onProgress?.(i / chunks.length);
+    try {
+      const json = await overpass(routeFeaturesQuery(polyString(chunks[i])), { signal });
+      elements.push(...(json.elements || []));
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      failed++;
+    }
+  }
+  onProgress?.(1);
+  if (failed === chunks.length) throw new Error('Não foi possível carregar postos e alertas (servidor do OpenStreetMap ocupado). Tente de novo em instantes.');
+  const result = processRouteElements(route, elements);
+  result.partial = failed > 0;
+  featureCache.set(route.id, result);
+  return result;
+}
+
+// ---------------------------------------------------------------- limites de velocidade
+
+/**
+ * Carrega os limites de velocidade (tag maxspeed) aos poucos, sempre ~30 km à frente,
+ * e responde qual o limite em cada ponto da rota.
+ */
+export class SpeedLimitProvider {
+  constructor(route, { ahead = 30000 } = {}) {
+    this.route = route;
+    this.index = new LineIndex(route.coords, route.cum);
+    this.ahead = ahead;
+    this.loadedTo = 0;
+    this.loading = null;
+    this.intervals = []; // { from, to, limit }
+    this.failures = 0;
+  }
+
+  ensure(along) {
+    const total = this.route.geomDistance;
+    if (this.loading || this.loadedTo >= total || along + this.ahead / 2 < this.loadedTo) return;
+    if (this.failures > 3) return;
+    const from = Math.max(0, Math.max(this.loadedTo, along) - 200);
+    const to = Math.min(total, from + this.ahead);
+    this.loading = this.load(from, to)
+      .then(() => { this.loadedTo = to; this.failures = 0; })
+      .catch(() => { this.failures++; })
+      .finally(() => { this.loading = null; });
+  }
+
+  async load(from, to) {
+    const coords = simplify(sliceByDistance(this.route.coords, this.route.cum, from, to), 15);
+    const q = `[out:json][timeout:60];way["highway"]["maxspeed"](around:20,${polyString(coords)});out tags geom;`;
+    const json = await overpass(q, { timeout: 60000 });
+    this.addWays(json.elements || []);
+  }
+
+  addWays(elements) {
+    for (const w of elements) {
+      if (!w.geometry || w.geometry.length < 2) continue;
+      const pts = [];
+      for (let i = 0; i < w.geometry.length; i++) {
+        const g = w.geometry[i];
+        const near = this.index.nearest([g.lon, g.lat], 15);
+        if (near) pts.push({ i, along: near.along, seg: near.index });
+      }
+      if (pts.length < 2) continue;
+      const fromA = Math.min(...pts.map((p) => p.along));
+      const toA = Math.max(...pts.map((p) => p.along));
+      if (toA - fromA < 30) continue;
+      // a via está no mesmo sentido da rota? (para maxspeed:forward/backward)
+      const g0 = w.geometry[pts[0].i], g1 = w.geometry[pts[pts.length - 1].i];
+      const wayBrg = bearing([g0.lon, g0.lat], [g1.lon, g1.lat]);
+      const routeBrg = this.index.segmentBearing(pts[0].seg);
+      const forward = angleDiff(wayBrg, routeBrg) < 90;
+      const t = w.tags || {};
+      const limit = parseMaxspeed(forward ? t['maxspeed:forward'] : t['maxspeed:backward']) ?? parseMaxspeed(t.maxspeed);
+      if (!limit) continue;
+      this.intervals.push({ from: fromA, to: toA, limit });
+    }
+    this.intervals.sort((a, b) => a.from - b.from);
+  }
+
+  limitAt(along) {
+    let best = null;
+    for (const iv of this.intervals) {
+      if (iv.from > along) break;
+      if (iv.to >= along) best = iv; // o último que começa antes vence (trecho mais específico)
+    }
+    return best ? best.limit : null;
+  }
+}
