@@ -5,7 +5,8 @@
      POST (pedido)  → recalcula o pedido e devolve o link de pagamento
      GET  ?id=123   → confere no Mercado Pago a situação de um pagamento
 
-   Variáveis de ambiente (Netlify → Site configuration → Environment variables):
+   Variáveis de ambiente (Cloudflare Pages → Settings → Variables and Secrets,
+   ou Netlify → Project configuration → Environment variables):
      MP_ACCESS_TOKEN   Access Token de PRODUÇÃO da aplicação no Mercado Pago
                        (Suas integrações → aplicação → Credenciais).
                        Para testar, use o Access Token de teste.   [obrigatória]
@@ -13,6 +14,7 @@
    ===================================================================== */
 import { C, json, modoLabel, digits, brl } from '../lib/loja.mjs';
 import { calcularPedido, ErroPedido } from '../lib/pedido.mjs';
+import { amb } from '../lib/ambiente.mjs';
 
 const MP = 'https://api.mercadopago.com';
 const texto = (v, max) => String(v ?? '').replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, max);
@@ -24,10 +26,13 @@ async function mp(path, opts = {}) {
     const r = await fetch(MP + path, {
       ...opts,
       signal: ctrl.signal,
-      headers: { Authorization: `Bearer ${process.env.MP_ACCESS_TOKEN}`, 'Content-Type': 'application/json', ...(opts.headers || {}) }
+      headers: { Authorization: `Bearer ${amb('MP_ACCESS_TOKEN')}`, 'Content-Type': 'application/json', ...(opts.headers || {}) }
     });
     const body = await r.json().catch(() => ({}));
     return { ok: r.ok, status: r.status, body };
+  } catch (e) {
+    console.error('Sem resposta do Mercado Pago', e && e.message);
+    return { ok: false, status: 0, body: {} }; // sem conexão ou demorou demais
   } finally {
     clearTimeout(timer);
   }
@@ -141,7 +146,7 @@ async function criar(req) {
 }
 
 export default async (req) => {
-  const ativo = !!process.env.MP_ACCESS_TOKEN && (C.mercadoPago || {}).ativo !== false;
+  const ativo = !!amb('MP_ACCESS_TOKEN') && (C.mercadoPago || {}).ativo !== false;
   const url = new URL(req.url);
   if (req.method === 'GET') {
     if (url.searchParams.has('ping')) return json(200, { ativo });

@@ -1,9 +1,11 @@
 /* =====================================================================
    FUNÇÃO DE FRETE (Netlify Functions) — cotação real pelo Melhor Envio
-   O site chama /api/frete (veja netlify.toml). O token fica guardado
-   com segurança nas variáveis de ambiente da Netlify, nunca no site.
+   O site chama /api/frete. O token fica guardado com segurança nas
+   variáveis de ambiente da hospedagem (Cloudflare Pages ou Netlify),
+   nunca no site.
 
-   Variáveis de ambiente (Netlify → Site configuration → Environment variables):
+   Variáveis de ambiente (Cloudflare Pages → Settings → Variables and Secrets,
+   ou Netlify → Project configuration → Environment variables):
      MELHOR_ENVIO_TOKEN      token gerado no painel do Melhor Envio
                              (Integrações → Permissões de acesso), com a
                              permissão "shipping-calculate"           [obrigatória]

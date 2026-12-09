@@ -2,6 +2,8 @@
    Cotação de frete no Melhor Envio (usada por /api/frete e /api/pagamento)
    Variáveis de ambiente: veja netlify/functions/frete.mjs
    ===================================================================== */
+import { amb } from './ambiente.mjs';
+
 const API = {
   producao: 'https://melhorenvio.com.br/api/v2/me/shipment/calculate',
   sandbox: 'https://sandbox.melhorenvio.com.br/api/v2/me/shipment/calculate'
@@ -18,7 +20,7 @@ export class ErroFrete extends Error {
 
 /* Devolve [{ id, nome, empresa, valor, prazo: [min, max] }] do mais barato ao mais caro */
 export async function cotarMelhorEnvio({ cepOrigem, cepDestino, quantidade, valorUnitario, pacote }) {
-  const env = process.env;
+  const env = new Proxy({}, { get: (_, nome) => amb(nome) });
   if (!env.MELHOR_ENVIO_TOKEN) throw new ErroFrete(503, 'Token do Melhor Envio não configurado.');
   const from = digits(env.MELHOR_ENVIO_CEP_ORIGEM || cepOrigem);
   const to = digits(cepDestino);

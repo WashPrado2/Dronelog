@@ -69,12 +69,13 @@ LOJA.config = {
      FRETE AUTOMÁTICO — o cliente digita o CEP e vê o valor na hora.
      modo 'tabela': usa os valores abaixo (funciona em qualquer hospedagem).
      modo 'melhorenvio': cotação real de Correios e transportadoras pelo
-       Melhor Envio. Precisa da conta, do token e da hospedagem na Netlify
-       (passo a passo no README). Se a cotação falhar, a tabela é usada.
+       Melhor Envio, a partir do CEP da loja. Liga sozinho quando o token
+       do Melhor Envio é cadastrado na hospedagem (passo a passo no README).
+       Enquanto não houver token, ou se a cotação falhar, a tabela é usada.
      --------------------------------------------------------------- */
   frete: {
     ativo: true,
-    modo: 'tabela',
+    modo: 'melhorenvio',
     cepOrigem: '',          // CEP de onde os copos são enviados (modo melhorenvio)
     gratisAcimaDe: 0,       // ex.: 450 → frete grátis em pedidos a partir de R$ 450 (0 = desligado)
     nomeEnvio: 'Correios',
@@ -138,8 +139,8 @@ LOJA.config = {
   /* ---------------------------------------------------------------
      PAGAMENTO NO SITE (Mercado Pago — Checkout Pro)
      O cliente paga com Pix ou cartão numa página segura do Mercado Pago
-     e volta para o site com o pedido confirmado. Precisa da conta do
-     Mercado Pago e da hospedagem na Netlify (passo a passo no README).
+     e volta para o site com o pedido confirmado. Liga sozinho quando o
+     token do Mercado Pago é cadastrado na hospedagem (passo a passo no README).
      Enquanto não estiver configurado, o site esconde a opção sozinho.
      --------------------------------------------------------------- */
   mercadoPago: {

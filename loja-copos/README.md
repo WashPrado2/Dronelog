@@ -56,33 +56,31 @@ A data de chegada soma o prazo de produção/postagem do pedido ao prazo de tran
 
 Há dois modos (em `frete.modo`, no `config.js`):
 
-### 1. `'tabela'` (padrão — funciona em qualquer hospedagem)
+### 1. `'tabela'` (reserva — funciona em qualquer hospedagem)
 
-O site descobre o estado pelo CEP e usa a tabela por região: valor para 1 copo, acréscimo por copo a mais e
+Usada quando não há cotação real (ou com `frete.modo: 'tabela'`). O site descobre o estado pelo CEP e usa a tabela por região: valor para 1 copo, acréscimo por copo a mais e
 prazo de transporte. Para montar a tabela, simule nos Correios (ou no Melhor Envio) o envio de um copo embalado
 da sua cidade para uma capital de cada região e use esses valores. Dá para definir valores próprios por estado em
 `porEstado` e ativar a **entrega local** (motoboy) para uma faixa de CEPs da cidade em `local`.
 
-### 2. `'melhorenvio'` (cotação real de Correios e transportadoras)
+### 2. `'melhorenvio'` (cotação real de Correios e transportadoras) — **ligado**
 
 Mostra as opções reais (PAC, SEDEX, Jadlog etc.) com preço e prazo, usando a conta do Melhor Envio da loja.
-O token da conta fica guardado com segurança na hospedagem, nunca no site. Se a cotação falhar por qualquer
-motivo, o site usa a tabela automaticamente — o cliente nunca fica sem frete.
+O token da conta fica guardado com segurança na hospedagem, nunca no site. **Enquanto não houver token, ou se
+a cotação falhar por qualquer motivo, o site usa a tabela** — o cliente nunca fica sem frete. A conta é grátis:
+o Melhor Envio só cobra quando a loja compra uma etiqueta.
 
-1. Crie a conta grátis em [melhorenvio.com.br](https://melhorenvio.com.br) e, no painel, gere um token em
-   **Integrações → Permissões de acesso** com a permissão **shipping-calculate** (cálculo de fretes).
-2. Publique o site na **Netlify conectada ao GitHub** (ou pela Netlify CLI). Se o site estiver nesta pasta
-   do repositório, use `loja-copos` como *Base directory*. O `netlify.toml` já liga o endereço `/api/frete`
-   à função `netlify/functions/frete.mjs`. (O "arrastar e soltar" da Netlify Drop não publica funções.)
-3. Na Netlify, em **Site configuration → Environment variables**, crie:
-   - `MELHOR_ENVIO_TOKEN` — o token do passo 1
+1. Crie a conta em [melhorenvio.com.br](https://melhorenvio.com.br). No painel, vá em **Gerenciar → Tokens →
+   Novo token**, dê um nome (ex.: `Site Orbeia`), marque **Cotação de fretes** e salve. Copie o token na hora:
+   ele só aparece uma vez.
+2. Na hospedagem (Cloudflare Pages: **Settings → Variables and Secrets**, ambiente **Production**; Netlify:
+   **Project configuration → Environment variables**), crie:
+   - `MELHOR_ENVIO_TOKEN` — o token do passo 1 (na Cloudflare, tipo **Secret**)
    - `MELHOR_ENVIO_EMAIL` — um e-mail de contato técnico (exigido pela API)
    - `MELHOR_ENVIO_CEP_ORIGEM` — o CEP de onde os copos saem
-   - opcional: `MELHOR_ENVIO_AMBIENTE=sandbox` para testar com a conta de testes
-4. No `config.js`: `frete.modo: 'melhorenvio'`, `frete.cepOrigem` e confira `frete.pacote`
-   (medidas em cm e peso em kg **do copo já embalado** — isso muda o preço). Em `frete.acrescimo` dá para somar
-   um valor fixo de embalagem a cada cotação.
-5. Faça um novo deploy e teste com o seu próprio CEP.
+3. Confira `frete.pacote` no `config.js`: medidas em cm e peso em kg **do copo já embalado** (isso muda o preço).
+   Em `frete.acrescimo` dá para somar um valor fixo de embalagem a cada cotação.
+4. Publique de novo (Cloudflare: **Deployments → … → Retry deployment**) e teste com um CEP de outro estado.
 
 ## Pagamento no site (Mercado Pago)
 
@@ -97,20 +95,20 @@ no navegador, o valor cobrado é sempre o certo.
 **Enquanto não estiver configurado, o site esconde a opção sozinho** e continua funcionando pelo WhatsApp.
 
 1. Tenha uma conta no [Mercado Pago](https://www.mercadopago.com.br) com a identidade validada
-   (de preferência conta de vendedor PJ, no CNPJ da loja).
+   (conta de vendedor; se tiver CNPJ/MEI, de preferência no CNPJ da loja).
 2. Em [Suas integrações](https://www.mercadopago.com.br/developers/panel/app), crie uma aplicação
-   (tipo **Pagamentos online → Checkout Pro**) e copie o **Access Token de produção** em **Credenciais**.
-3. Publique o site na **Netlify conectada ao GitHub** (veja "Publicar"; *Base directory* `loja-copos`).
-   O `netlify.toml` já liga `/api/pagamento` e `/api/mp-webhook` às funções. É preciso endereço `https://`.
-4. Na Netlify, em **Site configuration → Environment variables**, crie `MP_ACCESS_TOKEN` com o token do passo 2
-   e faça um novo deploy. A opção "Pagar agora no site" aparece sozinha.
-5. **Aviso de pagamento aprovado por e-mail:** já vai para o `emailPedidos` (veja "Aviso de cada pedido por e-mail").
-   No painel do Mercado Pago, em **Suas integrações → aplicação → Webhooks**, cadastre a URL
-   `https://SEU-DOMINIO/api/mp-webhook`, marque o evento **Pagamentos**, salve e copie a **assinatura secreta**
-   para a variável `MP_WEBHOOK_SECRET` na Netlify (assim o site só aceita avisos verdadeiros do Mercado Pago).
-6. Teste antes de vender: use o **Access Token de teste**, um **usuário de teste** comprador e os cartões de
-   teste (na [documentação do Mercado Pago](https://www.mercadopago.com.br/developers/pt/docs), em
-   Checkout Pro → testar a integração). Depois troque pelo token de produção.
+   (**Pagamentos online → Checkout Pro**). Em **Credenciais de produção**, ative as credenciais (o painel pede o
+   ramo e o endereço do site) e copie o **Access Token** (começa com `APP_USR-`).
+3. Na hospedagem (Cloudflare Pages: **Settings → Variables and Secrets**, ambiente **Production**, tipo
+   **Secret**; Netlify: **Project configuration → Environment variables**), crie `MP_ACCESS_TOKEN` com o token
+   e publique de novo. A opção "Pagar agora no site" aparece sozinha. É preciso endereço `https://` (os dois têm).
+4. **Aviso de pagamento aprovado por e-mail:** já vai para o `emailPedidos` (veja "Aviso de cada pedido por e-mail").
+   Na aplicação do Mercado Pago, em **Webhooks → Configurar notificações**, cadastre a URL de produção
+   `https://SEU-ENDERECO/api/mp-webhook`, marque o evento **Pagamentos**, salve e copie a **assinatura secreta**
+   para a variável `MP_WEBHOOK_SECRET` (assim o site só aceita avisos verdadeiros do Mercado Pago). Publique de novo.
+5. Teste antes de vender: faça uma compra de valor baixo com Pix e devolva pelo painel do Mercado Pago, ou use as
+   credenciais e os usuários de teste (na [documentação do Mercado Pago](https://www.mercadopago.com.br/developers/pt/docs),
+   em Checkout Pro → testar a integração).
 
 Opções em `mercadoPago`, no `config.js`:
 
@@ -203,25 +201,47 @@ O e-mail é uma cópia: o pedido continua chegando pelo WhatsApp (ou pelo Direct
 nenhum e-mail é enviado. Para usar outro serviço de formulários (ex.: Formspree), cole o endereço dele em
 `formEndpoint`.
 
-## Publicar
+## Publicar (grátis)
 
-Qualquer hospedagem de site estático serve. As mais simples:
+### Cloudflare Pages (recomendado)
 
-- **Netlify + GitHub** (recomendado) — necessário para o **pagamento no site** e para a cotação real do
-  Melhor Envio. Em *Add new site → Import an existing project*, escolha o repositório e use `loja-copos`
-  como *Base directory* (não há comando de build).
-- **Netlify Drop** — arraste a pasta `loja-copos` em https://app.netlify.com/drop (sem pagamento no site e
-  com frete por tabela: os pedidos chegam pelo WhatsApp).
-- **Vercel** ou **Cloudflare Pages** — aponte para esta pasta; não há comando de build.
-- **GitHub Pages** — publique o conteúdo desta pasta na raiz (ou em `/docs`) de um repositório.
+Grátis, sem limite de visitas nem de tráfego para as páginas e fotos, uso comercial permitido e com `https`.
+As funções de pagamento e frete usam a cota grátis de 100 mil chamadas por dia, muito acima do que uma loja usa.
+Diferente do plano grátis da Netlify, que **pausa o site inteiro** quando os créditos do mês acabam.
 
-Depois, conecte um domínio próprio (ex.: `orbeia.com.br`) pelo painel da hospedagem. A página `404.html`
-usa endereços a partir da raiz do domínio: ela funciona em domínio próprio, Netlify, Vercel e Cloudflare.
+1. Crie a conta em [dash.cloudflare.com](https://dash.cloudflare.com/sign-up) (não pede cartão).
+2. **Workers & Pages → Create application →** no pé da página, o link para **Pages** (**Get started** ou
+   **Continue to Pages**) **→ Import an existing Git repository →** conecte o GitHub e escolha o repositório.
+3. Em **Set up builds and deployments**:
+   - **Project name:** o endereço do site, ex.: `orbeiapersonalizados` → `https://orbeiapersonalizados.pages.dev`
+   - **Production branch:** a branch onde o site está salvo
+   - **Framework preset:** `None`
+   - **Build command:** `sh publicar.sh`
+   - **Build output directory:** `publicar`
+   - **Root directory (advanced) → Path:** `loja-copos`
+4. **Save and Deploy.** Em cerca de 1 minuto o site está no ar. Cada alteração salva no GitHub entra sozinha.
+5. Tokens (Mercado Pago e Melhor Envio): **Settings → Variables and Secrets → Add**, tipo **Secret**, ambiente
+   **Production**. Depois de mudar uma variável, publique de novo em **Deployments → … → Retry deployment**.
+
+### Outras opções
+
+- **Netlify + GitHub** — também roda o pagamento e o frete (o `netlify.toml` já liga tudo; *Base directory*
+  `loja-copos`, sem comando de build). Atenção: no plano grátis, quando os créditos do mês acabam (cada publicação
+  e cada GB de tráfego gastam créditos), **todos os sites da conta ficam fora do ar** até o mês seguinte.
+- **GitHub Pages** — só as páginas: sem pagamento no site e com frete por tabela (os pedidos chegam pelo WhatsApp).
+
+Na Cloudflare, o `publicar.sh` coloca sozinho o endereço completo do site na foto de compartilhamento (a que
+aparece quando o link é enviado no WhatsApp ou no Instagram) e cria o `sitemap.xml` e o `robots.txt` para o Google.
+
+Depois, se quiser, conecte um domínio próprio (ex.: `orbeia.com.br`, pago à parte) pelo painel da hospedagem e
+crie a variável `SITE_URL` com o endereço novo (ex.: `https://orbeia.com.br`). A página `404.html` usa endereços
+a partir da raiz do domínio: funciona em domínio próprio, Cloudflare e Netlify.
 
 O site funciona em celular, tablet e computador (testado de 320 px a 1920 px de largura, em pé e deitado) e
 pode ser adicionado à tela inicial do celular como um app (ícone e `site.webmanifest` incluídos).
 
-Para testar no computador: `python3 -m http.server` dentro da pasta e abra http://localhost:8000.
+Para testar no computador: `python3 -m http.server` dentro da pasta e abra http://localhost:8000 (sem as
+funções), ou `npx wrangler pages dev publicar` depois de `sh publicar.sh` (com as funções).
 
 ## Estrutura
 
@@ -229,13 +249,15 @@ Para testar no computador: `python3 -m http.server` dentro da pasta e abra http:
 loja-copos/
 ├── index.html, pronta-entrega.html, encomenda.html, produto.html, crie-seu-copo.html, sacola.html
 ├── politicas.html, pedido.html, 404.html, site.webmanifest
-├── netlify.toml               liga /api/* às funções do servidor (só na Netlify)
+├── publicar.sh                monta a pasta publicar/ (Cloudflare Pages)
+├── functions/api/             liga /api/* às funções do servidor na Cloudflare Pages
+├── netlify.toml               liga /api/* às funções do servidor na Netlify
 ├── netlify/
 │   ├── functions/
 │   │   ├── pagamento.mjs      cria o pagamento no Mercado Pago e confere a situação
 │   │   ├── mp-webhook.mjs     recebe o aviso de pagamento aprovado e manda o e-mail
 │   │   └── frete.mjs          cotação real pelo Melhor Envio
-│   └── lib/                   cálculo do pedido no servidor (usa config.js e produtos.js)
+│   └── lib/                   cálculo do pedido no servidor (usa config.js e produtos.js) e variáveis
 └── assets/
     ├── css/styles.css         visual completo (cores e fontes no topo, em :root)
     ├── img/                   fotos, logo, favicon e imagem de compartilhamento

@@ -6,23 +6,37 @@
    emailPedidos do config.js (ou pelo formEndpoint, se houver um).
    Assim a dona fica sabendo mesmo se o cliente fechar a página.
 
-   Variáveis de ambiente:
+   Variáveis de ambiente (as mesmas da função de pagamento):
      MP_ACCESS_TOKEN    o mesmo da função de pagamento        [obrigatória]
      MP_WEBHOOK_SECRET  recomendada: "assinatura secreta" mostrada em
                         Suas integrações → Webhooks → Configurar notificações
    ===================================================================== */
-import { createHmac, timingSafeEqual } from 'node:crypto';
 import { C, json, brl, emailEndpoint } from '../lib/loja.mjs';
+import { amb } from '../lib/ambiente.mjs';
 
-function assinaturaValida(req, dataId, secret) {
+/* HMAC-SHA256 com a Web Crypto (existe na Cloudflare e no Node 20+) */
+async function hmacHex(segredo, texto) {
+  const enc = new TextEncoder();
+  const chave = await crypto.subtle.importKey('raw', enc.encode(segredo), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const assinatura = new Uint8Array(await crypto.subtle.sign('HMAC', chave, enc.encode(texto)));
+  return Array.from(assinatura, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/* Compara sem revelar, pelo tempo de resposta, onde as assinaturas diferem */
+function iguais(a, b) {
+  if (a.length !== b.length) return false;
+  let dif = 0;
+  for (let i = 0; i < a.length; i++) dif |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return dif === 0;
+}
+
+async function assinaturaValida(req, dataId, secret) {
   const xs = req.headers.get('x-signature') || '';
   const partes = Object.fromEntries(xs.split(',').map((p) => p.trim().split('=')));
   if (!partes.ts || !partes.v1) return false;
   const reqId = req.headers.get('x-request-id');
   const manifesto = (dataId ? `id:${dataId};` : '') + (reqId ? `request-id:${reqId};` : '') + `ts:${partes.ts};`;
-  const esperado = createHmac('sha256', secret).update(manifesto).digest('hex');
-  const a = Buffer.from(esperado), b = Buffer.from(String(partes.v1));
-  return a.length === b.length && timingSafeEqual(a, b);
+  return iguais(await hmacHex(secret, manifesto), String(partes.v1));
 }
 
 export default async (req) => {
@@ -33,12 +47,12 @@ export default async (req) => {
   let id = url.searchParams.get('data.id') || (body.data && body.data.id) || '';
   id = /^[a-z0-9]+$/i.test(id) ? id.toLowerCase() : String(id);
 
-  const secret = process.env.MP_WEBHOOK_SECRET;
-  if (secret && !assinaturaValida(req, url.searchParams.get('data.id') ? id : '', secret)) return json(401, { erro: 'Assinatura inválida.' });
-  if (tipo !== 'payment' || !/^\d+$/.test(id) || !process.env.MP_ACCESS_TOKEN) return json(200, { ok: true });
+  const secret = amb('MP_WEBHOOK_SECRET');
+  if (secret && !(await assinaturaValida(req, url.searchParams.get('data.id') ? id : '', secret))) return json(401, { erro: 'Assinatura inválida.' });
+  if (tipo !== 'payment' || !/^\d+$/.test(id) || !amb('MP_ACCESS_TOKEN')) return json(200, { ok: true });
 
   /* Nunca confia no conteúdo do aviso: consulta o pagamento direto no Mercado Pago */
-  const r = await fetch(`https://api.mercadopago.com/v1/payments/${id}`, { headers: { Authorization: `Bearer ${process.env.MP_ACCESS_TOKEN}` } }).catch(() => null);
+  const r = await fetch(`https://api.mercadopago.com/v1/payments/${id}`, { headers: { Authorization: `Bearer ${amb('MP_ACCESS_TOKEN')}` } }).catch(() => null);
   if (!r || !r.ok) return json(500, { erro: 'Falha ao consultar o pagamento.' }); // o Mercado Pago tenta de novo
   const p = await r.json();
   const destino = emailEndpoint();
@@ -66,7 +80,7 @@ export default async (req) => {
   if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.email || '')) campos._replyto = m.email;
 
   // O serviço de e-mail confere de qual site veio o aviso: o mesmo do formulário do site
-  const site = process.env.URL || url.origin;
+  const site = amb('URL') || url.origin;
   await fetch(destino, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', Origin: site, Referer: site + '/' },
