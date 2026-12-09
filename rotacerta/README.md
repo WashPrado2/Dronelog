@@ -18,6 +18,12 @@ Funciona no navegador do celular e pode ser **instalado como aplicativo** (PWA),
 
 ## Como publicar (Vercel) — passo a passo
 
+**Teste rápido:** os projetos do Vercel que já estão ligados a este repositório montam o app sozinhos
+a cada envio (o arquivo `vercel.json` na raiz diz para construir a pasta `rotacerta`). O link aparece
+no GitHub, ao lado do último commit (ícone ✓ → *Details*).
+
+**Endereço próprio e fixo** (recomendado):
+
 1. Entre em <https://vercel.com> com sua conta do GitHub.
 2. **Add New → Project** e escolha o repositório **Dronelog**.
 3. Em **Root Directory**, clique em *Edit* e selecione a pasta **`rotacerta`**.
