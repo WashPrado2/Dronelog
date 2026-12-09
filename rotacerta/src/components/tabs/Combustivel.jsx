@@ -50,6 +50,7 @@ export default function Combustivel({ ctx }) {
       <h4>⛽ Plano de abastecimento mais barato</h4>
       {!plan ? <p className="muted">Carregando postos do caminho…</p> : (
         <>
+          {ins.status === 'error' ? <div className="note warn">Os postos do mapa não carregaram agora (servidor ocupado). Este plano usa só os postos da pesquisa da ANP nas cidades do caminho — tente de novo na aba Postos.</div> : null}
           {plan.warning ? <div className="note warn">{plan.warning}</div> : null}
           {plan.stops.length === 0 && !plan.warning ? <div className="note ok">Com {Math.round(vehicle.level * 100)}% no tanque você chega sem abastecer.</div> : null}
           <ol className="plan">
@@ -76,7 +77,7 @@ export default function Combustivel({ ctx }) {
       )}
       <p className="source">
         Preços: {anp ? <AnpWeek anp={anp} /> : 'base da ANP ainda não baixada'} · preços exatos só para postos pesquisados pela ANP ou informados por usuários;
-        os demais usam a média da cidade/estado (marcados com “~”). {ctx.anpMissing ? 'Rode “npm run atualizar-precos” para baixar a pesquisa da ANP.' : ''}
+        os demais usam a média da cidade/estado (marcados com “~”). {ctx.anpMissing ? 'A pesquisa da ANP ainda não foi baixada (veja “Preços dos combustíveis” no README).' : ''}
       </p>
       {ins.anpCities?.length ? <p className="muted">{ins.anpCities.length} cidades do caminho têm pesquisa de preço da ANP: {ins.anpCities.slice(0, 6).map((c) => titleCase(c.nome)).join(', ')}{ins.anpCities.length > 6 ? '…' : ''}</p> : null}
     </div>

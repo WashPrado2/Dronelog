@@ -19,7 +19,9 @@ export default function RouteCards({ routes, selectedId, onSelect, summaries }) 
             {r.trafficDelay > 60 ? <div className="rc-traffic">+{fmtDuration(r.trafficDelay)} de trânsito</div> : null}
             <div className="rc-fuel">⛽ {s.cost != null ? fmtBRL(s.cost) : '—'} <small>({s.liters != null ? Math.round(s.liters) + ' L' : '—'})</small></div>
             <div className="rc-meta">
-              {r.hasToll ? <span title="Tem pedágio">💰 pedágio</span> : <span>sem pedágio</span>}
+              {r.hasToll || s.tolls > 0
+                ? <span title="Tem pedágio">💰 {s.tolls > 1 ? `${s.tolls} pedágios` : 'pedágio'}</span>
+                : s.tolls === 0 ? <span>sem pedágio</span> : null}
               {s.cameras != null ? <span>📷 {s.cameras}</span> : null}
               {s.badKm ? <span>🪨 {Math.round(s.badKm)} km ruins</span> : null}
             </div>

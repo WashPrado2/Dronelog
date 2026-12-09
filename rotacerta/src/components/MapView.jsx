@@ -27,6 +27,19 @@ function visiblePadding(container) {
   return pad;
 }
 
+// Os estilos gratuitos mostram nomes em inglês ("Brazil"): troca para o nome em português quando existir.
+const PT_NAME = ['coalesce', ['get', 'name:pt'], ['get', 'name']];
+function localizeLabels(map) {
+  for (const layer of map.getStyle()?.layers || []) {
+    if (layer.type !== 'symbol' || layer.id.startsWith('rc-')) continue;
+    const tf = map.getLayoutProperty(layer.id, 'text-field');
+    if (tf == null) continue;
+    const str = JSON.stringify(tf);
+    if (!/name/.test(str) || /ref|housenumber/.test(str)) continue;
+    try { map.setLayoutProperty(layer.id, 'text-field', PT_NAME); } catch { /* camada sem suporte: mantém */ }
+  }
+}
+
 function installOverlays(map, opts) {
   for (const id of SOURCES) if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: EMPTY });
   const layers = map.getStyle().layers || [];
@@ -131,6 +144,7 @@ const MapView = forwardRef(function MapView(
       if (img) map.addImage(e.id, { width: img.width, height: img.height, data: img.data }, { pixelRatio: img.pixelRatio });
     });
     map.on('style.load', () => {
+      localizeLabels(map);
       installOverlays(map, props.current);
       applyData();
       applyUser();

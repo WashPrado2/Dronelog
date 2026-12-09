@@ -46,8 +46,9 @@ e atualiza o app sozinha:
 3. Escolha **Atualizar preços ANP** → **Run workflow** (para já baixar a primeira vez).
 4. Em alguns minutos aparecem os arquivos em `rotacerta/public/data/anp/` e o Vercel publica de novo sozinho.
 
-> A automação só roda a partir da branch principal do repositório. Enquanto os preços da ANP não forem
-> baixados, o app usa **valores de referência** (avisando na tela) e os preços que você digitar.
+> O app já vem com a pesquisa da semana de **30/11 a 04/12/2026** (4.469 postos em 389 cidades).
+> A automação só roda a partir da branch principal do repositório; sem ela os preços ficam parados nessa semana.
+> Para cidades sem pesquisa da ANP o app usa a média do estado, e você pode digitar o preço que viu no posto.
 
 Também dá para rodar no computador: `cd rotacerta && npm install && npm run atualizar-precos`.
 

@@ -50,6 +50,17 @@ describe('preços da ANP', () => {
     expect(trevo.e).toBe('AVENIDA AFONSO PENA, 1500');
   });
 
+  it('casa nomes de cidade escritos de outro jeito pela ANP', () => {
+    const mun = { dados: [[4317103, "Sant'Ana do Livramento", 'RS', -30.89, -55.53, 0], [1100015, "Alta Floresta D'Oeste", 'RO', -11.93, -61.99, 0]] };
+    const base = { cnpj: '', razao: 'X', fantasia: 'X', endereco: 'R 1', bairro: '', bandeira: '', produto: 'G', preco: 6.5, data: '2026-12-01' };
+    const { semDono, totalPostos } = aggregate([
+      { ...base, cnpj: '1', municipio: 'SANTANA DO LIVRAMENTO', uf: 'RS' },
+      { ...base, cnpj: '2', municipio: 'ALTA FLORESTA DOESTE', uf: 'RO' },
+    ], mun);
+    expect([...semDono]).toEqual([]);
+    expect(totalPostos).toBe(2);
+  });
+
   it('reconhece o mesmo posto no mapa e na ANP', () => {
     const anp = { f: 'POSTO TREVO', r: 'AUTO POSTO TREVO LTDA', b: 'IPIRANGA', e: 'AVENIDA AFONSO PENA, 1500' };
     expect(matchScore({ name: 'Posto Trevo', brand: 'Ipiranga', street: 'Avenida Afonso Pena', number: '1500' }, anp)).toBeGreaterThan(1);

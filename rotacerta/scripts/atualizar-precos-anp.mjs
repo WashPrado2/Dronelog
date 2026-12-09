@@ -121,12 +121,19 @@ const round = (n) => Math.round(n * 1000) / 1000;
 
 /** Agrega por posto, município, estado e Brasil. */
 export function aggregate(rows, municipios) {
-  const ibgeOf = new Map(municipios.dados.map(([ibge, nome, uf, lat, lon]) => [`${norm(nome)}|${uf}`, { ibge, nome, uf, lat, lon }]));
+  const ibgeOf = new Map();
+  for (const [ibge, nome, uf, lat, lon] of municipios.dados) {
+    const v = { ibge, nome, uf, lat, lon };
+    ibgeOf.set(`${norm(nome)}|${uf}`, v);
+    // sem espaços: "SANT ANA DO LIVRAMENTO" (IBGE) = "SANTANA DO LIVRAMENTO" (ANP); "D OESTE" = "DOESTE"
+    const compact = `${norm(nome).replace(/ /g, '')}|${uf}`;
+    if (!ibgeOf.has(compact)) ibgeOf.set(compact, v);
+  }
   const semDono = new Set();
   const postos = new Map();
   let dmin = null, dmax = null;
   for (const r of rows) {
-    const m = ibgeOf.get(`${r.municipio}|${r.uf}`) || ibgeOf.get(`${r.municipio.replace(/ D /g, ' D')}|${r.uf}`);
+    const m = ibgeOf.get(`${r.municipio}|${r.uf}`) || ibgeOf.get(`${r.municipio.replace(/ /g, '')}|${r.uf}`);
     if (!m) { semDono.add(`${r.municipio}-${r.uf}`); continue; }
     if (r.data) { if (!dmin || r.data < dmin) dmin = r.data; if (!dmax || r.data > dmax) dmax = r.data; }
     const key = r.cnpj || `${r.razao}|${r.endereco}`;

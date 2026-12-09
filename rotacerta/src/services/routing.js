@@ -82,6 +82,13 @@ export function normalizeOsrm(r, { userWaypoints = 0 } = {}) {
         if (prev) { prev.distance += s.distance; prev.duration += s.duration; }
         return;
       }
+      const prevStep = steps[steps.length - 1];
+      if ((type === 'exit roundabout' || type === 'exit rotary') && prevStep && /^(roundabout|rotary)/.test(prevStep.type || '')) {
+        // "saia da rotatória" logo depois de "na rotatória, pegue a 2ª saída" é repetitivo: vira um passo só
+        prevStep.distance += s.distance;
+        prevStep.duration += s.duration;
+        return;
+      }
       const ins = osrmInstruction(s);
       steps.push({
         text: ins.text, icon: ins.icon, exit: ins.exit,

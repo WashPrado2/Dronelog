@@ -162,6 +162,7 @@ export default function App() {
       out[r.id] = {
         duration: adjustedDuration(r, vehicle), cost: trip.cost, liters: trip.liters, tripPrice: tp, trip,
         cameras: i.features ? i.features.cameras.length : undefined,
+        tolls: i.features ? i.features.tolls.length : undefined,
         badKm: i.features ? i.features.roadSegs.filter((s) => s.kind !== 'obra').reduce((a, s) => a + s.length, 0) / 1000 : 0,
       };
     }
@@ -171,7 +172,8 @@ export default function App() {
 
   // plano de abastecimento da rota selecionada
   const plan = useMemo(() => {
-    if (!sel || !selIns.features) return null;
+    // sem os postos do mapa (servidor fora do ar) o plano usa só os postos da pesquisa da ANP nas cidades do caminho
+    if (!sel || (!selIns.features && selIns.status !== 'error')) return null;
     const cons = consumption(vehicle, fuel);
     const s = summaries[sel.id];
     const kmPerL = s?.trip?.kmPerL || cons.highway;
@@ -198,7 +200,7 @@ export default function App() {
     p.cost = p.stops.reduce((a, x) => a + x.cost, 0);
     return p;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sel, selIns.features, selIns.stations, selIns.anpCities, vehicle, fuel, summaries]);
+  }, [sel, selIns.features, selIns.status, selIns.stations, selIns.anpCities, vehicle, fuel, summaries]);
 
   // ------------------------------------------------------------------ navegação
   const navTitle = dest?.title || 'destino';

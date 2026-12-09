@@ -35,6 +35,22 @@ describe('normalização de rotas OSRM', () => {
     expect(r.mainRoads[0]).toBe('BR-163');
     expect(r.geomDistance).toBeCloseTo(20000, -2);
   });
+  it('não repete "saia da rotatória" depois de "pegue a saída"', () => {
+    const pts = Array.from({ length: 4 }, (_, i) => destination([-54.6, -20.4], 0, i * 1000));
+    const r = normalizeOsrm({
+      geometry: { coordinates: pts }, distance: 3000, duration: 300,
+      legs: [{ steps: [
+        { maneuver: { type: 'depart', location: pts[0] }, name: 'Rua A', distance: 1000, duration: 100 },
+        { maneuver: { type: 'roundabout', exit: 2, modifier: 'straight', location: pts[1] }, name: 'Avenida B', distance: 300, duration: 30 },
+        { maneuver: { type: 'exit roundabout', modifier: 'straight', location: pts[1] }, name: 'Avenida B', distance: 1700, duration: 170 },
+        { maneuver: { type: 'arrive', location: pts[3] }, name: '', distance: 0, duration: 0 },
+      ] }],
+    });
+    expect(r.steps.map((s) => s.type)).toEqual(['depart', 'roundabout', 'arrive']);
+    expect(r.steps[1].distance).toBe(2000);
+    expect(r.steps[1].text).toMatch(/2ª saída/);
+  });
+
   it('mantém parada pedida pelo usuário', () => {
     const a = osrmLeg([-54.6, -20.4], 0, 10);
     const b = osrmLeg(a.pts[10], 0, 10);
