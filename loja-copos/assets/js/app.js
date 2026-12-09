@@ -317,6 +317,7 @@
 
   L.enviarParaLoja = function (opts) {
     L.copiaPorEmail(opts);
+    if (C.previa) { L.mostrarEnvioPrevia(opts.texto); return 'previa'; } // a prévia não manda nada de verdade
     var url = L.whatsappUrl(opts.texto);
     if (url) {
       var w = window.open(url, '_blank');
@@ -356,6 +357,17 @@
         L.toast('Mensagem copiada. Agora é só colar no Direct.');
       }, function () { $('.manual-text', d).select(); });
     });
+  };
+
+  /* Prévia para aprovação: mostra a mensagem que iria para a loja, sem abrir o WhatsApp */
+  L.mostrarEnvioPrevia = function (texto) {
+    L.dialog(
+      '<div class="dlg-head"><span class="dlg-icon">' + L.icon('chat') + '</span>' +
+      '<h2 class="dlg-title">Assim o pedido chega para a loja</h2>' +
+      '<p class="dlg-text">No site publicado, este passo abre o ' + (L.whatsappUrl() ? 'WhatsApp da loja' : 'Direct do Instagram') +
+      ' com a mensagem abaixo já escrita. Aqui é só a prévia: nada foi enviado.</p></div>' +
+      '<textarea class="field-input manual-text" rows="9" readonly>' + esc(texto) + '</textarea>'
+    );
   };
 
   /* ---------------------------------------------------------------

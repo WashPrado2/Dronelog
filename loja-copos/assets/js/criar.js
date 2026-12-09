@@ -578,14 +578,16 @@
       var dlg = L.dialog(
         '<div class="dlg-head"><span class="dlg-icon is-success">' + L.icon('check') + '</span>' +
         '<h2 class="dlg-title">Ideia enviada!</h2>' +
-        '<p class="dlg-text">' + (channel === 'whatsapp'
+        '<p class="dlg-text">' + (channel === 'previa'
+          ? 'No site publicado, o WhatsApp da loja abre com a ideia completa. A cliente toca em enviar e, na mesma conversa, manda a prévia' + (imagens.length ? ' e as imagens de referência' : '') + '.'
+          : channel === 'whatsapp'
           ? 'Abrimos o WhatsApp com a sua ideia completa. <strong>Toque em enviar</strong> e, na mesma conversa, mande a prévia' + (imagens.length ? ' e as suas imagens de referência' : '') + '.'
           : 'Envie a mensagem no Direct do Instagram junto com a prévia' + (imagens.length ? ' e as suas imagens de referência' : '') + '.') + '</p>' +
         '<span class="code-chip">' + L.icon('sparkle') + 'Código ' + code + '</span></div>' +
         '<div class="dlg-actions">' +
         '<button type="button" class="btn btn-dark" data-share>' + L.icon('share') + '<span>Compartilhar prévia</span></button>' +
         '<button type="button" class="btn btn-ghost" data-save>' + L.icon('download') + '<span>Baixar prévia</span></button>' +
-        (L.whatsappUrl(texto) ? '<a class="btn btn-link" href="' + L.whatsappUrl(texto) + '" target="_blank" rel="noopener">Abrir o WhatsApp de novo</a>'
+        (!C.previa && L.whatsappUrl(texto) ? '<a class="btn btn-link" href="' + L.whatsappUrl(texto) + '" target="_blank" rel="noopener">Abrir o WhatsApp de novo</a>'
           : '<button type="button" class="btn btn-link" data-msg>Ver a mensagem para copiar</button>') +
         '</div>', { cls: 'dlg-success' });
       var file = null;
@@ -601,10 +603,10 @@
         if (file) { download(file, 'meu-copo-' + code + '.png'); L.toast('Prévia salva no seu aparelho.'); }
       });
       var msg = U.$('[data-msg]', dlg);
-      if (msg) msg.addEventListener('click', function () { dlg.close(); L.mostrarEnvioManual(texto); });
+      if (msg) msg.addEventListener('click', function () { dlg.close(); (C.previa ? L.mostrarEnvioPrevia : L.mostrarEnvioManual)(texto); });
     };
     /* Sem WhatsApp configurado, primeiro mostramos a mensagem para copiar */
-    if (channel === 'manual') {
+    if (channel === 'manual' || channel === 'previa') {
       var manual = U.$('dialog.dlg:last-of-type');
       if (manual) manual.addEventListener('close', show, { once: true }); else show();
     } else show();

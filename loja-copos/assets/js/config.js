@@ -27,7 +27,7 @@ LOJA.config = {
     // WhatsApp que recebe os pedidos: DDI + DDD + número, só dígitos.
     // Ex.: '5561999998888'. Enquanto estiver vazio, o site oferece
     // copiar o pedido e enviar pelo Direct do Instagram.
-    whatsapp: '',
+    whatsapp: '5563981336151', // (63) 98133-6151
     email: '' // opcional, aparece no rodapé
   },
 

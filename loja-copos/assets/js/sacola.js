@@ -562,11 +562,13 @@
   function showSuccess(code, texto, channel) {
     U.$('#checkout-title').textContent = 'Pedido enviado!';
     U.$('#checkout-lead').hidden = true;
-    var wa = L.whatsappUrl(texto);
+    var wa = C.previa ? null : L.whatsappUrl(texto);
     root.innerHTML = '<div class="success">' +
       '<span class="dlg-icon is-success">' + L.icon('check') + '</span>' +
       '<h2 style="font-size:clamp(1.8rem,3.4vw,2.4rem);margin:6px 0 10px">Obrigada pelo seu pedido!</h2>' +
-      '<p>' + (channel === 'whatsapp'
+      '<p>' + (channel === 'previa'
+        ? 'No site publicado, o WhatsApp da loja abre com o pedido completo e a cliente só toca em enviar para que a artista receba e confirme.'
+        : channel === 'whatsapp'
         ? 'Abrimos o WhatsApp com o seu pedido completo. <strong>Toque em enviar</strong> na conversa para que a artista receba e confirme com você.'
         : 'Copie a mensagem do pedido e envie no Direct do Instagram <strong>@' + U.esc(C.marca.instagram) + '</strong>. A artista confirma tudo com você por lá.') + '</p>' +
       '<span class="code-chip">' + L.icon('sparkle') + 'Código ' + code + '</span>' +
@@ -574,7 +576,7 @@
       (wa ? '<a class="btn btn-dark" href="' + wa + '" target="_blank" rel="noopener">' + L.icon('whatsapp') + 'Abrir o WhatsApp de novo</a>' : '<button type="button" class="btn btn-dark" id="resend">' + L.icon('copy') + 'Ver mensagem do pedido</button>') +
       '<a class="btn btn-ghost" href="index.html">Voltar para a loja</a></div></div>';
     var rs = U.$('#resend');
-    if (rs) rs.addEventListener('click', function () { L.mostrarEnvioManual(texto); });
+    if (rs) rs.addEventListener('click', function () { (C.previa ? L.mostrarEnvioPrevia : L.mostrarEnvioManual)(texto); });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 

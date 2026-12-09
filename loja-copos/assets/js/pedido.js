@@ -34,7 +34,7 @@
   }
 
   function botaoAviso(texto) {
-    var wa = L.whatsappUrl(texto);
+    var wa = C.previa ? null : L.whatsappUrl(texto);
     return wa
       ? '<a class="btn btn-dark" href="' + wa + '" target="_blank" rel="noopener">' + L.icon('whatsapp') + 'Avisar a artista</a>'
       : '<button type="button" class="btn btn-dark" data-msg>' + L.icon('chat') + 'Avisar a artista</button>';
@@ -82,7 +82,7 @@
     var rl = U.$('[data-reload]', root);
     if (rl) rl.addEventListener('click', function () { location.reload(); });
     var bm = U.$('[data-msg]', root);
-    if (bm) bm.addEventListener('click', function () { L.mostrarEnvioManual(texto); });
+    if (bm) bm.addEventListener('click', function () { (C.previa ? L.mostrarEnvioPrevia : L.mostrarEnvioManual)(texto); });
 
     /* Pedido feito: esvazia a sacola (exceto quando o pagamento falhou) */
     if (st === 'approved' || st === 'pending' || st === 'in_process' || st === 'authorized') {

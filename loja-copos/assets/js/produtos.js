@@ -86,12 +86,11 @@ LOJA.produtos = [
     resumo: 'BTS em letras grandes, fotos do grupo e glitter vermelho.',
     descricao: 'Para quem é ARMY de coração. Na frente, “BTS” em letras grandes com “ARMY”. Na lateral, a arte “BTS World Tour Arirang” com os rostos dos integrantes marcados por estrelinhas vermelhas. No verso, a foto do grupo. Glitter vermelho e holográfico flutuando entre as paredes: é só virar o copo para tudo girar. Tampa de cubos de gelo com glitter prateado.',
     imagens: [
-      'assets/img/produtos/bts-frente.jpg',
-      'assets/img/produtos/bts-lado.jpg',
-      'assets/img/produtos/bts-verso.jpg',
-      'assets/img/produtos/bts-tampa.jpg'
+      'assets/img/produtos/bts-army-grupo.jpg',
+      'assets/img/produtos/bts-army-world-tour.jpg',
+      'assets/img/produtos/bts-army-tampa.jpg'
     ],
-    legendas: ['Frente', 'Lado', 'Verso', 'Tampa'],
+    legendas: ['Foto do grupo', 'BTS World Tour Arirang', 'Tampa'],
     estoque: 1,
     encomenda: true,
     destaque: true
