@@ -7,6 +7,9 @@ import ReportSheet from './components/ReportSheet.jsx';
 import PoiSheet from './components/PoiSheet.jsx';
 import Settings from './components/Settings.jsx';
 import LayerSheet from './components/LayerSheet.jsx';
+import HomePanel from './components/HomePanel.jsx';
+import { LogoMark } from './components/Brand.jsx';
+import { UiIcon } from './components/UiIcons.jsx';
 import Resumo from './components/tabs/Resumo.jsx';
 import Combustivel from './components/tabs/Combustivel.jsx';
 import Postos from './components/tabs/Postos.jsx';
@@ -436,8 +439,8 @@ export default function App() {
         <div className="top">
           {mode === 'explore' && !plannerOpen ? (
             <div className="search-card">
-              <PlaceInput placeholder="Para onde vamos?" icon="🔎" value={dest} near={myCoord} recents={recents} onSelect={chooseDest} />
-              <button className="icon-btn" onClick={() => setModal('settings')} title="Ajustes">⚙️</button>
+              <PlaceInput placeholder="Para onde vamos?" icon={<LogoMark size={30} />} value={dest} near={myCoord} recents={recents} onSelect={chooseDest} />
+              <button className="icon-btn" onClick={() => setModal('settings')} title="Ajustes"><UiIcon name="gear" /></button>
             </div>
           ) : (
             <div className="planner">
@@ -446,7 +449,7 @@ export default function App() {
                   recents={recents} extraOptions={myLocOption}
                   onSelect={(p) => { const o = p.me ? null : p; setOrigin(o); replan(p.coord); }}
                   onClear={() => setOrigin(null)} />
-                <button className="icon-btn" title="Inverter" onClick={() => { if (!dest) return; const o = origin || (myCoord ? { title: 'Sua localização', coord: myCoord } : null); if (!o) return; setOrigin(dest); setDest(o); calc(dest.coord, o, [...stops].reverse()); }}>⇅</button>
+                <button className="icon-btn" title="Inverter" onClick={() => { if (!dest) return; const o = origin || (myCoord ? { title: 'Sua localização', coord: myCoord } : null); if (!o) return; setOrigin(dest); setDest(o); calc(dest.coord, o, [...stops].reverse()); }}><UiIcon name="swap" size={20} /></button>
               </div>
               {stops.map((s, i) => (
                 <div className="pl-row" key={i}>
@@ -471,13 +474,23 @@ export default function App() {
         </div>
       )}
 
-      {mode !== 'nav' && (
-        <div className={'fabs' + (mode === 'routes' ? ' with-sheet ' + sheet : '')}>
-          <button className="fab" onClick={() => setModal('layers')} title="Camadas">🗂️</button>
-          <button className="fab" onClick={locate} title="Minha localização">🎯</button>
-          <button className="fab report" onClick={() => setModal('report')} title="Informar alerta">⚠️</button>
-        </div>
-      )}
+      {mode !== 'nav' && (() => {
+        const fabs = (
+          <div className={'fabs' + (mode === 'routes' ? ' with-sheet ' + sheet : ' inline')}>
+            <button className="fab" onClick={() => setModal('layers')} title="Tipo de mapa e camadas"><UiIcon name="layers" /></button>
+            <button className="fab" onClick={locate} title="Minha localização"><UiIcon name="locate" /></button>
+            <button className="fab report" onClick={() => setModal('report')} title="Informar alerta"><UiIcon name="alert" /></button>
+          </div>
+        );
+        if (mode !== 'explore') return fabs;
+        return (
+          <div className="explore-bottom">
+            {fabs}
+            <HomePanel db={db} anp={anp} coord={myCoord} fuel={fuel} recents={recents} onPick={chooseDest}
+              collapsed={!!settings.homeCollapsed} onToggle={() => setSettings({ ...settings, homeCollapsed: !settings.homeCollapsed })} />
+          </div>
+        );
+      })()}
 
       {mode === 'routes' && sel && tabCtx && (
         <div className={'sheet ' + sheet}>

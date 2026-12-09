@@ -1,3 +1,4 @@
+import { UiIcon } from './UiIcons.jsx';
 import { ManeuverIcon } from './Icons.jsx';
 import { fmtDist, fmtDuration, fmtClock, fmtPrice } from '../lib/format.js';
 import { REPORT_TYPES } from '../services/reports.js';
@@ -48,10 +49,10 @@ export default function NavHUD({ nav, destTitle, onEnd, onReport, onToggleVoice,
       </div>
 
       <div className="nav-fabs">
-        <button className="fab" onClick={onToggleVoice} title="Voz">{voice ? '🔊' : '🔇'}</button>
-        <button className="fab" onClick={onToggleNorth} title="Orientação">{northUp ? 'N' : '🧭'}</button>
-        <button className="fab" onClick={onOverview} title="Ver rota inteira">🗺️</button>
-        <button className="fab report" onClick={onReport} title="Informar alerta">⚠️</button>
+        <button className="fab" onClick={onToggleVoice} title="Voz"><UiIcon name={voice ? 'volume' : 'mute'} /></button>
+        <button className="fab" onClick={onToggleNorth} title="Orientação">{northUp ? <b>N</b> : <UiIcon name="compass" />}</button>
+        <button className="fab" onClick={onOverview} title="Ver rota inteira"><UiIcon name="route" /></button>
+        <button className="fab report" onClick={onReport} title="Informar alerta"><UiIcon name="alert" /></button>
       </div>
       {!follow ? <button className="recenter" onClick={onRecenter}>◎ Recentralizar</button> : null}
 
@@ -60,7 +61,7 @@ export default function NavHUD({ nav, destTitle, onEnd, onReport, onToggleVoice,
           <div className="next-station">⛽ {nextStation.name} · <b>{nextStation.price ? fmtPrice(nextStation.price) : ''}</b> {fuelLabel} · em {fmtDist(nextStation.dist)}</div>
         ) : null}
         <div className="nb-row">
-          <button className="nb-end" onClick={onEnd}>✕</button>
+          <button className="nb-end" onClick={onEnd} aria-label="Encerrar navegação"><UiIcon name="close" size={24} stroke={2.6} /></button>
           <div className="nb-info">
             <b className="nb-eta">{fmtClock(eta)}</b>
             <span>{fmtDuration(remainingTime)} · {fmtDist(remaining)}</span>

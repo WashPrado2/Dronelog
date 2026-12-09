@@ -1,6 +1,6 @@
-# RotaCerta — GPS completo para viagens
+# Estradeiro — seu parceiro de estrada
 
-Aplicativo de GPS (estilo Waze / Google Maps) feito para quem pega estrada. Você digita o destino
+Aplicativo de GPS feito para quem pega estrada no Brasil. Você digita o destino
 (ex.: **Campo Grande → Palmas**) e ele mostra:
 
 - **As 3 melhores rotas** lado a lado: tempo, distância, pedágio, radares, trechos ruins e **custo de combustível** de cada uma.
@@ -19,16 +19,20 @@ Funciona no navegador do celular e pode ser **instalado como aplicativo** (PWA),
 ## Como publicar (Vercel) — passo a passo
 
 **Teste rápido:** os projetos do Vercel que já estão ligados a este repositório montam o app sozinhos
-a cada envio (o arquivo `vercel.json` na raiz diz para construir a pasta `rotacerta`). O link aparece
+a cada envio (o arquivo `vercel.json` na raiz diz para construir a pasta `estradeiro`). O link aparece
 no GitHub, ao lado do último commit (ícone ✓ → *Details*).
+
+> Os links de teste (*Preview*) do Vercel pedem login por padrão. Para abrir no celular sem login:
+> Vercel → projeto **dronelog** → **Settings → Deployment Protection** → em **Vercel Authentication**
+> escolha **Disabled** → **Save**.
 
 **Endereço próprio e fixo** (recomendado):
 
 1. Entre em <https://vercel.com> com sua conta do GitHub.
 2. **Add New → Project** e escolha o repositório **Dronelog**.
-3. Em **Root Directory**, clique em *Edit* e selecione a pasta **`rotacerta`**.
+3. Em **Root Directory**, clique em *Edit* e selecione a pasta **`estradeiro`**.
 4. O Vercel reconhece sozinho que é **Vite** (Build Command `npm run build`, Output `dist`). Clique em **Deploy**.
-5. Pronto: você recebe um endereço tipo `rotacerta.vercel.app`.
+5. Pronto: você recebe um endereço tipo `estradeiro.vercel.app`.
 
 > Se quiser publicar a partir desta branch antes de juntar na principal, escolha a branch
 > `claude/great-ritchie-urusnr` em *Settings → Git → Production Branch* (ou use o link de *Preview* que o Vercel cria).
@@ -50,13 +54,13 @@ e atualiza o app sozinha:
 1. No GitHub, abra o repositório → aba **Actions**.
 2. Se aparecer um aviso, clique em **I understand my workflows, go ahead and enable them**.
 3. Escolha **Atualizar preços ANP** → **Run workflow** (para já baixar a primeira vez).
-4. Em alguns minutos aparecem os arquivos em `rotacerta/public/data/anp/` e o Vercel publica de novo sozinho.
+4. Em alguns minutos aparecem os arquivos em `estradeiro/public/data/anp/` e o Vercel publica de novo sozinho.
 
 > O app já vem com a pesquisa da semana de **30/11 a 04/12/2026** (4.469 postos em 389 cidades).
 > A automação só roda a partir da branch principal do repositório; sem ela os preços ficam parados nessa semana.
 > Para cidades sem pesquisa da ANP o app usa a média do estado, e você pode digitar o preço que viu no posto.
 
-Também dá para rodar no computador: `cd rotacerta && npm install && npm run atualizar-precos`.
+Também dá para rodar no computador: `cd estradeiro && npm install && npm run atualizar-precos`.
 
 ---
 
@@ -102,7 +106,7 @@ Sem o Supabase, os alertas que você marca ficam salvos **só no seu aparelho**.
 ## Para quem for mexer no código
 
 ```bash
-cd rotacerta
+cd estradeiro
 npm install
 npm run dev        # abre em http://localhost:5173
 npm test           # testes automáticos

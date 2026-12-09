@@ -92,22 +92,22 @@ function drawUser(nav) {
     ctx.lineTo(r, s - 13);
     ctx.lineTo(7, s - 5);
     ctx.closePath();
-    ctx.fillStyle = '#1a73e8';
+    ctx.fillStyle = '#16181d';
     ctx.shadowColor = 'rgba(0,0,0,.35)';
     ctx.shadowBlur = 4;
     ctx.fill();
     ctx.shadowBlur = 0;
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#ffc21a';
     ctx.stroke();
   } else {
     ctx.beginPath();
     ctx.arc(r, r, r - 2, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(26,115,232,.18)';
+    ctx.fillStyle = 'rgba(255,138,31,.2)';
     ctx.fill();
     ctx.beginPath();
     ctx.arc(r, r, 8, 0, Math.PI * 2);
-    ctx.fillStyle = '#1a73e8';
+    ctx.fillStyle = '#ff8a1f';
     ctx.fill();
     ctx.lineWidth = 3;
     ctx.strokeStyle = '#fff';
@@ -118,7 +118,7 @@ function drawUser(nav) {
     ctx.lineTo(r + 5, 8);
     ctx.lineTo(r - 5, 8);
     ctx.closePath();
-    ctx.fillStyle = '#1a73e8';
+    ctx.fillStyle = '#ff8a1f';
     ctx.fill();
   }
   return c;

@@ -1,9 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "cd rotacerta && npm ci",
-  "buildCommand": "cd rotacerta && npm run build",
-  "outputDirectory": "rotacerta/dist",
+  "installCommand": "cd estradeiro && npm ci",
+  "buildCommand": "cd estradeiro && npm run build",
+  "outputDirectory": "estradeiro/dist",
   "headers": [
     { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
   ]

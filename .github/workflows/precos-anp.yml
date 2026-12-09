@@ -1,4 +1,4 @@
-# Atualiza toda semana os preços de combustível (ANP) usados pelo app RotaCerta.
+# Atualiza toda semana os preços de combustível (ANP) usados pelo app Estradeiro.
 # Também pode ser rodado na mão: aba "Actions" → "Atualizar preços ANP" → "Run workflow".
 name: Atualizar preços ANP
 
@@ -15,14 +15,14 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: rotacerta
+        working-directory: estradeiro
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: rotacerta/package-lock.json
+          cache-dependency-path: estradeiro/package-lock.json
       - run: npm ci
       - run: node scripts/atualizar-precos-anp.mjs
       - name: Salvar se mudou

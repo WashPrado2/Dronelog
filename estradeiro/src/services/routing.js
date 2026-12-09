@@ -290,7 +290,7 @@ export function labelRoutes(routes) {
     if (r === shortest && routes.length > 1) r.tags.push('Mais curta');
     if (anyToll && !r.hasToll) r.tags.push('Sem pedágio');
     r.label = r.tags[0] || `Alternativa ${i}`;
-    r.color = ['#1a73e8', '#7b3fe4', '#0b9e6f'][i] || '#555';
+    r.color = ['#ff9f1a', '#18b4d8', '#e8508a'][i] || '#8b93a1';
   });
   return routes;
 }

@@ -23,7 +23,7 @@ function priceColor(p, sorted) {
 export function buildMapData({ routes, selectedId, navigating, insights, fuel, show, origin, destination, stops, plan }) {
   const sel = routes.find((r) => r.id === selectedId);
   const visible = navigating ? (sel ? [sel] : []) : routes;
-  const routeFeatures = visible.map((r) => line(r.coords, { id: r.id, sel: r.id === selectedId, z: r.id === selectedId ? 2 : 1, color: r.color || '#1a73e8' }));
+  const routeFeatures = visible.map((r) => line(r.coords, { id: r.id, sel: r.id === selectedId, z: r.id === selectedId ? 2 : 1, color: r.color || '#ff9f1a' }));
 
   const segs = [];
   const points = [];
@@ -45,7 +45,7 @@ export function buildMapData({ routes, selectedId, navigating, insights, fuel, s
         const exact = isExactPrice(s.priceSource?.[fuel]);
         const label = price ? (exact ? '' : '~') + fmtPriceShort(price) : '';
         const inPlan = planIds.has(s.id);
-        const color = inPlan ? '#1a73e8' : price ? priceColor(price, exactPrices) : '#64748b';
+        const color = inPlan ? '#1d1f26' : price ? priceColor(price, exactPrices) : '#64748b';
         points.push(pt(s.coord, {
           id: s.id, kind: 'station', grp: inPlan ? 'top' : 'mid',
           icon: poiIcon(inPlan ? '⛽' : '⛽', color, inPlan ? `★ ${label}` : label),

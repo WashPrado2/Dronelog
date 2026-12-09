@@ -54,7 +54,7 @@ function installOverlays(map, opts) {
     id: 'rc-route-casing', type: 'line', source: 'rc-routes',
     layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'z'] },
     paint: {
-      'line-color': ['case', ['get', 'sel'], '#0b3d91', '#5b6b80'],
+      'line-color': ['case', ['get', 'sel'], '#2a1608', '#6b7480'],
       'line-width': ['interpolate', ['linear'], ['zoom'], 4, ['case', ['get', 'sel'], 7, 5], 15, ['case', ['get', 'sel'], 16, 11]],
     },
   }, firstSymbol);
@@ -62,7 +62,7 @@ function installOverlays(map, opts) {
     id: 'rc-route', type: 'line', source: 'rc-routes',
     layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'z'] },
     paint: {
-      'line-color': ['case', ['get', 'sel'], ['get', 'color'], '#b7c7dd'],
+      'line-color': ['case', ['get', 'sel'], ['get', 'color'], '#aeb6c2'],
       'line-width': ['interpolate', ['linear'], ['zoom'], 4, ['case', ['get', 'sel'], 4.5, 3], 15, ['case', ['get', 'sel'], 11, 7]],
     },
   }, firstSymbol);
