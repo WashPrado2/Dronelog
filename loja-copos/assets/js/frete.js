@@ -150,7 +150,7 @@
       return (a === b ? a : a + ' a ' + b) + (b === 1 ? ' dia útil' : ' dias úteis');
     },
     /* Data estimada de entrega: data em que o pedido sai + prazo máximo de transporte */
-    chegaAte: function (o, saida) { return U.addBusinessDays(o.prazo[1], saida); },
+    chegaAte: function (o, saida) { return U.addBusinessDays(o.prazo[1], saida, true); },
 
     /* Cálculos puros, usados também pelo servidor de pagamento */
     _calc: { opcaoLocal: opcaoLocal, opcaoTabela: opcaoTabela, ajustarCotacao: ajustarCotacao, aplicarGratis: aplicarGratis, round2: round2 }

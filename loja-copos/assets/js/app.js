@@ -24,21 +24,30 @@
   }
   function pad(n) { return String(n).padStart(2, '0'); }
   function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
-  function isWorkday(d) {
+  /* Pausa nos envios (config.js → pausa): dias sem produção nem postagem */
+  function emPausa(d) {
+    var p = C.pausa || {}, k = ymd(d);
+    return !!(p.inicio && p.fim && k >= p.inicio && k <= p.fim);
+  }
+  /* transporte = true: conta os dias dos Correios, que seguem andando
+     nos dias sem produção e na pausa da loja (só fins de semana e feriados param) */
+  function isWorkday(d, transporte) {
     var dow = d.getDay();
     if (dow === 0 || dow === 6) return false;
     var md = pad(d.getMonth() + 1) + '-' + pad(d.getDate());
     if ((C.feriados || []).indexOf(md) > -1) return false;
+    if (transporte) return true;
     if ((C.diasSemProducao || []).indexOf(ymd(d)) > -1) return false;
+    if (emPausa(d)) return false;
     return true;
   }
-  function addBusinessDays(n, from) {
+  function addBusinessDays(n, from, transporte) {
     var d = new Date(from || Date.now());
     d.setHours(12, 0, 0, 0);
     var added = 0;
     while (added < n) {
       d.setDate(d.getDate() + 1);
-      if (isWorkday(d)) added++;
+      if (isWorkday(d, transporte)) added++;
     }
     return d;
   }
@@ -88,6 +97,14 @@
     fmtPhone: fmtPhone, genCode: genCode, store: store
   };
   L.fmtBRL = function (v) { return BRL.format(v); };
+
+  /* Faixa do topo: durante a pausa nos envios (e antes dela), mostra o aviso
+     da pausa, se houver um; depois do último dia, volta à faixa normal */
+  function faixaTopo() {
+    var p = C.pausa || {};
+    if (p.aviso && p.fim && ymd(new Date()) <= p.fim) return p.aviso;
+    return C.aviso;
+  }
 
   /* Datas previstas usadas em todo o site */
   L.datas = {
@@ -458,7 +475,7 @@
       return '<a href="' + n.href + '"' + (n.id === page ? ' aria-current="page"' : '') + '>' + n.label + '</a>';
     }).join('');
     mount.outerHTML =
-      (C.aviso ? '<div class="announce"><div class="container">' + L.icon('sparkle') + '<span>' + esc(C.aviso) + '</span></div></div>' : '') +
+      (faixaTopo() ? '<div class="announce"><div class="container">' + L.icon('sparkle') + '<span>' + esc(faixaTopo()) + '</span></div></div>' : '') +
       '<header class="site-header" id="topo">' +
       '<div class="container header-inner">' + logo() +
       '<nav class="main-nav" aria-label="Principal">' + links + '</nav>' +

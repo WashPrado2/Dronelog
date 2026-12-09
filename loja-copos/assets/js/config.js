@@ -160,6 +160,24 @@ LOJA.config = {
   // Faixa no topo do site (deixe '' para esconder)
   aviso: 'Encomendas de Natal abertas · Pronta entrega com envio em até 2 dias úteis',
 
+  /* ---------------------------------------------------------------
+     PAUSA NOS ENVIOS (viagem, férias, recesso)
+     De 'inicio' a 'fim' (os dois dias incluídos) não há produção nem
+     postagem: as datas de envio e de chegada mostradas no site, no
+     "Crie seu copo" e na mensagem do pedido já pulam esses dias. O site
+     continua recebendo pedidos normalmente e não fala em viagem.
+     Depois do dia 'fim', tudo volta ao normal sozinho.
+     aviso: texto opcional para a faixa do topo até o fim da pausa,
+       ex.: 'Recesso de fim de ano: envios de 19 a 27/12 voltam no dia 28/12'.
+       Deixe '' para não mostrar nada (só as datas mudam).
+     Para desligar a pausa: inicio: '' e fim: ''.
+     --------------------------------------------------------------- */
+  pausa: {
+    inicio: '2026-12-19',
+    fim: '2026-12-27',
+    aviso: ''
+  },
+
   // Feriados nacionais fixos (MM-DD) e datas extras (AAAA-MM-DD) sem produção
   feriados: ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'],
   diasSemProducao: ['2026-12-24', '2026-12-31'],
