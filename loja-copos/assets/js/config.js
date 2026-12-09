@@ -31,9 +31,19 @@ LOJA.config = {
     email: '' // opcional, aparece no rodapé
   },
 
-  // Opcional: endereço de um serviço de formulários (ex.: Formspree,
-  // https://formspree.io) para receber também uma cópia de cada pedido
-  // por e-mail. Ex.: 'https://formspree.io/f/abcdwxyz'
+  /* ---------------------------------------------------------------
+     AVISO DE PEDIDO POR E-MAIL
+     Cada pedido, ideia do "Crie seu copo" e pagamento aprovado no site
+     chega também neste e-mail (serviço gratuito FormSubmit, sem cadastro).
+     ⚠️ Na PRIMEIRA vez, chega um e-mail da FormSubmit pedindo para
+     confirmar: é só clicar em "Activate Form". Depois disso, todos chegam.
+     Dica: o e-mail de confirmação traz um código que pode ficar aqui no
+     lugar do endereço, para escondê-lo de robôs de spam.
+     --------------------------------------------------------------- */
+  emailPedidos: 'orbeiapersonalizados@outlook.com',
+
+  // Avançado (opcional): usar outro serviço de formulários no lugar do
+  // FormSubmit, ex.: 'https://formspree.io/f/abcdwxyz'
   formEndpoint: '',
 
   precos: {

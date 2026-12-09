@@ -104,7 +104,7 @@ no navegador, o valor cobrado é sempre o certo.
    O `netlify.toml` já liga `/api/pagamento` e `/api/mp-webhook` às funções. É preciso endereço `https://`.
 4. Na Netlify, em **Site configuration → Environment variables**, crie `MP_ACCESS_TOKEN` com o token do passo 2
    e faça um novo deploy. A opção "Pagar agora no site" aparece sozinha.
-5. **Aviso de pagamento aprovado por e-mail:** configure o `formEndpoint` (veja "Receber uma cópia por e-mail").
+5. **Aviso de pagamento aprovado por e-mail:** já vai para o `emailPedidos` (veja "Aviso de cada pedido por e-mail").
    No painel do Mercado Pago, em **Suas integrações → aplicação → Webhooks**, cadastre a URL
    `https://SEU-DOMINIO/api/mp-webhook`, marque o evento **Pagamentos**, salve e copie a **assinatura secreta**
    para a variável `MP_WEBHOOK_SECRET` na Netlify (assim o site só aceita avisos verdadeiros do Mercado Pago).
@@ -172,7 +172,8 @@ Tudo fica em `assets/js/produtos.js`. Cada copo é um bloco:
   colecao: 'Natal',                   // vira filtro na pronta entrega
   resumo: 'Frase curta…',
   descricao: 'Texto completo…',
-  imagens: ['assets/img/produtos/grinch-vibes-1.jpg', 'assets/img/produtos/grinch-vibes-2.jpg'],
+  imagens: ['assets/img/produtos/grinch-vibes-frente.jpg', 'assets/img/produtos/grinch-vibes-verso.jpg'],
+  legendas: ['Frente', 'Verso'],      // opcional: o nome de cada foto na galeria
   estoque: 3,                         // unidades PRONTAS (0 = esgotado na pronta entrega)
   encomenda: true,                    // pode ser produzido sob encomenda?
   destaque: true                      // aparece na página inicial
@@ -180,13 +181,27 @@ Tudo fica em `assets/js/produtos.js`. Cada copo é um bloco:
 ```
 
 - Vendeu um copo pronto? Diminua o `estoque`. Com `0`, ele sai da pronta entrega e continua disponível sob encomenda.
-- Fotos: proporção **4:5** (ex.: 900×1125 px), em JPG, dentro de `assets/img/produtos/`.
+- Fotos: proporção **4:5** (ex.: 900×1125 px), em JPG, dentro de `assets/img/produtos/`. A primeira é a capa;
+  as outras aparecem na galeria da página do copo, com o nome de `legendas` (Frente, Lado, Verso, Tampa…).
+  Ao trocar uma foto, use um nome de arquivo novo, para o navegador não mostrar a antiga guardada.
 
-## Receber uma cópia por e-mail (opcional)
+## Aviso de cada pedido por e-mail
 
-Crie um formulário grátis em [formspree.io](https://formspree.io) e cole o endereço em `formEndpoint` no
-`config.js`. Cada pedido e cada ideia do "Crie seu copo" também chegará no e-mail — e, com o Mercado Pago
-configurado, um e-mail **"PAGAMENTO APROVADO"** com os dados do pedido a cada pagamento confirmado.
+Cada pedido, cada ideia do "Crie seu copo" e, com o Mercado Pago configurado, cada **pagamento aprovado**
+chegam no e-mail de `emailPedidos` no `config.js` (hoje `orbeiapersonalizados@outlook.com`), em forma de
+tabela: código, itens, total, nome, WhatsApp, endereço, observações. Responder ao e-mail responde direto ao
+cliente, quando ele informou o e-mail dele. Usa o [FormSubmit](https://formsubmit.co), gratuito e sem cadastro.
+
+1. Depois de publicar, faça **um pedido de teste** no site.
+2. Chega um e-mail da FormSubmit pedindo confirmação: clique em **Activate Form**. Esse primeiro pedido serve
+   só para ativar; dali em diante, todos chegam. Se não aparecer, olhe em **Lixo eletrônico / Spam** e marque
+   como "não é spam".
+3. Opcional: o e-mail de confirmação traz um código aleatório. Colocado em `emailPedidos` no lugar do
+   endereço, ele esconde o e-mail de robôs de spam.
+
+O e-mail é uma cópia: o pedido continua chegando pelo WhatsApp (ou pelo Direct). Na prévia de demonstração,
+nenhum e-mail é enviado. Para usar outro serviço de formulários (ex.: Formspree), cole o endereço dele em
+`formEndpoint`.
 
 ## Publicar
 

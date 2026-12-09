@@ -27,8 +27,11 @@
   var modo = params.get('modo') === 'encomenda' && temEncomenda ? 'encomenda' : (temPronta ? 'pronta' : (temEncomenda ? 'encomenda' : null));
   var crumb = modo === 'encomenda' ? '<a href="encomenda.html">Sob encomenda</a>' : '<a href="pronta-entrega.html">Pronta entrega</a>';
 
+  /* Nome de cada foto (Frente, Verso, Tampa…), quando o catálogo informa */
+  var legenda = function (i) { return (p.legendas && p.legendas[i]) || 'Foto ' + (i + 1); };
+  var altFoto = function (i) { return p.nome + (p.imagens.length > 1 ? ' — ' + legenda(i).toLowerCase() : ''); };
   var thumbs = p.imagens.length > 1 ? '<div class="gallery-thumbs" role="tablist" aria-label="Fotos">' + p.imagens.map(function (src, i) {
-    return '<button type="button" role="tab" aria-label="Foto ' + (i + 1) + '" aria-current="' + (i === 0) + '" data-img="' + i + '"><img src="' + U.esc(src) + '" alt=""></button>';
+    return '<button type="button" role="tab" aria-label="' + U.esc(legenda(i)) + '" aria-current="' + (i === 0) + '" data-img="' + i + '"><img src="' + U.esc(src) + '" alt="" loading="' + (i ? 'lazy' : 'eager') + '"></button>';
   }).join('') + '</div>' : '';
 
   var stockText = p.estoque === 1 ? 'Última unidade' : p.estoque + ' disponíveis';
@@ -56,7 +59,7 @@
     '<nav class="breadcrumb" aria-label="Você está em"><a href="index.html">Início</a><span aria-hidden="true">/</span>' + crumb + '<span aria-hidden="true">/</span><span>' + U.esc(p.nome) + '</span></nav>' +
     '<div class="product">' +
     '<div class="gallery">' + thumbs +
-    '<div class="gallery-main"><img id="main-img" src="' + U.esc(p.imagens[0]) + '" alt="' + U.esc(p.nome) + '" width="900" height="1125"></div></div>' +
+    '<div class="gallery-main"><img id="main-img" src="' + U.esc(p.imagens[0]) + '" alt="' + U.esc(altFoto(0)) + '" width="900" height="1125">' + (p.legendas && p.imagens.length > 1 ? '<span class="gallery-tag" id="main-tag" aria-hidden="true">' + U.esc(legenda(0)) + '</span>' : '') + '</div></div>' +
     '<div class="p-info">' +
     '<p class="eyebrow">' + U.esc(p.colecao) + '</p>' +
     '<h1>' + U.esc(p.nome) + '</h1>' +
@@ -106,7 +109,11 @@
   root.addEventListener('click', function (e) {
     var t = e.target.closest('[data-img]');
     if (!t) return;
-    main.src = p.imagens[+t.getAttribute('data-img')];
+    var i = +t.getAttribute('data-img');
+    main.src = p.imagens[i];
+    main.alt = altFoto(i);
+    var tag = U.$('#main-tag');
+    if (tag) tag.textContent = legenda(i);
     U.$$('[data-img]', root).forEach(function (b) { b.setAttribute('aria-current', String(b === t)); });
   });
 

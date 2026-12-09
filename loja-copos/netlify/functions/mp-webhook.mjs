@@ -2,8 +2,8 @@
    AVISO DE PAGAMENTO — Webhook do Mercado Pago (/api/mp-webhook)
    O Mercado Pago chama este endereço quando um pagamento muda de
    situação. Quando o pagamento é APROVADO, a loja recebe um e-mail com
-   o pedido completo (endereço, nome na arte, presente…), pelo mesmo
-   formulário do Formspree configurado em formEndpoint no config.js.
+   o pedido completo (endereço, nome na arte, presente…), no endereço de
+   emailPedidos do config.js (ou pelo formEndpoint, se houver um).
    Assim a dona fica sabendo mesmo se o cliente fechar a página.
 
    Variáveis de ambiente:
@@ -12,7 +12,7 @@
                         Suas integrações → Webhooks → Configurar notificações
    ===================================================================== */
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { C, json, brl } from '../lib/loja.mjs';
+import { C, json, brl, emailEndpoint } from '../lib/loja.mjs';
 
 function assinaturaValida(req, dataId, secret) {
   const xs = req.headers.get('x-signature') || '';
@@ -41,27 +41,36 @@ export default async (req) => {
   const r = await fetch(`https://api.mercadopago.com/v1/payments/${id}`, { headers: { Authorization: `Bearer ${process.env.MP_ACCESS_TOKEN}` } }).catch(() => null);
   if (!r || !r.ok) return json(500, { erro: 'Falha ao consultar o pagamento.' }); // o Mercado Pago tenta de novo
   const p = await r.json();
-  if (p.status !== 'approved' || !C.formEndpoint) return json(200, { ok: true });
+  const destino = emailEndpoint();
+  if (p.status !== 'approved' || !destino) return json(200, { ok: true });
 
   const m = p.metadata || {};
+  const pedido = p.external_reference || m.pedido || '';
   const forma = p.payment_type_id === 'credit_card' ? `cartão de crédito em ${p.installments}x` : (p.payment_method_id === 'pix' ? 'Pix' : p.payment_method_id);
-  const mensagem = [
-    `PAGAMENTO APROVADO ✅ — Pedido ${p.external_reference || m.pedido || ''}`,
-    `Valor: ${brl(Number(p.transaction_amount) || 0)} (${forma}) · ID Mercado Pago ${p.id}`,
-    '',
-    `Itens: ${m.itens || '-'}`,
-    `Frete: ${m.frete || '-'}`,
-    `Presente: ${m.presente || 'não'}`,
-    '',
-    `Cliente: ${m.cliente || '-'} · WhatsApp ${m.whatsapp || '-'}${m.email ? ' · ' + m.email : ''}`,
-    `Entrega: ${m.entrega || '-'}`,
-    m.observacoes ? `Observações: ${m.observacoes}` : null
-  ].filter((x) => x !== null).join('\n');
+  const campos = {
+    _subject: `Pagamento aprovado ✅ — Pedido ${pedido} · ${C.marca.nomeCompleto}`,
+    _template: 'table',
+    _captcha: 'false',
+    Pedido: pedido,
+    Pagamento: `APROVADO — ${brl(Number(p.transaction_amount) || 0)} (${forma})`,
+    'ID Mercado Pago': String(p.id),
+    Itens: m.itens || '-',
+    Frete: m.frete || '-',
+    Presente: m.presente || 'não',
+    Nome: m.cliente || '-',
+    WhatsApp: m.whatsapp || '-',
+    'E-mail': m.email || '-',
+    Entrega: m.entrega || '-'
+  };
+  if (m.observacoes) campos['Observações'] = m.observacoes;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.email || '')) campos._replyto = m.email;
 
-  await fetch(C.formEndpoint, {
+  // O serviço de e-mail confere de qual site veio o aviso: o mesmo do formulário do site
+  const site = process.env.URL || url.origin;
+  await fetch(destino, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ _subject: `Pagamento aprovado — Pedido ${p.external_reference || ''}`, mensagem, pagamento_id: String(p.id), pedido: p.external_reference || '' })
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', Origin: site, Referer: site + '/' },
+    body: JSON.stringify(campos)
   }).catch(() => {});
   return json(200, { ok: true });
 };

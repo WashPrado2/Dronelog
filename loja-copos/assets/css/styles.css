@@ -191,6 +191,11 @@ p { margin: 0; }
 .hero-media { position: relative; }
 .hero-photo { border-radius: var(--radius-xl); overflow: hidden; box-shadow: var(--shadow-lg); aspect-ratio: 9 / 10; background: var(--bg-3); }
 .hero-photo img { width: 100%; height: 100%; object-fit: cover; }
+/* Dois copos lado a lado, um pouco desencontrados */
+.hero-photo.is-duo { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 100%; gap: 14px; background: none; box-shadow: none; border-radius: 0; overflow: visible; }
+.hero-photo.is-duo img { height: calc(100% - 32px); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); background: var(--bg-3); }
+.hero-photo.is-duo img:last-child { margin-top: 32px; }
+@media (max-width: 520px) { .hero-photo.is-duo { gap: 10px; } .hero-photo.is-duo img { height: calc(100% - 22px); border-radius: 20px; } .hero-photo.is-duo img:last-child { margin-top: 22px; } }
 .float-card { position: absolute; display: flex; align-items: center; gap: 12px; padding: 12px 16px 12px 12px; background: rgba(255, 248, 239, .94); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 18px; box-shadow: var(--shadow); font-size: .86rem; line-height: 1.3; }
 .float-card strong { display: block; font-size: .98rem; }
 .float-card .fc-icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); flex: none; }
@@ -212,6 +217,9 @@ p { margin: 0; }
   .float-card.fc-price { left: 10px; bottom: 14px; }
   .float-card.fc-made { right: 10px; top: 14px; }
 }
+/* Com duas fotos, o selo "Feito à mão" fica no alto, sem cobrir a tampa do segundo copo */
+.is-duo ~ .float-card.fc-made { top: -14px; }
+@media (max-width: 520px) { .is-duo ~ .float-card.fc-made { top: -10px; } }
 
 /* ---------- Caminhos (3 formas de comprar) ---------- */
 .paths { display: grid; gap: 18px; }
@@ -488,11 +496,15 @@ p { margin: 0; }
 .gallery-main { position: relative; aspect-ratio: 4 / 5; border-radius: var(--radius-xl); overflow: hidden; background: var(--bg-3); order: 1; }
 @media (min-width: 940px) { .gallery-main { order: 2; } }
 .gallery-main img { width: 100%; height: 100%; object-fit: cover; }
+.gallery-tag { position: absolute; left: 14px; bottom: 14px; padding: 5px 12px; border-radius: 99px; background: rgba(255, 248, 239, .92); color: var(--ink); font-size: .76rem; font-weight: 700; letter-spacing: .02em; box-shadow: var(--shadow-sm); pointer-events: none; }
 .gallery-thumbs { display: flex; gap: 10px; order: 2; }
 @media (min-width: 940px) { .gallery-thumbs { flex-direction: column; order: 1; } }
 .gallery-thumbs button { width: 76px; aspect-ratio: 4 / 5; padding: 0; border-radius: 12px; overflow: hidden; border: 2px solid transparent; background: var(--bg-3); opacity: .7; transition: all .2s; }
 .gallery-thumbs button[aria-current="true"] { border-color: var(--ink); opacity: 1; }
 .gallery-thumbs img { width: 100%; height: 100%; object-fit: cover; }
+/* Em telas estreitas, as miniaturas encolhem para caber todas na largura */
+.gallery > * { min-width: 0; }
+@media (max-width: 939px) { .gallery-thumbs button { flex: 0 1 76px; min-width: 0; } }
 
 .p-info h1 { font-size: clamp(2rem, 3.6vw, 3rem); margin-bottom: 14px; }
 .p-price { display: flex; align-items: baseline; gap: 12px; margin-bottom: 18px; }

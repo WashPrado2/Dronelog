@@ -239,17 +239,54 @@
 
   /* Abre o WhatsApp já com a mensagem. Se não houver número configurado,
      mostra a mensagem pronta para copiar e enviar pelo Instagram. */
-  /* Cópia do pedido por e-mail (opcional, via Formspree) */
+  /* Aviso de cada pedido por e-mail para a loja (FormSubmit, ou outro
+     serviço em formEndpoint). Uma prévia nunca envia. */
+  L.emailEndpoint = function () {
+    if (C.formEndpoint) return C.formEndpoint;
+    var e = String(C.emailPedidos || '').trim();
+    return e ? 'https://formsubmit.co/ajax/' + e : '';
+  };
+
+  /* Transforma a mensagem do pedido em campos ("Nome", "Itens"…), para o
+     e-mail chegar como uma tabela fácil de ler. */
+  L.camposDoPedido = function (texto) {
+    var campos = {}, atual = null;
+    String(texto || '').split('\n').forEach(function (linha, i) {
+      var l = linha.trim();
+      if (!l || i === 0) return;
+      var m = l.match(/^\*([^*]+?):?\*\s*(.*)$/);
+      if (m && /^(Pedido|Ideia) /.test(m[1])) return;
+      if (m && !/^[\s_]/.test(m[1])) { atual = m[1]; campos[atual] = m[2]; return; } // "_" é reservado ao serviço de e-mail
+      l = l.replace(/\*/g, '');
+      if (atual) campos[atual] = campos[atual] ? campos[atual] + '\n' + l : l;
+      else campos.Mensagem = (campos.Mensagem ? campos.Mensagem + '\n' : '') + l;
+    });
+    return campos;
+  };
+
   L.copiaPorEmail = function (opts) {
-    if (!C.formEndpoint || C.previa) return;
+    var url = L.emailEndpoint();
+    if (!url || C.previa) return;
+    var dados = opts.dados || {};
+    var cli = dados.cliente || {};
+    var corpo = {
+      _subject: opts.assunto + ' · ' + C.marca.nomeCompleto,
+      _template: 'table',
+      _captcha: 'false'
+    };
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cli.email || '')) corpo._replyto = cli.email;
+    corpo[dados.tipo === 'personalizado' ? 'Ideia' : 'Pedido'] = dados.codigo || '';
+    Object.assign(corpo, L.camposDoPedido(opts.texto));
+    if (corpo.Imagens) corpo.Imagens = corpo.Imagens.replace('vou enviar aqui na conversa', 'o cliente envia pela conversa (WhatsApp/Direct)');
+    if (dados.tipo === 'pedido-online') corpo.Pagamento = (corpo.Pagamento || 'no site, pelo Mercado Pago') + ' — aguardando a confirmação (quando for aprovado, chega outro e-mail)';
     try {
-      fetch(C.formEndpoint, {
+      fetch(url, {
         method: 'POST',
         keepalive: true,
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify(Object.assign({ _subject: opts.assunto, mensagem: opts.texto }, opts.dados || {}))
+        body: JSON.stringify(corpo)
       }).catch(function () {});
-    } catch (e) { /* cópia por e-mail é opcional */ }
+    } catch (e) { /* o pedido segue pelo WhatsApp/Instagram mesmo se o e-mail falhar */ }
   };
 
   /* Pagamento no site (Mercado Pago): só aparece se a função do servidor

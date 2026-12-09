@@ -23,6 +23,13 @@ export const prazoTexto = (o) => {
   return (a === b ? a : `${a} a ${b}`) + (b === 1 ? ' dia útil' : ' dias úteis');
 };
 
+/* Aviso por e-mail: o mesmo endereço que o site usa (config.js) */
+export const emailEndpoint = () => {
+  if (C.formEndpoint) return C.formEndpoint;
+  const e = String(C.emailPedidos || '').trim();
+  return e ? `https://formsubmit.co/ajax/${e}` : '';
+};
+
 export const json = (status, body) => new Response(JSON.stringify(body), {
   status,
   headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }

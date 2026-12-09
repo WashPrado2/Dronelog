@@ -520,7 +520,7 @@
       .then(function (j) {
         pedido.codigo = j.codigo; pedido.total = j.total;
         U.store('loja:pedido:v1', pedido);
-        L.copiaPorEmail({ assunto: 'Novo pedido ' + j.codigo + ' — aguardando pagamento no site', texto: texto, dados: { codigo: j.codigo, tipo: 'pedido-online', total: j.total } });
+        L.copiaPorEmail({ assunto: 'Novo pedido ' + j.codigo + ' — aguardando pagamento no site', texto: texto, dados: { codigo: j.codigo, tipo: 'pedido-online', cliente: d, total: j.total } });
         location.href = j.url;
       })
       .catch(function (j) { renderSummary(); falhaPagamento(j || {}); });
