@@ -45,32 +45,21 @@ LOJA.produtos = [
     legendas: ['Frente', 'Lado', 'Verso', 'Tampa'],
     estoque: 1,
     encomenda: true,
-    destaque: true
+    destaque: false // já aparece na foto principal da página inicial
   },
   {
     id: 'esqueceram-de-mim-kevin',
-    nome: 'Esqueceram de Mim · Kevin',
+    nome: 'Esqueceram de Mim',
     colecao: 'Clássicos do cinema',
-    resumo: 'Kevin diante da árvore iluminada, em arte que envolve o copo.',
-    descricao: 'A cena mais famosa do Natal: Kevin diante da árvore iluminada, em uma arte que envolve o copo, com glitter vermelho e verde e tampa de cubos de gelo com luzinhas de Natal. Para quem cresceu assistindo ao filme todo fim de ano.',
+    resumo: 'Kevin de um lado, os ladrões do outro, com glitter vermelho e verde.',
+    descricao: 'O filme inteiro num copo só. De um lado, a cena mais famosa do Natal: Kevin diante da árvore iluminada. Do outro, Harry e Marv com o letreiro “Esqueceram de Mim” e laço vermelho, a armadilha, o gorro de tricô e a lanterna. Glitter vermelho e verde flutuando entre as paredes e tampa de cubos de gelo com luzinhas de Natal. Para quem cresceu assistindo ao filme todo fim de ano.',
     imagens: [
       'assets/img/produtos/kevin-frente.jpg',
+      'assets/img/produtos/ladroes-frente.jpg',
       'assets/img/produtos/kevin-tampa.jpg'
     ],
-    legendas: ['Frente', 'Tampa'],
+    legendas: ['Lado do Kevin', 'Lado dos ladrões', 'Tampa'],
     estoque: 2,
-    encomenda: true,
-    destaque: true
-  },
-  {
-    id: 'esqueceram-de-mim-ladroes',
-    nome: 'Esqueceram de Mim · Os Ladrões',
-    colecao: 'Clássicos do cinema',
-    resumo: 'Harry e Marv, laço vermelho, armadilha, gorro de tricô e lanterna.',
-    descricao: 'Harry e Marv em uma arte cheia de detalhes — o letreiro “Esqueceram de Mim” com laço vermelho, a armadilha, o gorro de tricô e a lanterna — com glitter verde e vermelho e tampa de cubos de gelo com luzinhas de Natal.',
-    imagens: ['assets/img/produtos/ladroes-frente.jpg'],
-    legendas: ['Frente'],
-    estoque: 1,
     encomenda: true,
     destaque: true
   },
@@ -86,6 +75,23 @@ LOJA.produtos = [
       'assets/img/produtos/doomsday-tampa.jpg'
     ],
     legendas: ['Frente', 'Verso', 'Tampa'],
+    estoque: 1,
+    encomenda: true,
+    destaque: true
+  },
+  {
+    id: 'bts-army',
+    nome: 'BTS · Army',
+    colecao: 'K-pop',
+    resumo: 'BTS em letras grandes, fotos do grupo e glitter vermelho.',
+    descricao: 'Para quem é ARMY de coração. Na frente, “BTS” em letras grandes com “ARMY”. Na lateral, a arte “BTS World Tour Arirang” com os rostos dos integrantes marcados por estrelinhas vermelhas. No verso, a foto do grupo. Glitter vermelho e holográfico flutuando entre as paredes: é só virar o copo para tudo girar. Tampa de cubos de gelo com glitter prateado.',
+    imagens: [
+      'assets/img/produtos/bts-frente.jpg',
+      'assets/img/produtos/bts-lado.jpg',
+      'assets/img/produtos/bts-verso.jpg',
+      'assets/img/produtos/bts-tampa.jpg'
+    ],
+    legendas: ['Frente', 'Lado', 'Verso', 'Tampa'],
     estoque: 1,
     encomenda: true,
     destaque: true
