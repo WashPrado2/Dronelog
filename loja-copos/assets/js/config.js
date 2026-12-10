@@ -173,9 +173,24 @@ LOJA.config = {
      Para desligar a pausa: inicio: '' e fim: ''.
      --------------------------------------------------------------- */
   pausa: {
-    inicio: '2026-12-19',
-    fim: '2026-12-27',
+    inicio: '',   // ex.: '2026-12-19'
+    fim: '',      // ex.: '2026-12-27'
     aviso: ''
+  },
+
+  /* ---------------------------------------------------------------
+     PAUSAR E REABRIR OS PEDIDOS
+     O jeito fácil é pelo painel do site (endereço-do-site/painel), com a
+     senha da loja: um toque pausa, outro reabre. Com os pedidos pausados,
+     o cliente vê a loja e os copos, mas não consegue pôr na sacola, enviar
+     pedido, pagar nem enviar ideia do "Crie seu copo".
+     abertos: false aqui também pausa (sem o painel), até voltar a true.
+     mensagemPausa: texto padrão mostrado ao cliente (o painel pode trocar).
+     --------------------------------------------------------------- */
+  pedidos: {
+    abertos: true,
+    mensagemPausa: 'Estamos com os pedidos pausados no momento. Voltamos em breve! ✨',
+    endpoint: '/api/status'
   },
 
   // Feriados nacionais fixos (MM-DD) e datas extras (AAAA-MM-DD) sem produção

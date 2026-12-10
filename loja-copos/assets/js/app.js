@@ -101,6 +101,7 @@
   /* Faixa do topo: durante a pausa nos envios (e antes dela), mostra o aviso
      da pausa, se houver um; depois do último dia, volta à faixa normal */
   function faixaTopo() {
+    if (!L.pedidos.abertos) return L.pedidos.mensagem;
     var p = C.pausa || {};
     if (p.aviso && p.fim && ymd(new Date()) <= p.fim) return p.aviso;
     return C.aviso;
@@ -113,6 +114,64 @@
     personalizadoMin: addBusinessDays(C.prazos.personalizadoMin),
     personalizadoMax: addBusinessDays(C.prazos.personalizadoMax)
   };
+
+  /* ---------------------------------------------------------------
+     PEDIDOS ABERTOS OU PAUSADOS
+     A dona pausa e reabre os pedidos no painel (painel.html), que guarda a
+     situação no servidor (/api/status). Se o servidor não responder, vale
+     o config.js (pedidos.abertos): o site nunca trava por causa disso.
+     --------------------------------------------------------------- */
+  var CP = C.pedidos || {};
+  var MSG_PAUSA = CP.mensagemPausa || 'Estamos com os pedidos pausados no momento. Voltamos em breve!';
+  var STATUS_KEY = 'loja:status:v1';
+  var ouvintesPedidos = [];
+  L.pedidos = { abertos: CP.abertos !== false, mensagem: MSG_PAUSA };
+  try { // última situação vista nesta aba (até 10 min): evita piscar ao trocar de página
+    var visto = JSON.parse(sessionStorage.getItem(STATUS_KEY) || 'null');
+    if (visto && CP.abertos !== false && Date.now() - visto.t < 600000) L.pedidos = { abertos: visto.abertos !== false, mensagem: visto.mensagem || MSG_PAUSA };
+  } catch (e) {}
+  /* Avisa as páginas quando a situação muda (sem chamar na hora) */
+  L.onPedidos = function (fn) { ouvintesPedidos.push(fn); };
+  function definirPedidos(st) {
+    var mudou = st.abertos !== L.pedidos.abertos || st.mensagem !== L.pedidos.mensagem;
+    L.pedidos = st;
+    try { sessionStorage.setItem(STATUS_KEY, JSON.stringify({ abertos: st.abertos, mensagem: st.mensagem, t: Date.now() })); } catch (e) {}
+    if (!mudou) return;
+    document.documentElement.classList.toggle('pedidos-pausados', !st.abertos);
+    atualizarFaixa();
+    ouvintesPedidos.forEach(function (fn) { fn(st); });
+  }
+  L.verificarPedidos = function () {
+    if (CP.abertos === false || C.previa || !window.fetch) return Promise.resolve(L.pedidos);
+    return fetch(CP.endpoint || '/api/status', { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (j) {
+        definirPedidos({ abertos: j.abertos !== false, mensagem: String(j.mensagem || MSG_PAUSA).slice(0, 300) });
+        return L.pedidos;
+      })
+      .catch(function () { return L.pedidos; }); // sem resposta: continua como estava
+  };
+  L.avisoPedidosPausados = function () {
+    var dlg = L.dialog('<div class="dlg-head"><span class="dlg-icon">' + L.icon('clock') + '</span>' +
+      '<h2 class="dlg-title">Pedidos pausados</h2>' +
+      '<p class="dlg-text">' + esc(L.pedidos.mensagem) + '</p></div>' +
+      '<div class="dlg-actions"><button type="button" class="btn btn-dark" data-ok>Entendi</button></div>');
+    $('[data-ok]', dlg).addEventListener('click', function () { dlg.close(); });
+  };
+  function atualizarFaixa() {
+    var txt = faixaTopo(), el = $('.announce');
+    if (!txt) { if (el) el.remove(); return; }
+    if (!el) {
+      var h = $('.site-header');
+      if (!h) return;
+      el = document.createElement('div');
+      el.className = 'announce';
+      el.innerHTML = '<div class="container">' + L.icon('sparkle') + '<span class="announce-text"></span></div>';
+      h.parentNode.insertBefore(el, h);
+    }
+    el.classList.toggle('is-pausa', !L.pedidos.abertos);
+    $('.announce-text', el).textContent = txt;
+  }
 
   /* ---------------------------------------------------------------
      Ícones (SVG inline, traço 1.6)
@@ -197,6 +256,7 @@
       }, 0);
     },
     add: function (opts) {
+      if (!L.pedidos.abertos) return { ok: false, reason: 'pausa' };
       var p = L.getProduto(opts.id);
       if (!p) return { ok: false };
       var modo = opts.modo === 'encomenda' ? 'encomenda' : 'pronta';
@@ -475,7 +535,7 @@
       return '<a href="' + n.href + '"' + (n.id === page ? ' aria-current="page"' : '') + '>' + n.label + '</a>';
     }).join('');
     mount.outerHTML =
-      (faixaTopo() ? '<div class="announce"><div class="container">' + L.icon('sparkle') + '<span>' + esc(faixaTopo()) + '</span></div></div>' : '') +
+      (faixaTopo() ? '<div class="announce' + (L.pedidos.abertos ? '' : ' is-pausa') + '"><div class="container">' + L.icon('sparkle') + '<span class="announce-text">' + esc(faixaTopo()) + '</span></div></div>' : '') +
       '<header class="site-header" id="topo">' +
       '<div class="container header-inner">' + logo() +
       '<nav class="main-nav" aria-label="Principal">' + links + '</nav>' +
@@ -732,9 +792,14 @@
     if (add) {
       var r = Cart.add({ id: add.getAttribute('data-add'), modo: 'pronta', qtd: 1 });
       if (r.ok) openCart();
+      else if (r.reason === 'pausa') L.avisoPedidosPausados();
       else L.toast('Você já colocou todas as unidades disponíveis na sacola.');
     }
   });
+
+  document.documentElement.classList.toggle('pedidos-pausados', !L.pedidos.abertos);
+  L.verificarPedidos();
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') L.verificarPedidos(); });
 
   L.reveal();
 })();

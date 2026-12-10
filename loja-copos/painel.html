@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Painel da loja · Orbeia Personalizados</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#FDD8AE">
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400..600&family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <style>
+    .painel { min-height: 100vh; display: grid; place-items: center; padding: 32px 18px; }
+    .painel-card { width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 28px 24px; box-shadow: var(--shadow); }
+    .painel-card img { margin: 0 auto 10px; }
+    .painel-card h1 { font-size: 1.7rem; text-align: center; margin: 0 0 4px; }
+    .painel-card .sub { text-align: center; color: var(--muted); font-size: .9rem; margin: 0 0 22px; }
+    .painel-card label { display: block; font-weight: 600; font-size: .9rem; margin: 0 0 6px; }
+    .painel-card .field-input { width: 100%; margin-bottom: 14px; }
+    .painel-card textarea.field-input { min-height: 84px; resize: vertical; }
+    .painel-check { display: flex !important; gap: 8px; align-items: center; font-weight: 500 !important; margin-bottom: 18px !important; }
+    .situacao { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 18px; margin-bottom: 18px; font-weight: 700; font-size: 1.05rem; }
+    .situacao small { display: block; font-weight: 500; font-size: .8rem; opacity: .8; margin-top: 2px; }
+    .situacao .bola { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+    .situacao.is-aberta { background: var(--green-soft); color: var(--folha); }
+    .situacao.is-aberta .bola { background: #3F8A3A; box-shadow: 0 0 0 5px rgba(63, 138, 58, .18); }
+    .situacao.is-pausada { background: #F7E3B4; color: #6E4500; }
+    .situacao.is-pausada .bola { background: #D98A00; box-shadow: 0 0 0 5px rgba(217, 138, 0, .2); }
+    .painel-msg { min-height: 1.3em; font-size: .88rem; margin: 10px 0 0; text-align: center; }
+    .painel-msg.is-erro { color: #A12A10; font-weight: 600; }
+    .painel-sair { display: block; margin: 16px auto 0; background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; font-size: .85rem; }
+    .painel-ajuda { font-size: .8rem; color: var(--muted); margin: 14px 0 0; line-height: 1.45; }
+  </style>
+</head>
+<body data-page="painel">
+  <main class="painel">
+    <div class="painel-card">
+      <img src="assets/img/favicon.svg" alt="" width="52" height="52">
+      <h1>Painel da loja</h1>
+      <p class="sub">Pausar e reabrir os pedidos do site</p>
+
+      <form id="entrar" autocomplete="on">
+        <label for="senha">Senha da loja</label>
+        <input class="field-input" id="senha" name="senha" type="password" autocomplete="current-password" required minlength="8">
+        <label class="painel-check"><input type="checkbox" id="lembrar"> Lembrar neste aparelho</label>
+        <button type="submit" class="btn btn-dark btn-lg btn-block">Entrar</button>
+      </form>
+
+      <div id="controle" hidden>
+        <div class="situacao" id="situacao" role="status" aria-live="polite"><span class="bola"></span><span id="situacao-texto"></span></div>
+        <label for="mensagem">Mensagem para os clientes enquanto estiver pausado</label>
+        <textarea class="field-input" id="mensagem" maxlength="200"></textarea>
+        <button type="button" class="btn btn-dark btn-lg btn-block" id="alternar"></button>
+        <p class="painel-ajuda">Com os pedidos pausados, os clientes continuam vendo a loja e os copos, mas não conseguem pôr na sacola, enviar pedido, pagar nem enviar ideia do "Crie seu copo". Pode levar até 1 minuto para valer em todos os aparelhos.</p>
+        <button type="button" class="painel-sair" id="sair">Sair deste aparelho</button>
+      </div>
+
+      <p class="painel-msg" id="msg" aria-live="polite"></p>
+    </div>
+  </main>
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/painel.js"></script>
+</body>
+</html>

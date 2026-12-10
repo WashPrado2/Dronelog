@@ -44,7 +44,7 @@ if [ -n "$SITE" ]; then
     done
     echo '</urlset>'
   } > publicar/sitemap.xml
-  printf 'User-agent: *\nDisallow: /sacola\nDisallow: /pedido\nSitemap: %s/sitemap.xml\n' "$SITE" > publicar/robots.txt
+  printf 'User-agent: *\nDisallow: /sacola\nDisallow: /pedido\nDisallow: /painel\nSitemap: %s/sitemap.xml\n' "$SITE" > publicar/robots.txt
 fi
 
 echo "Site pronto em publicar/ ($(find publicar -type f | wc -l) arquivos) · endereço: ${SITE:-desconhecido}"

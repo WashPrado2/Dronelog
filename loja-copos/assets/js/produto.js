@@ -136,14 +136,17 @@
       U.$('[data-step="-1"]', root).disabled = v <= 1;
       U.$('[data-step="1"]', root).disabled = v >= max;
       var noneLeft = modo === 'pronta' && max <= 0;
-      addBtn.disabled = buyBtn.disabled = noneLeft;
-      hint.textContent = noneLeft ? 'Todas as unidades disponíveis já estão na sua sacola.' :
+      var pausado = !L.pedidos.abertos;
+      addBtn.disabled = buyBtn.disabled = noneLeft || pausado;
+      hint.classList.toggle('is-pausa', pausado);
+      hint.textContent = pausado ? L.pedidos.mensagem : noneLeft ? 'Todas as unidades disponíveis já estão na sua sacola.' :
         (modo === 'pronta' && Cart.usedStock(p.id) ? 'Você já tem ' + Cart.usedStock(p.id) + ' na sacola.' : '');
       U.$('#p-price').textContent = L.fmtBRL(L.preco(p, modo));
       if (PIX) U.$('#p-pix').textContent = L.fmtBRL(L.preco(p, modo) * (1 - PIX / 100));
       if (nomeField) nomeField.hidden = modo !== 'encomenda';
       calcular(true);
     };
+    L.onPedidos(sync); // pedidos pausados ou reabertos enquanto a página está aberta
 
     /* Calculadora de frete */
     var calcCep = U.$('#calc-cep');

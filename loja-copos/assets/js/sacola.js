@@ -266,6 +266,7 @@
     f.addEventListener('input', function (e) { var fl = e.target.closest('.field'); if (fl) fl.classList.remove('has-error'); });
     f.addEventListener('submit', onSubmit);
     renderSummary();
+    L.onPedidos(function () { renderSummary(); });
     PO.disponivel().then(definirOnline);
   }
 
@@ -369,6 +370,7 @@
       '<div class="total"><span>Total</span><span>' + L.fmtBRL(t.total) + totalSuffix + '</span></div>' +
       '</div>' +
       '<div class="summary-dates">' + dates.join('') + '</div>' + alerta +
+      (L.pedidos.abertos ? '' : '<p class="summary-alert is-pausa" role="status">' + L.icon('clock') + '<span><strong>Pedidos pausados.</strong> ' + U.esc(L.pedidos.mensagem) + ' Os copos continuam guardados na sua sacola.</span></p>') +
       (forma() === 'online'
         ? '<button type="submit" class="btn btn-dark btn-lg btn-block" id="submit-btn">' + L.icon('lock') + '<span>' + (t.frete !== null ? 'Pagar ' + L.fmtBRL(t.total) : 'Ir para o pagamento') + '</span></button>' +
           '<p class="fine">Pagamento processado pelo Mercado Pago. Depois de pagar, você volta para cá com a confirmação do pedido.</p>'
@@ -455,6 +457,7 @@
     e.preventDefault();
     var f = e.currentTarget;
     if (!Cart.items.length) return;
+    if (!L.pedidos.abertos) { L.avisoPedidosPausados(); return; }
     if (!validate(f)) { L.toast('Confira os campos destacados.'); return; }
     if (FR && recebimento() === 'envio' && frete.status === 'loading') { L.toast('Só um instante: estamos calculando o frete.'); return; }
     var val = function (id) { var el = U.$('#' + id); return el ? (el.value || '').trim() : ''; };
@@ -528,6 +531,7 @@
 
   function falhaPagamento(j) {
     if (j.erro === 'frete') { L.toast(j.mensagem); calcFrete(); return; }
+    if (j.erro === 'pausa') { L.verificarPedidos().then(function () { renderSummary(); L.avisoPedidosPausados(); }); return; }
     var estoque = j.erro === 'estoque' || j.erro === 'produto';
     var dlg = L.dialog('<div class="dlg-head"><span class="dlg-icon">' + L.icon('info') + '</span>' +
       '<h2 class="dlg-title">' + (estoque ? 'Ajuste a sua sacola' : 'Não abrimos o pagamento agora') + '</h2>' +

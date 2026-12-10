@@ -548,8 +548,24 @@
     ].filter(function (x) { return x !== null; }).join('\n');
   }
 
+  /* Pedidos pausados: dá para montar o copo, mas não enviar a ideia */
+  var submitBtn = U.$('#submit-btn');
+  var avisoPausa = document.createElement('p');
+  avisoPausa.className = 'summary-alert is-pausa';
+  avisoPausa.setAttribute('role', 'status');
+  submitBtn.parentNode.insertBefore(avisoPausa, submitBtn);
+  var syncPausa = function () {
+    var pausado = !L.pedidos.abertos;
+    avisoPausa.hidden = !pausado;
+    avisoPausa.innerHTML = pausado ? L.icon('clock') + '<span><strong>Pedidos pausados.</strong> ' + U.esc(L.pedidos.mensagem) + '</span>' : '';
+    submitBtn.disabled = pausado;
+  };
+  syncPausa();
+  L.onPedidos(syncPausa);
+
   form.addEventListener('submit', function (e) {
     e.preventDefault();
+    if (!L.pedidos.abertos) { L.avisoPedidosPausados(); return; }
     if (!validate()) { L.toast('Confira os campos destacados.'); return; }
     var d = {
       nome: U.$('#nome').value.trim(), whatsapp: U.fmtPhone(U.$('#whatsapp').value),

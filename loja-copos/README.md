@@ -183,6 +183,28 @@ Tudo fica em `assets/js/produtos.js`. Cada copo é um bloco:
   as outras aparecem na galeria da página do copo, com o nome de `legendas` (Frente, Lado, Verso, Tampa…).
   Ao trocar uma foto, use um nome de arquivo novo, para o navegador não mostrar a antiga guardada.
 
+## Pausar e reabrir os pedidos (férias, viagem)
+
+No endereço **`/painel`** do site (ex.: `https://orbeiapersonalizados.pages.dev/painel`), a dona entra com a
+senha da loja e pausa os pedidos com um toque. Com os pedidos pausados, os clientes continuam vendo a loja e
+os copos, mas **não conseguem pôr na sacola, enviar pedido, pagar no site nem enviar ideia do "Crie seu copo"**.
+A faixa do topo mostra a mensagem escolhida no painel (não precisa falar em viagem). Quando ela voltar, entra
+no painel de novo e toca em **Reabrir os pedidos**. Leva até 1 minuto para valer em todos os aparelhos.
+
+Configuração (uma vez só, na Cloudflare Pages — grátis):
+
+1. No painel da Cloudflare, **Storage & databases → Workers KV → Create** (ou **Create namespace**): nome
+   `orbeia-loja`.
+2. No projeto do site: **Settings → Bindings → Add → KV namespace**. *Variable name*: `LOJA`; *KV namespace*:
+   `orbeia-loja`. Salve.
+3. **Settings → Variables and Secrets → Add**, tipo **Secret**, nome `ADMIN_SENHA`, valor: a senha do painel
+   (pelo menos 8 caracteres; use uma senha forte, que não seja usada em outro lugar).
+4. **Deployments → … → Retry deployment.**
+
+Sem isso, o site funciona normalmente com os pedidos abertos. Também dá para pausar sem o painel, mudando
+`pedidos.abertos` para `false` no `config.js` (e de volta para `true` depois). O painel só funciona na
+Cloudflare; na Netlify, use o `config.js`.
+
 ## Aviso de cada pedido por e-mail
 
 Cada pedido, cada ideia do "Crie seu copo" e, com o Mercado Pago configurado, cada **pagamento aprovado**
@@ -249,6 +271,7 @@ funções), ou `npx wrangler pages dev publicar` depois de `sh publicar.sh` (com
 loja-copos/
 ├── index.html, pronta-entrega.html, encomenda.html, produto.html, crie-seu-copo.html, sacola.html
 ├── politicas.html, pedido.html, 404.html, site.webmanifest
+├── painel.html                pausar e reabrir os pedidos (com senha)
 ├── publicar.sh                monta a pasta publicar/ (Cloudflare Pages)
 ├── functions/api/             liga /api/* às funções do servidor na Cloudflare Pages
 ├── netlify.toml               liga /api/* às funções do servidor na Netlify
