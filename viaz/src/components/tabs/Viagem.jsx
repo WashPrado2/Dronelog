@@ -117,6 +117,38 @@ function OfflineCard({ offline, noSignal, onDownload, onCancel, tileCount }) {
   );
 }
 
+/** O que merece atenção no caminho, num lugar só (detalhes na aba Segurança). */
+function Attention({ ctx }) {
+  const { wxWarnings = [], safety, noSignal = [], ins, setTab, cities = [] } = ctx;
+  const cityNear = (along) => {
+    let best = null;
+    for (const c of cities) { const d = Math.abs(c.along - along); if (d < 30000 && (!best || d < best.d)) best = { d, c }; }
+    return best ? `${best.c.nome}-${best.c.uf}` : `km ${Math.round(along / 1000)}`;
+  };
+  const items = [];
+  for (const w of wxWarnings.slice(0, 2)) {
+    items.push({ k: 'wx' + w.from, cls: w.severity >= 2 ? 'bad' : 'warn', icon: w.icon, text: <><b>{w.text}</b> perto de {cityNear(w.from)} · ~{fmtClock(w.time)}</> });
+  }
+  const hs = safety?.hotspots || [];
+  if (hs.length) items.push({ k: 'hs', cls: 'bad', icon: '⚠️', text: <><b>{hs.length} {hs.length > 1 ? 'trechos perigosos' : 'trecho perigoso'}</b> (acidentes da PRF) · aviso por voz antes</> });
+  const cams = ins?.features?.cameras?.length;
+  if (cams) items.push({ k: 'cam', cls: '', icon: '📷', text: <><b>{cams} {cams > 1 ? 'radares' : 'radar'}</b> no caminho</> });
+  if (noSignal.length) items.push({ k: 'ns', cls: '', icon: '📵', text: <><b>{noSignal.length} {noSignal.length > 1 ? 'trechos' : 'trecho'} sem sinal</b> · baixe o mapa da rota abaixo</> });
+  const bad = (ins?.features?.roadSegs || []).filter((x) => x.kind !== 'obra');
+  if (bad.length) items.push({ k: 'rd', cls: 'warn', icon: '🪨', text: <><b>{Math.round(bad.reduce((a, x) => a + x.length, 0) / 1000)} km de estrada ruim ou de terra</b></> });
+  if (!items.length) return null;
+  return (
+    <div className="attn">
+      <span className="cp-lbl">Atenção no caminho</span>
+      {items.map((x) => (
+        <button key={x.k} className={'attn-row ' + x.cls} onClick={() => setTab(x.k === 'ns' ? 'viagem' : 'seguranca')}>
+          <span className="attn-ico">{x.icon}</span><span>{x.text}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function Viagem({ ctx }) {
   const { itinerary: it, prefs, setPrefs, departAt, setDepartAt, kind, originName, destName, tolls, onFocus } = ctx;
   const [showPrefs, setShowPrefs] = useState(false);
@@ -126,8 +158,6 @@ export default function Viagem({ ctx }) {
   const c = it.costs;
   return (
     <div className="tab-body copilot">
-      <DepartPicker departAt={departAt} setDepartAt={setDepartAt} />
-
       <div className="cp-hero">
         <div className="cp-arrive">
           <small>Chegada prevista, já com as paradas</small>
@@ -140,6 +170,10 @@ export default function Viagem({ ctx }) {
           {it.nights ? <span>🛏️ {it.nights} {it.nights > 1 ? 'noites' : 'noite'}</span> : null}
         </div>
       </div>
+
+      <DepartPicker departAt={departAt} setDepartAt={setDepartAt} />
+
+      <Attention ctx={ctx} />
 
       {it.law ? <div className="note law">⚖️ <b>{it.law.name}:</b> no máximo 5h30 dirigindo sem parar, 30 min de descanso a cada 6 h e 11 h de descanso por dia (8 h seguidas). O roteiro já respeita isso.</div> : null}
       {it.warnings.map((w) => <div key={w} className="note warn">{w}</div>)}

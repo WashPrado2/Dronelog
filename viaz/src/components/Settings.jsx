@@ -4,12 +4,13 @@ import { MAP_STYLES } from '../mapStyles.js';
 import { SUPABASE_SQL } from '../services/reports.js';
 import { LIVE_SQL } from '../services/share.js';
 
-// [chave, nome, fundo, painel, cor principal]
+// [chave, nome, fundo, painel, cor principal, explicação]
 const THEMES = [
-  ['dia', 'Dia', '#f3f4f6', '#ffffff', '#ff5a1f'],
-  ['noite', 'Noite', '#0f1115', '#1f2229', '#ffc21a'],
-  ['rodovia', 'Rodovia', '#f3f4f6', '#ffffff', '#0e7a4a'],
+  ['auto', 'Automático', 'linear-gradient(90deg, #f5f7fa 50%, #0b0b0d 50%)', '#ffffff', '#1a6bff', 'claro de dia, preto à noite'],
+  ['dia', 'Dia', '#f5f7fa', '#ffffff', '#1a6bff', 'sempre claro'],
+  ['noite', 'Noite', '#0b0b0d', '#1e1f24', '#4d8dff', 'sempre preto'],
 ];
+const PICK_STYLES = ['mapa', 'satelite', 'hibrido', 'relevo'];
 
 export default function Settings({ settings, setSettings, vehicle, setVehicle, onClose, anp, onTestSensor }) {
   const set = (patch) => setSettings({ ...settings, ...patch });
@@ -24,12 +25,13 @@ export default function Settings({ settings, setSettings, vehicle, setVehicle, o
 
         <h4>🎨 Cores do app</h4>
         <div className="theme-grid">
-          {THEMES.map(([k, label, bg, panel, brand]) => (
-            <button key={k} className={'theme-btn' + ((settings.theme || 'dia') === k ? ' on' : '')} onClick={() => set({ theme: k })}>
+          {THEMES.map(([k, label, bg, panel, brand, sub]) => (
+            <button key={k} className={'theme-btn' + ((settings.theme || 'auto') === k ? ' on' : '')} onClick={() => set({ theme: k })}>
               <span className="theme-sw" style={{ background: bg }}>
                 <i style={{ background: panel }} /><i style={{ background: brand }} />
               </span>
               {label}
+              <small>{sub}</small>
             </button>
           ))}
         </div>
@@ -68,11 +70,11 @@ export default function Settings({ settings, setSettings, vehicle, setVehicle, o
 
         <h4>🗺️ Mapa</h4>
         <div className="style-grid">
-          {Object.entries(MAP_STYLES).map(([k, s]) => (
-            <button key={k} className={'style-btn' + (settings.mapStyle === k ? ' on' : '')} onClick={() => set({ mapStyle: k })}><span>{s.emoji}</span>{s.label}</button>
+          {PICK_STYLES.map((k) => (
+            <button key={k} className={'style-btn' + ((settings.mapStyle || 'mapa') === k ? ' on' : '')} onClick={() => set({ mapStyle: k })}><span>{MAP_STYLES[k].emoji}</span>{MAP_STYLES[k].label}</button>
           ))}
         </div>
-        <Toggle k="nightAuto" label="Mapa noturno automático durante a navegação à noite" />
+        <p className="hint">O mapa acompanha as cores do app: claro de dia e escuro à noite.</p>
 
         <h4>🚦 Trânsito em tempo real (opcional)</h4>
         <p className="muted small">Crie uma chave gratuita em developer.tomtom.com (2.500 consultas/dia grátis) e cole aqui. Libera: trânsito ao vivo no mapa, rotas desviando de congestionamentos e horários com dados reais.</p>

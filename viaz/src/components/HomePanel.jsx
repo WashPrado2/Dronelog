@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { nearestCity } from '../services/municipios.js';
 import { referencePrice } from '../services/anp.js';
 import { ethanolVerdict } from '../services/fuel.js';
-import { fmtPriceShort } from '../lib/format.js';
+import { fmtPriceShort, fmtClock } from '../lib/format.js';
 import { AnpWeek } from './tabs/common.jsx';
 import { UiIcon } from './UiIcons.jsx';
 
@@ -14,7 +14,7 @@ function greeting() {
 }
 
 /** Painel da tela inicial: preço do combustível na cidade onde você está e destinos recentes. */
-export default function HomePanel({ db, anp, coord, fuel, recents, onPick, collapsed, onToggle }) {
+export default function HomePanel({ db, anp, coord, fuel, recents, onPick, collapsed, onToggle, weather, onSos }) {
   const city = useMemo(() => (db && coord ? nearestCity(db, coord, 60) : null), [db, coord?.[0]?.toFixed(2), coord?.[1]?.toFixed(2)]);
   const prices = useMemo(() => {
     if (!anp) return null;
@@ -32,6 +32,7 @@ export default function HomePanel({ db, anp, coord, fuel, recents, onPick, colla
       <button className="home home-min" onClick={onToggle}>
         <UiIcon name="fuel" size={18} />
         <span>{main ? <>{mainLabel} <b>R$ {fmtPriceShort(main.price)}</b> {where}</> : 'Preços de combustível'}</span>
+        {weather ? <em className="home-wx-mini">{weather.icon} {Math.round(weather.temp)}°</em> : null}
         <UiIcon name="chevronUp" size={18} />
       </button>
     );
@@ -44,8 +45,20 @@ export default function HomePanel({ db, anp, coord, fuel, recents, onPick, colla
           <div className="home-hi">{greeting()}! Para onde vamos?</div>
           <div className="home-sub">{city ? `Você está em ${city.nome}-${city.uf}` : coord ? 'Procurando sua cidade…' : 'Ative a localização para ver os preços daqui'}</div>
         </div>
+        {weather ? (
+          <div className={'home-wx' + (weather.severity >= 2 ? ' bad' : weather.raining || weather.severity ? ' warn' : '')} title="Tempo agora (Open-Meteo)">
+            <span>{weather.icon}</span><b>{Math.round(weather.temp)}°</b>
+          </div>
+        ) : null}
         <button className="home-x" onClick={onToggle} aria-label="Recolher"><UiIcon name="chevronDown" size={20} /></button>
       </div>
+      {weather && (weather.raining || weather.severity || weather.soon) ? (
+        <div className={'home-wx-line' + (weather.severity >= 2 ? ' bad' : '')}>
+          {weather.raining || weather.severity
+            ? <>{weather.icon} <b>{weather.text} agora.</b> Na estrada: menos velocidade, mais distância e faróis acesos.</>
+            : <>🌦️ <b>Chuva prevista</b> por volta das {fmtClock(weather.soon.at)}.</>}
+        </div>
+      ) : null}
 
       {prices ? (
         <>

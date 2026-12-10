@@ -10,7 +10,8 @@ Você digita o destino (ex.: **Campo Grande → Palmas**) e ele monta a viagem i
 - **Postos mais baratos no caminho** (preços da ANP e preços informados pelos usuários) e um **plano de abastecimento**.
 - **Estrada mais segura:**
   - **Trechos perigosos** a partir dos acidentes registrados pela **PRF** nos últimos 3 anos, com o tipo de acidente mais comum e uma dica. O app avisa por voz antes de cada um.
-  - **Clima no caminho**, na hora em que você vai passar por cada trecho (chuva, neblina, vento).
+  - **Clima no caminho**, na hora em que você vai passar por cada trecho (chuva, neblina, vento), e **clima onde você está agora**:
+    se estiver chovendo ou for chover na próxima hora, o app mostra na tela inicial e avisa por voz durante a viagem.
   - **SOS:** atalhos para 191 (PRF), 192, 193 e 190, envio da sua localização para um contato e hospitais mais perto.
   - **Compartilhar viagem** com a família, por WhatsApp ou com link ao vivo.
 - **Funciona sem sinal:** baixe o mapa da rota antes de sair. A rota, a voz e os alertas ficam no celular. O app mostra onde provavelmente
@@ -23,7 +24,7 @@ Você digita o destino (ex.: **Campo Grande → Palmas**) e ele monta a viagem i
   - **Pátios e postos para pernoite**, e custo por km.
 - **Radares** com aviso sonoro e por voz e **bip de excesso de velocidade**; **buracos, blitz, acidentes e obras** informados pela comunidade.
 - **Navegação por voz** em português, curva a curva, com recálculo automático.
-- **Tipos de mapa:** mapa, satélite, híbrido, relevo, noturno e claro. **Cores do app:** Dia, Noite e Rodovia.
+- **Tipos de mapa:** mapa, satélite, híbrido e relevo. **Cores do app:** Dia (claro) e Noite (preto), ou automático pelo horário (noite das 18h às 6h).
 
 Funciona no navegador do celular e pode ser **instalado como aplicativo** (PWA), com ícone na tela inicial.
 
@@ -31,10 +32,11 @@ Funciona no navegador do celular e pode ser **instalado como aplicativo** (PWA),
 
 ## Como testar na rua
 
-1. Escolha o destino. A aba **Copiloto** abre com o roteiro. Toque em **qui 05:00** (ou no horário que quiser) para ver as paradas mudarem.
+1. Escolha o destino. A aba **Viagem** abre com o roteiro. Toque em **qui 05:00** (ou no horário que quiser) para ver as paradas mudarem.
+   Arraste a barrinha do painel para cima (ver tudo) ou para baixo (ver mais mapa). As abas são **Viagem**, **Combustível**, **Segurança** e **Rota**.
 2. Em **Ajustes ⚙️ → Meu veículo**, escolha o seu (para caminhão: eixos, altura e peso). Em **Ajustar paradas, pessoas e custos** mude
    quantas pessoas vão, o intervalo das pausas, a hora de dormir e os preços de refeição, hotel e pedágio.
-3. Antes de sair, no Wi-Fi: **Copiloto → Baixar mapa da rota**.
+3. Antes de sair, no Wi-Fi: **Viagem → Baixar mapa da rota**.
 4. **▶ Simular** percorre a rota sozinho, para você ver os avisos sem sair de casa. **Iniciar navegação** usa o GPS de verdade.
 5. Detector de buracos: deixe o celular **preso no suporte** (não solto no banco nem na mão). Em **Ajustes → Detector automático de buracos → Testar o sensor agora**
    você vê se ele está firme. No iPhone o app pede permissão do sensor de movimento ao iniciar a navegação.
@@ -111,10 +113,10 @@ No link ao vivo, quem tem o código **só vê** aquela viagem; só o celular do 
 | Informação | Fonte | Observação |
 |---|---|---|
 | Mapa, ruas, postos, radares fixos, lombadas, pedágios, restaurantes, hotéis, hospitais, balanças, restrições de altura e peso | **OpenStreetMap** (Overpass) | Mapa colaborativo; pode faltar algum ponto. |
-| Rotas e instruções | **OSRM** ou **TomTom** (com chave) | |
+| Rotas e instruções | **OSRM** ou **TomTom** (com chave) | O OSRM é pessimista em rodovia (usa 50–70 km/h em trechos de 80–110). O VIAZ corrige os trechos longos de estrada; nos testes (Campo Grande → Cuiabá, Dourados, São Paulo, Palmas; SP → Rio; BH → Rio; Goiânia → Brasília; Curitiba → Florianópolis) a diferença média para o tempo de referência ficou em cerca de 3%. Trânsito, obras e serra podem mudar. |
 | Acidentes e trechos perigosos | **PRF — dados abertos** (rodovias federais) | Severidade pelo padrão UPS do DNIT (sem vítimas 1, feridos 4, mortos 13). Estradas estaduais não entram. |
 | Praças de pedágio | **ANTT** (rodovias federais concedidas) + OpenStreetMap | A ANTT não publica a tarifa junto: o valor é **estimado** pela tarifa média por praça (ajustável) × eixos. |
-| Clima | **Open-Meteo** | Previsão de até 16 dias. |
+| Clima | **Open-Meteo** | Tempo atual, previsão a cada 15 minutos e por hora. É modelo de previsão, não radar: uma pancada isolada pode escapar. |
 | Preço por posto | **ANP** (semanal) + preços informados por você | Postos sem pesquisa aparecem com “~” (média da cidade ou do estado). |
 | Tempo de direção do caminhoneiro | **Lei 13.103/2015** (art. 67-C do CTB) | O roteiro usa 11 h de descanso seguidas (a lei permite dividir em 8 h + 3 h). |
 | Sem sinal no caminho | Distância das sedes de município (IBGE) + lugares onde o seu sinal já caiu | É uma estimativa: há antenas em distritos e na beira das BRs. |

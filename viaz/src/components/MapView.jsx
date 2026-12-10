@@ -4,9 +4,10 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { MAP_STYLES, FALLBACK_STYLE, trafficTiles } from '../mapStyles.js';
 import { BRAZIL_CENTER } from '../config.js';
 import { createImage } from './mapIcons.js';
+import { haversine } from '../lib/geo.js';
 
 const EMPTY = { type: 'FeatureCollection', features: [] };
-const SOURCES = ['rc-routes', 'rc-segs', 'rc-points', 'rc-marks', 'rc-user'];
+const SOURCES = ['rc-routes', 'rc-segs', 'rc-points', 'rc-marks'];
 
 // Espaço livre do mapa descontando os painéis sobrepostos (busca no topo, folha de rotas embaixo
 // ou painel lateral no computador), para enquadrar a rota na parte realmente visível.
@@ -40,6 +41,16 @@ function localizeLabels(map) {
   }
 }
 
+// Mapa mais limpo (e mais leve de desenhar): sem prédios 3D e sem a enxurrada de ícones de comércio.
+function simplifyStyle(map) {
+  for (const layer of map.getStyle()?.layers || []) {
+    if (layer.id.startsWith('rc-')) continue;
+    const id = layer.id;
+    const hide = layer.type === 'fill-extrusion' || /^poi(?!.*(airport|transit|hospital))/i.test(id) || /aeroway.*label|housenumber/i.test(id);
+    if (hide) { try { map.setLayoutProperty(id, 'visibility', 'none'); } catch { /* ok */ } }
+  }
+}
+
 function installOverlays(map, opts) {
   for (const id of SOURCES) if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: EMPTY });
   const layers = map.getStyle().layers || [];
@@ -54,16 +65,16 @@ function installOverlays(map, opts) {
     id: 'rc-route-casing', type: 'line', source: 'rc-routes',
     layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'z'] },
     paint: {
-      'line-color': ['case', ['get', 'sel'], '#2a1608', '#6b7480'],
-      'line-width': ['interpolate', ['linear'], ['zoom'], 4, ['case', ['get', 'sel'], 7, 5], 15, ['case', ['get', 'sel'], 16, 11]],
+      'line-color': ['case', ['get', 'sel'], opts.dark ? '#0a2a6b' : '#0b3fa8', opts.dark ? '#3a3f47' : '#8f98a6'],
+      'line-width': ['interpolate', ['linear'], ['zoom'], 4, ['case', ['get', 'sel'], 7, 5], 15, ['case', ['get', 'sel'], 17, 11]],
     },
   }, firstSymbol);
   add({
     id: 'rc-route', type: 'line', source: 'rc-routes',
     layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'z'] },
     paint: {
-      'line-color': ['case', ['get', 'sel'], ['get', 'color'], '#aeb6c2'],
-      'line-width': ['interpolate', ['linear'], ['zoom'], 4, ['case', ['get', 'sel'], 4.5, 3], 15, ['case', ['get', 'sel'], 11, 7]],
+      'line-color': ['case', ['get', 'sel'], opts.dark ? '#4d8dff' : '#1a6bff', opts.dark ? '#6b7280' : '#c3cad4'],
+      'line-width': ['interpolate', ['linear'], ['zoom'], 4, ['case', ['get', 'sel'], 4.5, 3], 15, ['case', ['get', 'sel'], 12, 7]],
     },
   }, firstSymbol);
   add({
@@ -84,24 +95,34 @@ function installOverlays(map, opts) {
   sym('rc-pts-mid', 'mid', { minzoom: 5 });
   sym('rc-pts-top', 'top', { layout: { 'icon-allow-overlap': true, 'icon-image': ['get', 'icon'], 'icon-anchor': 'left', 'icon-offset': [-15, 0], 'symbol-sort-key': ['get', 'rank'] } });
   add({ id: 'rc-marks', type: 'symbol', source: 'rc-marks', layout: { 'icon-image': ['get', 'icon'], 'icon-anchor': 'bottom', 'icon-allow-overlap': true } });
-  add({
-    id: 'rc-user', type: 'symbol', source: 'rc-user',
-    layout: {
-      'icon-image': ['get', 'icon'], 'icon-allow-overlap': true, 'icon-ignore-placement': true,
-      'icon-rotate': ['get', 'heading'], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map',
-    },
-  });
 }
 
+const ARROW_SVG = `<svg viewBox="0 0 64 64" width="62" height="62" aria-hidden="true">
+  <defs><linearGradient id="viaz-seta" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b9bff"/><stop offset="1" stop-color="#0d4fd8"/></linearGradient></defs>
+  <circle cx="32" cy="32" r="30" fill="rgba(26,107,255,.14)"/>
+  <path d="M32 7 L51.5 54 Q52 56.5 49.6 55.4 L33.4 47.2 Q32 46.5 30.6 47.2 L14.4 55.4 Q12 56.5 12.5 54 Z" fill="url(#viaz-seta)" stroke="#fff" stroke-width="3.6" stroke-linejoin="round"/>
+</svg>`;
+const DOT_SVG = `<svg viewBox="0 0 44 44" width="40" height="40" aria-hidden="true">
+  <path d="M22 2 L29 13 Q22 10 15 13 Z" fill="#1a6bff" opacity=".85"/>
+  <circle cx="22" cy="22" r="17" fill="rgba(26,107,255,.16)"/>
+  <circle cx="22" cy="22" r="8.5" fill="#1a6bff" stroke="#fff" stroke-width="3.5"/>
+</svg>`;
+
+const lerp = (a, b, k) => a + (b - a) * k;
+const angleLerp = (a, b, k) => { const d = ((((b - a) % 360) + 540) % 360) - 180; return (a + d * k + 360) % 360; };
+const zoomFor = (kmh) => (kmh == null ? 16.5 : kmh > 90 ? 15.2 : kmh > 60 ? 15.7 : kmh > 30 ? 16.3 : 16.9);
+
 const MapView = forwardRef(function MapView(
-  { styleKey, data, user, onPoiClick, onRouteClick, onLongPress, onUserMove, trafficKey, showTraffic },
+  { styleKey, dark, data, user, follow, onPoiClick, onRouteClick, onLongPress, onUserMove, trafficKey, showTraffic },
   ref,
 ) {
   const el = useRef(null);
   const mapRef = useRef(null);
   const props = useRef({});
-  props.current = { data, user, onPoiClick, onRouteClick, onLongPress, onUserMove, trafficKey, showTraffic };
+  props.current = { data, user, follow, dark, onPoiClick, onRouteClick, onLongPress, onUserMove, trafficKey, showTraffic };
   const styleRef = useRef(styleKey);
+  // animação do marcador: anda suave entre uma leitura do GPS e a próxima (e a câmera vai junto)
+  const anim = useRef({ cur: null, from: null, to: null, t0: 0, dur: 0, raf: 0, lastFix: 0, lastFrame: 0, easeUntil: 0 });
 
   const applyData = () => {
     const map = mapRef.current;
@@ -113,15 +134,86 @@ const MapView = forwardRef(function MapView(
     set('rc-points', d.points);
     set('rc-marks', d.marks);
   };
-  const applyUser = () => {
+
+  // seta/ponto do usuário: marcador desenhado em SVG (nítido e leve de mover a cada quadro)
+  const markerRef = useRef(null);
+  const drawUser = (u) => {
     const map = mapRef.current;
+    if (!map) return;
+    if (!u) { if (markerRef.current?.added) { markerRef.current.remove(); markerRef.current.added = false; } return; }
+    let m = markerRef.current;
+    if (!m) {
+      const node = document.createElement('div');
+      node.classList.add('user-marker');
+      m = markerRef.current = new maplibregl.Marker({ element: node, rotationAlignment: 'map', pitchAlignment: 'map' });
+      m.kind = '';
+      m.added = false;
+    }
+    const kind = u.nav ? 'nav' : 'dot';
+    if (m.kind !== kind) {
+      const node = m.getElement();
+      node.classList.remove('nav', 'dot');
+      node.classList.add(kind);
+      node.innerHTML = kind === 'nav' ? ARROW_SVG : DOT_SVG;
+      m.kind = kind;
+    }
+    m.setLngLat(u.coord).setRotation(u.heading || 0);
+    if (!m.added) { m.addTo(map); m.added = true; }
+  };
+
+  const moveCamera = (u, now) => {
+    const map = mapRef.current;
+    const f = props.current.follow;
+    const a = anim.current;
+    if (!map || !f || !u || now < a.easeUntil) return false;
+    const dt = a.lastFrame ? Math.min(200, now - a.lastFrame) : 16;
+    a.lastFrame = now;
+    const z = map.getZoom();
+    const tz = zoomFor(u.speed);
+    const zoom = Math.abs(tz - z) < 0.01 ? tz : lerp(z, tz, Math.min(1, dt / 1500));
+    map.jumpTo({ center: u.coord, zoom, bearing: f.northUp ? 0 : u.heading || 0, pitch: f.northUp ? 0 : 55 });
+    return Math.abs(tz - zoom) > 0.01;
+  };
+
+  const frame = (now) => {
+    const a = anim.current;
+    a.raf = 0;
+    if (!a.to) return;
+    const k = a.dur ? Math.min(1, (now - a.t0) / a.dur) : 1;
+    const ease = k; // velocidade constante: parece carro andando, não pulando
+    a.cur = {
+      coord: [lerp(a.from.coord[0], a.to.coord[0], ease), lerp(a.from.coord[1], a.to.coord[1], ease)],
+      heading: angleLerp(a.from.heading, a.to.heading, Math.min(1, ease * 1.4)),
+      nav: a.to.nav, speed: a.to.speed,
+    };
+    drawUser(a.cur);
+    const more = moveCamera(a.cur, now);
+    if (k < 1 || more) a.raf = requestAnimationFrame(frame);
+  };
+  const kick = () => { const a = anim.current; if (!a.raf) a.raf = requestAnimationFrame(frame); };
+
+  const applyUser = () => {
     const u = props.current.user;
-    const src = map?.getSource('rc-user');
-    if (!src) return;
-    src.setData(u ? {
-      type: 'FeatureCollection',
-      features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: u.coord }, properties: { heading: u.heading || 0, icon: u.nav ? 'user|nav' : 'user|dot' } }],
-    } : EMPTY);
+    const a = anim.current;
+    if (!u) { a.cur = a.to = a.from = null; drawUser(null); return; }
+    const now = performance.now();
+    const target = { coord: u.coord, heading: u.heading ?? a.cur?.heading ?? 0, nav: !!u.nav, speed: u.speedKmh };
+    const gap = a.lastFix ? now - a.lastFix : 1000;
+    a.lastFix = now;
+    // primeiro ponto, salto grande ou fora da navegação: vai direto
+    if (!a.cur || !u.nav || haversine(a.cur.coord, u.coord) > 800) {
+      a.cur = a.from = a.to = target;
+      a.dur = 0;
+      drawUser(target);
+      if (u.nav) kick();
+      return;
+    }
+    a.from = { ...a.cur };
+    a.to = target;
+    a.t0 = now;
+    // dura o tempo até a próxima leitura do GPS (normalmente ~1 s)
+    a.dur = Math.min(1600, Math.max(250, gap * 1.08));
+    kick();
   };
 
   useEffect(() => {
@@ -132,7 +224,11 @@ const MapView = forwardRef(function MapView(
       zoom: 3.4,
       maxPitch: 70,
       attributionControl: { compact: true },
-      fadeDuration: 150,
+      // mais rápido no celular: no máximo 2× de densidade, sem esmaecer pedaços e sem recarregar os que já vieram
+      pixelRatio: Math.min(2, window.devicePixelRatio || 1),
+      fadeDuration: 0,
+      refreshExpiredTiles: false,
+      maxTileCacheSize: 600,
     });
     mapRef.current = map;
     if (typeof window !== 'undefined') window.__rcMap = map; // ajuda na depuração
@@ -145,9 +241,9 @@ const MapView = forwardRef(function MapView(
     });
     map.on('style.load', () => {
       localizeLabels(map);
+      simplifyStyle(map);
       installOverlays(map, props.current);
       applyData();
-      applyUser();
     });
     let styleFailed = false;
     map.on('error', (e) => {
@@ -191,7 +287,7 @@ const MapView = forwardRef(function MapView(
     map.on('contextmenu', (e) => props.current.onLongPress?.(e.lngLat.toArray()));
     map.on('movestart', (e) => { if (e.originalEvent) props.current.onUserMove?.(); });
 
-    return () => map.remove();
+    return () => { cancelAnimationFrame(anim.current.raf); map.remove(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -205,14 +301,37 @@ const MapView = forwardRef(function MapView(
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !map.getSource('rc-routes')) return;
-    // liga/desliga a camada de trânsito
-    if (map.getLayer('rc-traffic-tiles')) map.removeLayer('rc-traffic-tiles');
+    // liga/desliga a camada de trânsito; cores da rota conforme o tema
+    for (const id of ['rc-traffic-tiles', 'rc-route-casing', 'rc-route']) if (map.getLayer(id)) map.removeLayer(id);
     if (map.getSource('rc-traffic-tiles')) map.removeSource('rc-traffic-tiles');
     installOverlays(map, props.current);
-  }, [trafficKey, showTraffic]);
+    // a rota fica abaixo dos ícones
+    for (const id of ['rc-traffic', 'rc-segs', 'rc-pts-low', 'rc-pts-mid', 'rc-pts-top', 'rc-marks']) if (map.getLayer(id)) map.moveLayer(id);
+  }, [trafficKey, showTraffic, dark]);
 
   useEffect(applyData, [data]);
   useEffect(applyUser, [user]);
+
+  // começou a seguir (navegação ou "recentralizar"): vai até você com uma animação curta, depois acompanha quadro a quadro
+  const followOn = !!follow;
+  const northUp = !!follow?.northUp;
+  useEffect(() => {
+    const map = mapRef.current;
+    const a = anim.current;
+    if (!map) return;
+    if (!followOn) return;
+    const h = map.getContainer().clientHeight;
+    const u = a.cur || a.to;
+    const pad = { top: Math.round(h * 0.42), bottom: 0, left: 0, right: 0 };
+    a.easeUntil = performance.now() + 750;
+    a.lastFrame = 0;
+    map.easeTo({
+      padding: pad, duration: 700, essential: true,
+      ...(u ? { center: u.coord, zoom: zoomFor(u.speed), bearing: northUp ? 0 : u.heading || 0, pitch: northUp ? 0 : 55 } : {}),
+    });
+    setTimeout(kick, 760);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [followOn, northUp]);
 
   useImperativeHandle(ref, () => ({
     get map() { return mapRef.current; },
@@ -228,16 +347,6 @@ const MapView = forwardRef(function MapView(
     },
     flyTo(coord, zoom = 15) {
       mapRef.current?.flyTo({ center: coord, zoom, duration: 900, essential: true });
-    },
-    follow(coord, heading, speedKmh, { pitch = 55, northUp = false } = {}) {
-      const map = mapRef.current;
-      if (!map) return;
-      const zoom = speedKmh == null ? 16.5 : speedKmh > 90 ? 15 : speedKmh > 60 ? 15.6 : speedKmh > 30 ? 16.3 : 17;
-      const h = map.getContainer().clientHeight;
-      map.easeTo({
-        center: coord, zoom, pitch: northUp ? 0 : pitch, bearing: northUp ? 0 : heading ?? map.getBearing(),
-        padding: { top: h * 0.42, bottom: 0, left: 0, right: 0 }, duration: 900, easing: (t) => t, essential: true,
-      });
     },
     resetView() {
       mapRef.current?.easeTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 500 });

@@ -83,6 +83,11 @@ export function adjustedDuration(route, v) {
  * stations: [{ along (m), price (R$/L), ...qualquer dado do posto }]
  * Retorna { stops: [{ station, liters, cost, fuelOnArrival }], liters, cost, avgPrice, savings, feasible, warning }
  */
+// diferença mínima (R$/L) que vale um desvio de plano ou uma parada a mais
+const WORTH = 0.08;
+// economia mínima (R$) para valer uma parada a mais só para pagar menos no litro
+const MIN_SAVING = 12;
+
 export function planRefuels({ total, stations, kmPerL, tank, startLiters, reserveLiters = tank * 0.1, minPurchase = tank * 0.2 }) {
   const lpm = 1 / (kmPerL * 1000);
   const pts = stations.filter((s) => s.price > 0 && s.along > 0 && s.along < total).sort((a, b) => a.along - b.along);
@@ -101,7 +106,9 @@ export function planRefuels({ total, stations, kmPerL, tank, startLiters, reserv
         warning = pts.length ? 'O combustível atual não alcança nenhum posto conhecido — abasteça antes de sair.' : 'Nenhum posto com preço encontrado no caminho.';
         return finish(stops, pts, false, warning);
       }
-      const next = cheapest(cands);
+      // não para logo depois de sair: só considera postos depois de gastar ~40% do que tem (se houver)
+      const later = cands.filter((p) => p.along >= pos + (reach - pos) * 0.4);
+      const next = cheapest(later.length ? later : cands);
       fuel -= (next.along - pos) * lpm;
       pos = next.along;
       cur = next;
@@ -109,7 +116,15 @@ export function planRefuels({ total, stations, kmPerL, tank, startLiters, reserv
     }
     // parado em um posto
     const inFull = pts.filter((p) => p.along > pos && p.along <= pos + fullRange);
-    const cheaper = inFull.find((p) => p.price < cur.price);
+    // pôr só um pouco aqui e completar num posto mais barato à frente só vale se a economia pagar a parada extra
+    let cheaper = null, bestSaving = 0;
+    for (const p of inFull) {
+      if (p.price >= cur.price - WORTH) continue;
+      const need = (p.along - pos) * lpm + reserveLiters - fuel;
+      const deferred = Math.max(0, tank - fuel - Math.max(need, minPurchase));
+      const saving = deferred * (cur.price - p.price);
+      if (saving >= MIN_SAVING && saving > bestSaving) { bestSaving = saving; cheaper = p; }
+    }
     let buy, next = null;
     if (cheaper) {
       buy = (cheaper.along - pos) * lpm + reserveLiters - fuel;
@@ -118,7 +133,9 @@ export function planRefuels({ total, stations, kmPerL, tank, startLiters, reserv
       buy = (total - pos) * lpm + reserveLiters - fuel;
     } else {
       buy = tank - fuel;
-      if (inFull.length) next = cheapest(inFull);
+      // de tanque cheio, a próxima parada fica mais para a frente (não para de novo logo depois)
+      const later = inFull.filter((p) => p.along >= pos + fullRange * 0.4);
+      if (inFull.length) next = cheapest(later.length ? later : inFull);
       else warning = `Trecho de mais de ${Math.round(fullRange / 1000)} km sem posto conhecido depois de ${cur.label || 'um posto'}.`;
     }
     if (buy > 0.5) {
@@ -137,8 +154,10 @@ export function planRefuels({ total, stations, kmPerL, tank, startLiters, reserv
   return finish(stops, pts, true, warning);
 }
 
+/** O mais barato; entre preços quase iguais (até 5 centavos), o mais à frente (menos paradas). */
 function cheapest(list) {
-  return list.reduce((a, b) => (b.price < a.price || (b.price === a.price && b.along > a.along) ? b : a));
+  const min = Math.min(...list.map((p) => p.price));
+  return list.filter((p) => p.price <= min + 0.05).reduce((a, b) => (b.along > a.along ? b : a));
 }
 
 function finish(stops, pts, feasible, warning) {

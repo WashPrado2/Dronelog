@@ -1,7 +1,7 @@
 // Motor de navegação: acompanha a posição na rota, próximas manobras, voz,
 // tempo restante, desvio de rota e alertas estilo detector de radar.
 
-import { LineIndex, nearestOnLine, pointAtDistance, haversine } from '../lib/geo.js';
+import { LineIndex, nearestOnLine, pointAtDistance, haversine, bearing } from '../lib/geo.js';
 import { speakDist } from '../lib/format.js';
 import { voiceFor, pela } from './instructions.js';
 import { REPORT_TYPES } from './reports.js';
@@ -169,7 +169,7 @@ export class NavigationEngine {
         if (!this.alerted.has(it.id)) {
           this.alerted.add(it.id);
           const lim = it.kind === 'camera' && (it.limit || limit) ? `. Limite ${it.limit || limit}` : '';
-          this.onEvent({ type: 'alert', item: it, dist, text: `${it.voice} a ${speakDist(Math.max(50, dist))}${lim}` });
+          this.onEvent({ type: 'alert', item: it, dist, text: it.noDist ? it.voice : `${it.voice} a ${speakDist(Math.max(50, dist))}${lim}` });
         }
       }
     }
@@ -185,7 +185,15 @@ export class NavigationEngine {
     }
 
     const remainingTime = this.remainingTime(along, stepIdx);
+    // direção da estrada logo à frente (mais estável que a bússola do GPS para girar a seta e o mapa)
+    let roadBearing = null;
+    if (snap && !off) {
+      const a = pointAtDistance(route.coords, route.cum, Math.max(0, along - 8)).point;
+      const b = pointAtDistance(route.coords, route.cum, Math.min(this.total, along + 30)).point;
+      if (a && b && haversine(a, b) > 5) roadBearing = bearing(a, b);
+    }
     return {
+      roadBearing,
       along, remaining: remaining * this.distScale, remainingTime, eta: new Date(Date.now() + remainingTime * 1000),
       distToRoute: snap ? snap.dist : null, offRoute, snapped: snap && !off ? snap.point : pos.coord,
       stepIdx, step: steps[stepIdx], next, after: steps[stepIdx + 2] || null, distToManeuver,
@@ -242,16 +250,22 @@ const TYPE_PT = { fuel: 'abastecer', meal: 'refeição', rest: 'pausa', sleep: '
  * Alertas da viagem além dos do mapa: trechos perigosos (PRF), clima ruim, paradas do copiloto,
  * balanças e restrições (caminhão) e trechos sem sinal.
  */
-export function buildTripAlertItems({ safety, weatherWarnings = [], itinerary, weighbridges = [], conflicts = [], noSignal = [] } = {}) {
+export function buildTripAlertItems({ safety, weatherWarnings = [], weatherFrom = 0, itinerary, weighbridges = [], conflicts = [], noSignal = [] } = {}) {
   const items = [];
   for (const h of safety?.hotspots || []) {
     items.push({
       id: h.id, kind: 'danger', along: h.along, coord: h.coord, label: `Trecho perigoso: ${h.what}`, length: h.length,
-      voice: `Atenção: trecho com muitos acidentes nos próximos ${speakDist(Math.max(1000, h.length))}. ${h.tip}`, alertDist: 1200,
+      voice: `Atenção: trecho com muitos acidentes nos próximos ${speakDist(Math.max(1000, h.length))}. ${h.tip}`, alertDist: 1200, noDist: true,
     });
   }
   for (const w of weatherWarnings) {
-    items.push({ id: `wx-${Math.round(w.from)}`, kind: 'weather', along: Math.max(0, w.from - 15000), coord: w.points[0].coord, label: `${w.text} à frente`, voice: `${w.text} prevista nos próximos quilômetros. Reduza a velocidade e acenda os faróis.`, alertDist: 3000 });
+    // chuva já no começo (ou onde você está agora): avisa logo, não fica para trás
+    const at = Math.max(weatherFrom, w.from - 15000);
+    items.push({
+      id: `wx-${Math.round(w.from)}`, kind: 'weather', along: at, coord: w.points[0].coord, icon: w.icon,
+      label: w.now || w.from <= weatherFrom + 15000 ? `${w.text} agora` : `${w.text} à frente`,
+      voice: `${w.say || `Previsão de ${w.text.toLowerCase()} nos próximos quilômetros`}. Reduza a velocidade, aumente a distância e acenda os faróis.`, alertDist: 3000, noDist: true,
+    });
   }
   for (const st of itinerary?.stops || []) {
     const what = st.types.map((t) => TYPE_PT[t]).join(' e ');
@@ -259,6 +273,6 @@ export function buildTripAlertItems({ safety, weatherWarnings = [], itinerary, w
   }
   for (const b of weighbridges) items.push({ id: b.id, kind: 'weighbridge', along: b.along, coord: b.coord, label: b.name || 'Balança', voice: 'Balança à frente', alertDist: 2000 });
   for (const c of conflicts) items.push({ id: `rx-${c.id}`, kind: 'restriction', along: c.along, coord: c.coord, label: c.why, voice: `Atenção: ${c.why}`, alertDist: 3000 });
-  for (const s of noSignal) items.push({ id: `ns-${Math.round(s.from)}`, kind: 'nosignal', along: s.from, coord: null, label: 'Pode ficar sem sinal', voice: `Trecho com provável falta de sinal pelos próximos ${speakDist(s.length)}. A rota continua funcionando.`, alertDist: 2500, length: s.length });
+  for (const s of noSignal) items.push({ id: `ns-${Math.round(s.from)}`, kind: 'nosignal', along: s.from, coord: null, label: 'Pode ficar sem sinal', voice: `Trecho com provável falta de sinal pelos próximos ${speakDist(s.length)}. A rota continua funcionando.`, alertDist: 2500, length: s.length, noDist: true });
   return items;
 }

@@ -14,8 +14,8 @@ export default function LayerSheet({ settings, setSettings, onClose, hasTraffic 
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="row between"><h3>Tipo de mapa</h3><button className="x" onClick={onClose}>✕</button></div>
         <div className="style-grid">
-          {Object.entries(MAP_STYLES).map(([k, s]) => (
-            <button key={k} className={'style-btn' + (settings.mapStyle === k ? ' on' : '')} onClick={() => set({ mapStyle: k })}><span>{s.emoji}</span>{s.label}</button>
+          {['mapa', 'satelite', 'hibrido', 'relevo'].map((k) => [k, MAP_STYLES[k]]).map(([k, s]) => (
+            <button key={k} className={'style-btn' + ((settings.mapStyle || 'mapa') === k ? ' on' : '')} onClick={() => set({ mapStyle: k })}><span>{s.emoji}</span>{s.label}</button>
           ))}
         </div>
         <label className={'toggle' + (hasTraffic ? '' : ' disabled')}>

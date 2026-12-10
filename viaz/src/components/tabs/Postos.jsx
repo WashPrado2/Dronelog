@@ -9,15 +9,21 @@ export default function Postos({ ctx }) {
   const [fuel, setFuel] = useState(vehicle.fuel);
   const [sort, setSort] = useState('preco');
   const [onlyExact, setOnlyExact] = useState(false);
-  const [limit, setLimit] = useState(40);
+  const [limit, setLimit] = useState(30);
+  const [far, setFar] = useState(false);
   const stations = ins.stations || ins.features?.stations || [];
 
   const list = useMemo(() => {
-    let l = stations.filter((s) => s.offset < 3000);
+    // padrão: só postos na beira da estrada (até 1,5 km de desvio)
+    let l = stations.filter((s) => s.offset < (far ? 3000 : 1500));
     if (onlyExact) l = l.filter((s) => isExactPrice(s.priceSource?.[fuel]));
-    if (sort === 'preco') l = [...l].sort((a, b) => (a.prices?.[fuel] || 99) - (b.prices?.[fuel] || 99) || a.along - b.along);
+    if (sort === 'preco') {
+      // preço exato (ANP no posto ou informado por usuários) primeiro; estimado (média da cidade) depois
+      const rank = (s) => (s.prices?.[fuel] ? (isExactPrice(s.priceSource?.[fuel]) ? 0 : 1) : 2);
+      l = [...l].sort((a, b) => rank(a) - rank(b) || (a.prices?.[fuel] || 99) - (b.prices?.[fuel] || 99) || a.along - b.along);
+    } else l = [...l].sort((a, b) => a.along - b.along);
     return l;
-  }, [stations, fuel, sort, onlyExact]);
+  }, [stations, fuel, sort, onlyExact, far]);
 
   const anpCities = (ins.anpCities || []).filter((c) => c.p?.[fuel]);
   const cheapestCity = anpCities.reduce((a, c) => (!a || c.p[fuel].min < a.p[fuel].min ? c : a), null);
@@ -36,6 +42,7 @@ export default function Postos({ ctx }) {
         </div>
       </div>
       <label className="check"><input type="checkbox" checked={onlyExact} onChange={(e) => setOnlyExact(e.target.checked)} /> Só postos com preço exato (ANP ou usuários)</label>
+      <label className="check"><input type="checkbox" checked={far} onChange={(e) => setFar(e.target.checked)} /> Incluir postos até 3 km fora da estrada</label>
       <FeaturesStatus ins={ins} onRetry={ctx.onRetry} />
 
       {cheapestCity ? (
@@ -55,7 +62,7 @@ export default function Postos({ ctx }) {
               <div className="st-main">
                 <b>{s.name}</b>
                 <small>{[s.brand && s.brand !== s.name ? s.brand : '', s.cityName && `${s.cityName}-${s.uf}`].filter(Boolean).join(' · ')}</small>
-                <small>km {Math.round(s.along / 1000)} · lado {s.side}{s.offset > 150 ? ` · desvio ${fmtDist(s.offset)}` : ''}{s.open24 ? ' · 24h' : ''}</small>
+                <small>km {Math.round(s.along / 1000)} · {s.side === 'direita' ? 'à direita' : 'à esquerda'}{s.offset > 150 ? ` · desvio ${fmtDist(s.offset)}` : ''}{s.open24 ? ' · 24h' : ''}</small>
               </div>
               <div className={'st-price' + (exact ? '' : ' est')}>
                 <b>{price ? (exact ? '' : '~') + fmtPrice(price) : '—'}</b>

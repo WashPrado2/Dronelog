@@ -1,5 +1,5 @@
 // Ícones do mapa desenhados em canvas (não dependem de fontes do estilo do mapa).
-// O nome da imagem descreve o desenho, ex.: "poi|⛽|#0b9e6f|5,79" ou "user|38" ou "pin|B|#d93025".
+// O nome da imagem descreve o desenho, ex.: "poi|⛽|#0b9e6f|5,79" ou "pin|B|#d93025".
 
 const PR = 2; // densidade de pixels
 
@@ -80,57 +80,12 @@ function drawPin(text, color) {
   return c;
 }
 
-function drawUser(nav) {
-  const s = nav ? 46 : 30;
-  const { c, ctx } = canvas(s, s);
-  const r = s / 2;
-  if (nav) {
-    // seta de navegação
-    ctx.beginPath();
-    ctx.moveTo(r, 3);
-    ctx.lineTo(s - 7, s - 5);
-    ctx.lineTo(r, s - 13);
-    ctx.lineTo(7, s - 5);
-    ctx.closePath();
-    ctx.fillStyle = '#16181d';
-    ctx.shadowColor = 'rgba(0,0,0,.35)';
-    ctx.shadowBlur = 4;
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#ffc21a';
-    ctx.stroke();
-  } else {
-    ctx.beginPath();
-    ctx.arc(r, r, r - 2, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255,138,31,.2)';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(r, r, 8, 0, Math.PI * 2);
-    ctx.fillStyle = '#ff8a1f';
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#fff';
-    ctx.stroke();
-    // pequeno indicador de direção
-    ctx.beginPath();
-    ctx.moveTo(r, 1);
-    ctx.lineTo(r + 5, 8);
-    ctx.lineTo(r - 5, 8);
-    ctx.closePath();
-    ctx.fillStyle = '#ff8a1f';
-    ctx.fill();
-  }
-  return c;
-}
-
 /** Gera a imagem pedida pelo mapa (evento styleimagemissing). */
 export function createImage(id) {
   const parts = id.split('|');
   let c;
   if (parts[0] === 'poi') c = drawPoi(parts[1], parts[2], parts[3] || '');
   else if (parts[0] === 'pin') c = drawPin(parts[1], parts[2]);
-  else if (parts[0] === 'user') c = drawUser(parts[1] === 'nav');
   else return null;
   const ctx = c.getContext('2d');
   return { width: c.width, height: c.height, data: ctx.getImageData(0, 0, c.width, c.height).data, pixelRatio: PR };

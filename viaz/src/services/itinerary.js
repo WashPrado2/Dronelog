@@ -35,11 +35,11 @@ export function defaultPrefs(kind = 'carro') {
   const pro = kind === 'caminhao' || kind === 'onibus';
   return {
     passengers: 1,
-    restEvery: 2, // horas (carro); profissional segue a lei
+    restEvery: 3, // horas (carro: quem viaja costuma parar a cada 2h30–3h30); profissional segue a lei
     restMin: pro ? 30 : 15,
-    fuelMin: pro ? 30 : 10,
+    fuelMin: pro ? 30 : 15, // abastecer + banheiro + café
     meals: true,
-    mealMin: pro ? 60 : 45,
+    mealMin: pro ? 60 : 40,
     mealCost: pro ? 35 : 45,
     lunch: [11.5, 14],
     dinner: [18.5, 21],
@@ -211,8 +211,9 @@ export function planItinerary({ route, factor = 1, depart = Date.now(), kind = '
     if (remaining > 25 * MIN) {
       const due = clock.after(pos, Math.max(0, restEvery - cont));
       if (due < total - 1000) {
-        const early = clock.after(pos, Math.max(0, restEvery - cont - (law ? 60 : 35) * MIN));
-        const late = law ? due : clock.after(pos, Math.max(0, restEvery - cont + 20 * MIN));
+        // carro: janela larga para juntar a pausa com o abastecimento ou a refeição (menos paradas, como na vida real)
+        const early = clock.after(pos, Math.max(0, restEvery - cont - (law ? 60 : 75) * MIN));
+        const late = law ? due : clock.after(pos, Math.max(0, restEvery - cont + 40 * MIN));
         needs.push({ type: 'rest', from: early, to: late, ideal: due, w: law ? 3 : 1.5 });
       }
     }
@@ -245,11 +246,15 @@ export function planItinerary({ route, factor = 1, depart = Date.now(), kind = '
         // saiu à tarde/noite: roda umas 5 h antes de parar (no máximo 3 h depois do horário de dormir)
         if (dayDrive + secsNight < 5 * H) secsNight = Math.min(secsNight + 3 * H, Math.max(secsNight, 5 * H - dayDrive));
         // só para à noite se já dirigiu um bom tempo hoje (quem sai à noite quer rodar)
-        if (dayDrive + secsNight > 3 * H) secs = Math.min(secs, secsNight);
+        if (dayDrive + secsNight >= 3 * H) secs = Math.min(secs, secsNight);
       }
       const at = clock.after(pos, secs);
       const leftAfter = clock.at(total) - clock.at(at);
-      if (at < total && leftAfter > (law ? 45 * MIN : 90 * MIN)) {
+      // carro: faltando pouco (até ~2h30) e chegando antes da 1h, ninguém dorme no caminho: segue e chega
+      const arriveNoSleep = new Date(t + remaining * 1000);
+      const lateOk = arriveNoSleep.getHours() >= 12 || arriveNoSleep.getHours() < 1;
+      const pushOn = !law && leftAfter <= 2.5 * H && lateOk && dayDrive + remaining <= (prefs.maxDriveDay + 1.5) * H;
+      if (at < total && leftAfter > (law ? 45 * MIN : 90 * MIN) && !pushOn) {
         const back = clock.after(pos, Math.max(0, secs - 100 * MIN));
         needs.push({ type: 'sleep', from: back, to: law ? at : clock.after(pos, secs + 25 * MIN), ideal: at, w: 4 });
       }

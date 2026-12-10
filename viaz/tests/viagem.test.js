@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { straightRoute } from './helpers.js';
 import { destination } from '../src/lib/geo.js';
 import { tollMultiplier, tollEstimate, parseMeasure, restrictionConflicts, DriverLog, driverLogVoice, vehicleKind } from '../src/services/truck.js';
-import { weatherSeverity, parseRouteWeather, weatherWarnings, weatherSamples } from '../src/services/weather.js';
+import { weatherSeverity, parseRouteWeather, weatherWarnings, weatherSamples, parseWeatherHere, conditionAt } from '../src/services/weather.js';
 import { tileXY, tilesForRoute, likelyNoSignal } from '../src/services/offline.js';
 import { routeSafety, tollsAlongRoute, kmDirection } from '../src/services/safety.js';
 import { buildTripAlertItems } from '../src/services/navigation.js';
@@ -88,7 +88,46 @@ describe('clima no caminho', () => {
     expect(weatherSeverity({ code: 1 })).toBe(0);
     expect(weatherSeverity({ code: 63, pop: 80, precip: 3 })).toBe(1);
     expect(weatherSeverity({ code: 45, visibility: 300 })).toBe(2);
-    expect(weatherSeverity({ code: 95 })).toBe(2);
+    expect(weatherSeverity({ code: 95, pop: 60 })).toBe(2);
+    expect(weatherSeverity({ code: 95 })).toBe(1);
+    // garoa e chuva fraca também contam (antes passavam em silêncio)
+    expect(weatherSeverity({ code: 53, pop: 26, precip: 0.3 })).toBe(1);
+    expect(weatherSeverity({ code: 61, pop: 40, precip: 0.1 })).toBe(1);
+    expect(weatherSeverity({ code: 80, pop: 20, precip: 0 })).toBe(0);
+    expect(weatherSeverity({ code: 3, pop: 80 })).toBe(1);
+    expect(weatherSeverity({ code: 81, pop: 90, precip: 6 })).toBe(2);
+  });
+
+  it('usa a condição de agora e a de 15 min perto da saída', () => {
+    const now = Date.UTC(2026, 11, 9, 20) ; // 16h em MS
+    const t0 = now / 1000 - 2 * 3600;
+    const time = Array.from({ length: 24 }, (_, i) => t0 + i * 3600);
+    const data = {
+      hourly: { time, weather_code: time.map(() => 3), precipitation_probability: time.map(() => 20), precipitation: time.map(() => 0), temperature_2m: time.map(() => 27) },
+      current: { time: now / 1000, weather_code: 61, precipitation: 0.4, temperature_2m: 22, is_day: 1 },
+      minutely_15: { time: Array.from({ length: 8 }, (_, i) => now / 1000 + i * 900), precipitation: [0.1, 0.1, 0, 0, 0, 0, 0, 0], weather_code: [61, 61, 3, 3, 3, 3, 3, 3] },
+    };
+    const c = conditionAt(data, now, now);
+    expect(c.now).toBe(true);
+    expect(c.text).toBe('Chuva fraca');
+    expect(c.temp).toBe(22);
+    expect(c.severity).toBe(1);
+    // 3 h depois: volta para a previsão por hora (nublado)
+    const later = conditionAt(data, now + 3 * 3600e3, now);
+    expect(later.now).toBeUndefined();
+    expect(later.severity).toBe(0);
+  });
+
+  it('tempo aqui: chovendo agora e quando a chuva começa', () => {
+    const now = Date.UTC(2026, 11, 9, 20);
+    const m = (codes, prec) => ({ time: codes.map((_, i) => now / 1000 + i * 900), weather_code: codes, precipitation: prec });
+    const wet = parseWeatherHere({ current: { time: now / 1000, weather_code: 3, precipitation: 0, temperature_2m: 23, is_day: 1 }, minutely_15: m([53, 53, 3], [0.1, 0.1, 0]) }, now);
+    expect(wet.raining).toBe(true);
+    expect(wet.text).toBe('Garoa');
+    const dry = parseWeatherHere({ current: { time: now / 1000, weather_code: 2, precipitation: 0, temperature_2m: 30, is_day: 1 }, minutely_15: m([2, 2, 2, 80, 81], [0, 0, 0, 0.5, 1]) }, now);
+    expect(dry.raining).toBe(false);
+    expect(dry.soon.at).toBe(now + 3 * 900e3);
+    expect(dry.severity).toBe(0);
   });
 
   it('pega a previsão da hora em que você passa e junta os trechos ruins', () => {
@@ -106,6 +145,12 @@ describe('clima no caminho', () => {
     expect(w.length).toBe(1);
     expect(w[0].from).toBeGreaterThan(200000);
     expect(w[0].text).toMatch(/[Cc]huva/);
+    expect(w[0].say).toMatch(/^Previsão de chuva/);
+    // na navegação, chuva logo no começo vira alerta na posição atual (não fica para trás)
+    const items = buildTripAlertItems({ weatherWarnings: [{ ...w[0], from: 5000, now: true, say: 'Atenção: chuva na região agora' }], weatherFrom: 3000 });
+    expect(items[0].along).toBe(3000);
+    expect(items[0].label).toMatch(/agora$/);
+    expect(items[0].noDist).toBe(true);
   });
 });
 

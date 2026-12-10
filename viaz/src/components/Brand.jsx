@@ -1,26 +1,22 @@
-// Marca do VIAZ: estrada ao pôr do sol (mesmo desenho do ícone do app).
+// Marca do VIAZ: um V com a estrada saindo da ponta (mesmo desenho do ícone do app).
 
 export function LogoMark({ size = 32 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden="true" className="logo-mark">
       <defs>
-        <linearGradient id="em-ceu" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#1c1240" />
-          <stop offset=".38" stopColor="#7a2470" />
-          <stop offset=".62" stopColor="#f0513a" />
-          <stop offset=".74" stopColor="#ffa23a" />
+        <linearGradient id="vz-bg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#3f8cff" />
+          <stop offset="1" stopColor="#0b3cc0" />
         </linearGradient>
-        <linearGradient id="em-sol" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fff2a8" />
-          <stop offset="1" stopColor="#ffb21a" />
-        </linearGradient>
-        <clipPath id="em-clip"><rect width="512" height="318" /></clipPath>
+        <clipPath id="vz-clip"><rect width="512" height="512" rx="112" /></clipPath>
       </defs>
-      <rect width="512" height="512" rx="120" fill="url(#em-ceu)" />
-      <g clipPath="url(#em-clip)"><circle cx="256" cy="318" r="128" fill="url(#em-sol)" /></g>
-      <path d="M0 318 C 70 300 130 306 190 314 L 322 314 C 390 304 450 298 512 312 L 512 392 C 512 458 458 512 392 512 L 120 512 C 54 512 0 458 0 392 Z" fill="#1a1226" />
-      <path d="M240 314 L272 314 L430 512 L82 512 Z" fill="#26262e" />
-      <path d="M252.6 368 L259.4 368 L261.2 398 L250.8 398 Z M249.6 428 L262.4 428 L265.6 480 L246.4 480 Z" fill="#ffc21a" />
+      <g clipPath="url(#vz-clip)">
+        <rect width="512" height="512" fill="url(#vz-bg)" />
+        <path d="M245 290 C 245 338, 292 368, 284 414 C 277 456, 238 488, 212 512 L 484 512 C 456 464, 404 436, 378 402 C 346 360, 284 344, 267 290 Z" fill="#0d1a3d" />
+        <path d="M245 290 C 245 338, 292 368, 284 414 C 277 456, 238 488, 212 512 M484 512 C 456 464, 404 436, 378 402 C 346 360, 284 344, 267 290" fill="none" stroke="#fff" strokeWidth="8" strokeLinecap="round" />
+        <path d="M256 304 C 262 344, 304 370, 322 404 C 340 440, 346 476, 349 512" fill="none" stroke="#ffc21a" strokeWidth="11" strokeDasharray="20 18" strokeLinecap="round" />
+        <path d="M140 96 L256 290 L372 96" fill="none" stroke="#fff" strokeWidth="66" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
     </svg>
   );
 }

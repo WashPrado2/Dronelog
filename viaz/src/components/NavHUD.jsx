@@ -6,8 +6,14 @@ import { REPORT_TYPES } from '../services/reports.js';
 
 const ALERT_ICON = { camera: '📷', bump: '⛰️', toll: '💰', hazard: '⚠️', road: '🪨', danger: '⚠️', weather: '🌧️', plan: '📍', weighbridge: '⚖️', restriction: '⛔', nosignal: '📵' };
 
+/** "1,2 km" → número grande e unidade pequena. */
+function Dist({ m }) {
+  const [n, u] = fmtDist(m).split(' ');
+  return <b className="man-dist">{n}<small>{u}</small></b>;
+}
+
 /** Tela de navegação: manobra, velocidade, limite, alertas e chegada. */
-export default function NavHUD({ nav, destTitle, onEnd, onReport, onToggleVoice, voice, follow, onRecenter, onOverview, sim, onSimSpeed, rerouting, nextStation, fuelLabel, northUp, onToggleNorth, etaStops, stopsLeft, nextPlan, jornada, online, detector, onSos, onToggleEta, etaMode }) {
+export default function NavHUD({ nav, destTitle, onEnd, onReport, onToggleVoice, voice, follow, onRecenter, onOverview, sim, onSimSpeed, rerouting, nextStation, fuelLabel, northUp, onToggleNorth, etaStops, stopsLeft, nextPlan, jornada, online, detector, onSos, onShare, onToggleEta, etaMode, weather, liveOn }) {
   // os botões e o velocímetro ficam sempre acima do painel de baixo (que cresce com avisos)
   const ro = useRef(null);
   const bottomRef = useCallback((el) => {
@@ -21,34 +27,35 @@ export default function NavHUD({ nav, destTitle, onEnd, onReport, onToggleVoice,
   useEffect(() => () => { ro.current?.disconnect(); document.documentElement.style.removeProperty('--nb-h'); }, []);
   if (!nav) {
     return (
-      <div className="nav-top"><div className="maneuver"><div className="man-text"><b>Aguardando sinal do GPS…</b><small>Vá para um lugar aberto, longe de prédios.</small></div></div></div>
+      <div className="nav-top"><div className="maneuver"><div className="man-ico"><span className="spinner" /></div><div className="man-text"><span className="man-road">Aguardando sinal do GPS…</span><small>Vá para um lugar aberto, longe de prédios.</small></div></div></div>
     );
   }
   const { next, distToManeuver, after, speedKmh, limit, overLimit, active, remaining, remainingTime, eta, arrived, offRoute } = nav;
   const showAfter = after && next && after.startDist - next.startDist < 400;
-  const alertIcon = active ? (active.kind === 'report' ? REPORT_TYPES[active.type]?.icon || '⚠️' : ALERT_ICON[active.kind]) : '';
+  const alertIcon = active ? (active.kind === 'report' ? REPORT_TYPES[active.type]?.icon || '⚠️' : active.icon || ALERT_ICON[active.kind]) : '';
+  const wx = weather && (weather.raining || weather.severity || weather.soon) ? weather : null;
   return (
     <>
       <div className="nav-top">
         {arrived ? (
-          <div className="maneuver arrived"><ManeuverIcon icon="arrive" size={44} /><div className="man-text"><b>Você chegou!</b><small>{destTitle}</small></div></div>
+          <div className="maneuver arrived"><div className="man-ico"><ManeuverIcon icon="arrive" size={40} /></div><div className="man-text"><span className="man-road">Você chegou!</span><small>{destTitle}</small></div></div>
         ) : rerouting || offRoute ? (
-          <div className="maneuver warn"><div className="spinner" /><div className="man-text"><b>Recalculando rota…</b><small>Você saiu do caminho planejado.</small></div></div>
+          <div className="maneuver warn"><div className="man-ico"><span className="spinner" /></div><div className="man-text"><span className="man-road">Recalculando rota…</span><small>Você saiu do caminho planejado.</small></div></div>
         ) : (
           <div className="maneuver">
-            <ManeuverIcon icon={next?.icon || 'arrive'} size={48} exit={next?.exit} />
+            <div className="man-ico"><ManeuverIcon icon={next?.icon || 'arrive'} size={44} exit={next?.exit} /></div>
             <div className="man-text">
-              <b className="man-dist">{fmtDist(distToManeuver)}</b>
-              <span>{next?.text || 'Siga até o destino'}</span>
+              <Dist m={distToManeuver} />
+              <span className="man-road">{next?.text || 'Siga até o destino'}</span>
             </div>
           </div>
         )}
-        {showAfter && !arrived ? <div className="then"><span>Depois</span><ManeuverIcon icon={after.icon} size={20} /> <span>{after.text}</span></div> : null}
+        {showAfter && !arrived ? <div className="then"><span>Depois</span><ManeuverIcon icon={after.icon} size={18} /> <span>{after.text}</span></div> : null}
         {active && !arrived ? (
-          <div className={'nav-alert ' + (active.kind === 'camera' ? 'cam' : active.kind === 'danger' || active.kind === 'restriction' ? 'danger' : '')}>
+          <div className={'nav-alert ' + (active.kind === 'camera' ? 'cam' : active.kind === 'danger' || active.kind === 'restriction' ? 'danger' : active.kind === 'weather' ? 'wx' : '')}>
             <span className="na-icon">{alertIcon}</span>
             <b>{active.label}</b>
-            <span className="na-dist">{fmtDist(Math.max(0, active.dist))}</span>
+            {active.noDist && active.dist < 300 ? null : <span className="na-dist">{fmtDist(Math.max(0, active.dist))}</span>}
           </div>
         ) : null}
       </div>
@@ -61,37 +68,41 @@ export default function NavHUD({ nav, destTitle, onEnd, onReport, onToggleVoice,
       </div>
 
       <div className="nav-fabs">
-        <button className="fab" onClick={onToggleVoice} title="Voz"><UiIcon name={voice ? 'volume' : 'mute'} /></button>
-        <button className="fab" onClick={onToggleNorth} title="Orientação">{northUp ? <b>N</b> : <UiIcon name="compass" />}</button>
-        <button className="fab" onClick={onOverview} title="Ver rota inteira"><UiIcon name="route" /></button>
-        <button className="fab report" onClick={onReport} title="Informar alerta"><UiIcon name="alert" /></button>
-        <button className="fab sos" onClick={onSos} title="Emergência e compartilhar">SOS</button>
+        <button className="fab sos" onClick={onSos} title="Emergência (SOS)" aria-label="Emergência SOS">SOS</button>
+        <button className="fab" onClick={onToggleVoice} title="Voz" aria-label={voice ? 'Desligar voz' : 'Ligar voz'}><UiIcon name={voice ? 'volume' : 'mute'} /></button>
+        <button className="fab" onClick={onToggleNorth} title="Orientação" aria-label="Orientação do mapa">{northUp ? <b>N</b> : <UiIcon name="compass" />}</button>
+        <button className="fab" onClick={onOverview} title="Ver rota inteira" aria-label="Ver rota inteira"><UiIcon name="route" /></button>
+        <button className="fab report" onClick={onReport} title="Informar alerta" aria-label="Informar alerta"><UiIcon name="alert" /></button>
       </div>
-      {!follow ? <button className="recenter" onClick={onRecenter}>◎ Recentralizar</button> : null}
+      {!follow ? <button className="recenter" onClick={onRecenter}><UiIcon name="nav" size={18} /> Recentralizar</button> : null}
 
       <div className="nav-bottom" ref={bottomRef}>
+        <div className="nb-progress"><i style={{ width: `${Math.round((nav.progress || 0) * 100)}%` }} /></div>
         <div className="nav-chips">
+          {wx ? <span className={'nchip wxc' + (wx.severity >= 2 ? ' bad' : wx.severity || wx.raining ? ' warn' : '')}>{wx.icon} {wx.temp != null ? `${Math.round(wx.temp)}° · ` : ''}{wx.raining || wx.severity ? wx.text : `chuva ~${fmtClock(wx.soon.at)}`}</span> : null}
           {online === false ? <span className="nchip off">📵 sem sinal · rota salva</span> : null}
           {jornada ? <span className={'nchip' + (jornada.left <= 0 ? ' bad' : jornada.left < 1800 ? ' warn' : '')}>⏱ {fmtDuration(jornada.cont)} dirigindo{jornada.law ? ` / ${fmtDuration(jornada.limit)}` : ''}</span> : null}
           {detector ? <span className={'nchip' + (detector.mounted ? ' ok' : '')}>🕳️ {detector.noSensor ? 'sem sensor' : detector.mounted ? `sensor ok${detector.detections ? ` · ${detector.detections}` : ''}` : 'prenda o celular'}</span> : null}
+          {liveOn ? <span className="nchip live">● ao vivo</span> : null}
         </div>
         {nextPlan ? (
           <div className="next-station plan">📍 <b>{nextPlan.label}</b> · {nextPlan.place} · em {fmtDist(nextPlan.dist)}{nextPlan.time ? ` · ~${fmtClock(nextPlan.time)}` : ''}</div>
         ) : nextStation ? (
           <div className="next-station">⛽ {nextStation.name} · <b>{nextStation.price ? fmtPrice(nextStation.price) : ''}</b> {fuelLabel} · em {fmtDist(nextStation.dist)}</div>
         ) : null}
+        {sim ? (
+          <div className="sim-ctl">
+            <small>SIMULAÇÃO · velocidade</small>
+            <div className="seg tiny">{[1, 4, 15, 60].map((m) => <button key={m} className={sim.multiplier === m ? 'on' : ''} onClick={() => onSimSpeed(m)}>{m}×</button>)}</div>
+          </div>
+        ) : null}
         <div className="nb-row">
           <button className="nb-end" onClick={onEnd} aria-label="Encerrar navegação"><UiIcon name="close" size={24} stroke={2.6} /></button>
           <button className="nb-info" onClick={onToggleEta} title="Chegada com ou sem as paradas">
             <b className="nb-eta">{fmtDayClock(etaMode === 'stops' && etaStops ? etaStops : eta)}</b>
-            <span>{etaMode === 'stops' && stopsLeft ? `com ${stopsLeft} ${stopsLeft > 1 ? 'paradas' : 'parada'}` : 'sem paradas'} · {fmtDuration(remainingTime)} · {fmtDist(remaining)}</span>
+            <span>{fmtDuration(remainingTime)} · {fmtDist(remaining)}{stopsLeft ? ` · ${etaMode === 'stops' ? `com ${stopsLeft} ${stopsLeft > 1 ? 'paradas' : 'parada'}` : 'sem paradas'}` : ''}</span>
           </button>
-          {sim ? (
-            <div className="sim-ctl">
-              <small>SIMULAÇÃO</small>
-              <div className="seg tiny">{[1, 4, 15, 60].map((m) => <button key={m} className={sim.multiplier === m ? 'on' : ''} onClick={() => onSimSpeed(m)}>{m}×</button>)}</div>
-            </div>
-          ) : <div className="nb-progress"><i style={{ width: `${Math.round((nav.progress || 0) * 100)}%` }} /></div>}
+          <button className={'nb-share' + (liveOn ? ' on' : '')} onClick={onShare} aria-label="Compartilhar viagem"><UiIcon name="share" size={22} /><small>Compartilhar</small></button>
         </div>
       </div>
     </>

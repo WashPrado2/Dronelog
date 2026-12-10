@@ -34,7 +34,7 @@ import { SpeedLimitProvider, primeFeatureCache } from './services/overpass.js';
 import { NavigationEngine, RouteSimulator, buildAlertItems, buildTripAlertItems } from './services/navigation.js';
 import { planItinerary, defaultPrefs, buildStopCandidates, syntheticFuelStops, timeAtAlong, remainingStopTime, routeClock, STOP_TYPES } from './services/itinerary.js';
 import { vehicleKind, tollEstimate, DEFAULT_TOLL_FARE, restrictionConflicts, DriverLog, driverLogVoice } from './services/truck.js';
-import { routeWeather, weatherWarnings } from './services/weather.js';
+import { routeWeather, weatherWarnings, weatherHere } from './services/weather.js';
 import { tilesForRoute, downloadTiles, vectorTemplate, saveTrip, loadTrip, clearTrip, likelyNoSignal, recordNoSignal, knownNoSignal } from './services/offline.js';
 import { PotholeDetector, requestMotionPermission, storeDetection, pendingReview, setDetectionStatus, storeRough, loadRough } from './services/potholes.js';
 import { liveEnabled, startLiveTrip, updateLiveTrip } from './services/share.js';
@@ -42,19 +42,20 @@ import { nearestCity } from './services/municipios.js';
 import { addReport, confirmReport, removeReport, sharingEnabled, REPORT_TYPES } from './services/reports.js';
 import { speak, beep, vibrate, unlockAudio, setVoiceEnabled } from './services/voice.js';
 import { buildMapData } from './mapData.js';
+import { DARK_STYLES } from './mapStyles.js';
 import { getConfig } from './config.js';
 
 const DEFAULT_SETTINGS = {
-  theme: 'dia', homeCollapsed: false, mapStyle: 'mapa', voice: true, tolerance: 7, alertCameras: true, alertBumps: true, alertReports: true,
-  alertRoad: true, alertTolls: true, avoidTolls: false, showTraffic: false, nightAuto: true,
+  theme: 'auto', themeV: 2, homeCollapsed: false, mapStyle: 'mapa', voice: true, tolerance: 7, alertCameras: true, alertBumps: true, alertReports: true,
+  alertRoad: true, alertTolls: true, avoidTolls: false, showTraffic: false,
   tomtomKey: '', supabaseUrl: '', supabaseKey: '', show: {},
   alertDanger: true, alertWeather: true, alertPlan: true, alertFatigue: true, potholeAuto: true, sosName: '', sosPhone: '',
 };
 
-const TABS = [
-  ['viagem', 'Copiloto'], ['resumo', 'Resumo'], ['seguranca', 'Segurança'], ['combustivel', 'Combustível'], ['postos', 'Postos'],
-  ['alertas', 'Alertas'], ['horarios', 'Horários'], ['trajeto', 'Trajeto'],
-];
+// 4 abas (antes eram 8): o que importa na viagem fica junto
+const TABS = [['viagem', 'Viagem'], ['combustivel', 'Combustível'], ['seguranca', 'Segurança'], ['rota', 'Rota']];
+const TAB_ALIAS = { resumo: 'rota', horarios: 'rota', trajeto: 'rota', alertas: 'seguranca', postos: 'combustivel' };
+const TAB_PARTS = { viagem: [Viagem], combustivel: [Combustivel, Postos], seguranca: [Seguranca, Alertas], rota: [Resumo, Horarios, Trajeto] };
 
 const PLAN_LABEL = (st, pro) => st.types.includes('sleep') ? `${STOP_TYPES.sleep.icon} ${pro ? 'Descanso diário' : 'Pernoite'}` : st.types.includes('meal') ? `${STOP_TYPES.meal.icon} Refeição` : st.types.includes('fuel') ? `${STOP_TYPES.fuel.icon} Abastecer` : `${STOP_TYPES.rest.icon} Pausa`;
 
@@ -124,16 +125,13 @@ export default function App() {
   const [liveTrip, setLiveTrip] = useState(null);
   const [savedTrip, setSavedTrip] = useState(null);
   const [review, setReview] = useState(null); // { items, rough }
+  const [wxHere, setWxHere] = useState(null); // tempo agora onde você está
 
   const mapRef = useRef(null);
   const engineRef = useRef(null);
   const simRef = useRef(null);
   const abortRef = useRef(null);
   const lastReroute = useRef(0);
-  const followRef = useRef(true);
-  followRef.current = follow;
-  const northRef = useRef(false);
-  northRef.current = northUp;
   const driverLogRef = useRef(null);
   const detectorRef = useRef(null);
   const sensorsOff = useRef(null);
@@ -144,6 +142,9 @@ export default function App() {
   liveRef.current = liveTrip;
   const lastTick = useRef({ jornada: 0, live: 0, save: 0 });
   const downloadRef = useRef(null);
+  const wxHereRef = useRef(null);
+  wxHereRef.current = wxHere;
+  const wxSpoken = useRef({ rain: 0, soon: 0 });
 
   const kind = vehicleKind(vehicle);
   const truck = kind === 'caminhao';
@@ -157,12 +158,20 @@ export default function App() {
   useEffect(() => setVoiceEnabled(settings.voice), [settings.voice]);
   useEffect(() => { if (engineRef.current) engineRef.current.settings = { ...engineRef.current.settings, ...settings }; }, [settings]);
 
-  // cores do app (Ajustes → Cores do app)
+  // versão antiga tinha 3 combinações de cores e mapas claro/noturno separados: agora é Dia, Noite ou automático
   useEffect(() => {
-    const t = settings.theme || 'dia';
-    document.documentElement.dataset.theme = t;
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'noite' ? '#16181d' : '#ffffff');
-  }, [settings.theme]);
+    if (settings.themeV === 2) return;
+    setSettings((s) => ({ ...s, theme: s.theme === 'noite' ? 'noite' : 'auto', mapStyle: ['noturno', 'claro'].includes(s.mapStyle) ? 'mapa' : s.mapStyle, themeV: 2 }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // cores do app: claro de dia, preto à noite (automático pelo horário, ou fixo em Ajustes)
+  const hourNow = new Date(minute * 60000).getHours();
+  const theme = settings.theme === 'dia' || settings.theme === 'noite' ? settings.theme : hourNow >= 18 || hourNow < 6 ? 'noite' : 'dia';
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'noite' ? '#0b0b0d' : '#ffffff');
+  }, [theme]);
   useWakeLock(mode === 'nav');
 
   // relógio de minuto (para "sair agora" e a chegada prevista)
@@ -274,11 +283,11 @@ export default function App() {
     const cands = [];
     for (const st of selIns.stations || []) {
       const price = st.prices?.[fuel];
-      if (!price || st.offset > 3000) continue;
+      if (!price || st.offset > 1500) continue; // só postos na beira da estrada
       const exact = isExactPrice(st.priceSource?.[fuel]);
       cands.push({
         id: st.id, along: st.along, coord: st.coord, price: exact ? price : price * 1.005, shownPrice: price, source: st.priceSource[fuel],
-        label: `${st.name}${st.cityName ? ` — ${st.cityName}-${st.uf}` : ''}`, sub: [st.brand !== st.name ? st.brand : '', `lado ${st.side}`, st.open24 ? '24h' : ''].filter(Boolean).join(' · '),
+        label: `${st.name}${st.cityName ? ` — ${st.cityName}-${st.uf}` : ''}`, sub: [st.brand !== st.name ? st.brand : '', `à ${st.side}`, st.open24 ? '24h' : ''].filter(Boolean).join(' · '),
       });
     }
     for (const c of selIns.anpCities || []) {
@@ -356,6 +365,67 @@ export default function App() {
   }, [weatherKey, mode]);
   const wxWarnings = useMemo(() => weatherWarnings(weather.points || []), [weather.points]);
 
+  // durante a navegação: atualiza o clima do resto do caminho logo no início e a cada 20 min
+  useEffect(() => {
+    if (mode !== 'nav' || !sel || simRef.current) return;
+    let ctrl = null;
+    const route = sel, f = selFactor;
+    const run = () => {
+      const eng = engineRef.current;
+      if (!eng || eng.route.id !== route.id || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+      const from = eng.along;
+      const clock = routeClock(route, f);
+      const base = clock.at(from);
+      const itin = navItinRef.current;
+      const now = Date.now();
+      const timeAt = (along) => now + (clock.at(along) - base) * 1000
+        + (itin?.stops || []).filter((s) => s.along > from + 300 && s.along < along).reduce((a, s) => a + s.dur * 1000, 0);
+      ctrl?.abort();
+      ctrl = new AbortController();
+      routeWeather(route, timeAt, { signal: ctrl.signal, fromAlong: from })
+        .then((points) => setWeather({ key: `${route.id}|nav|${now}`, status: 'ok', points, from }))
+        .catch(() => {});
+    };
+    const first = setTimeout(run, 4000);
+    const id = setInterval(run, 20 * 60000);
+    return () => { clearTimeout(first); clearInterval(id); ctrl?.abort(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, sel?.id]);
+
+  // tempo agora onde você está (chip na tela inicial e na navegação)
+  const hereCoord = mode === 'nav' ? navPos?.coord : myCoord;
+  const hereKey = hereCoord ? `${hereCoord[0].toFixed(1)},${hereCoord[1].toFixed(1)}` : '';
+  useEffect(() => {
+    if (!hereKey || !online || sim) return;
+    const w = wxHereRef.current;
+    if (w && Date.now() - w.at < (w.key === hereKey ? 15 : 4) * 60000) return;
+    const ctrl = new AbortController();
+    const c = hereCoord;
+    const t = setTimeout(() => {
+      weatherHere(c, { signal: ctrl.signal }).then((data) => { if (data) setWxHere({ key: hereKey, at: Date.now(), data }); }).catch(() => {});
+    }, 500);
+    return () => { clearTimeout(t); ctrl.abort(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hereKey, online, minute, sim]);
+
+  // chuva onde você está: avisa por voz (no máximo a cada 45 min)
+  useEffect(() => {
+    if (mode !== 'nav' || sim || !wxHere?.data || settings.alertWeather === false) return;
+    const d = wxHere.data;
+    const now = Date.now();
+    const last = wxSpoken.current;
+    let text = '';
+    if ((d.raining || d.severity >= 2) && now - last.rain > 45 * 60000) {
+      last.rain = now;
+      text = `Atenção: ${d.text.toLowerCase()} na região agora. Reduza a velocidade, aumente a distância e acenda os faróis.`;
+    } else if (!d.raining && d.soon && d.soon.at - now < 40 * 60000 && now - last.soon > 60 * 60000 && now - last.rain > 45 * 60000) {
+      last.soon = now;
+      text = `Previsão de ${d.soon.storm ? 'tempestade' : 'chuva'} nos próximos ${Math.max(15, Math.round((d.soon.at - now) / 60000 / 5) * 5)} minutos.`;
+    }
+    if (text) setTimeout(() => speak(text), 2500);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wxHere, mode]);
+
   // trechos sem sinal (estimados longe das cidades + onde o sinal já caiu antes)
   const noSignal = useMemo(() => {
     if (!sel || !db) return [];
@@ -393,6 +463,12 @@ export default function App() {
   const handleNavEvent = useCallback((ev) => {
     if (ev.type === 'voice') speak(ev.text);
     else if (ev.type === 'alert') {
+      // chuva "agora" já avisada pelo clima do local: não repete
+      if (ev.item.kind === 'weather' && / agora$/.test(ev.item.label)) {
+        const last = wxSpoken.current;
+        if (Date.now() - last.rain < 15 * 60000) return;
+        last.rain = Date.now();
+      }
       beep(ev.item.kind === 'camera' ? 'radar' : 'alerta');
       vibrate(ev.item.kind === 'camera' ? [150, 80, 150] : [120]);
       setTimeout(() => speak(ev.text), 450);
@@ -417,8 +493,7 @@ export default function App() {
     const st = eng.update(pos);
     setNav(st);
     const coord = st.snapped || pos.coord;
-    setNavPos({ coord, heading: pos.heading, nav: true });
-    if (followRef.current) mapRef.current?.follow(coord, pos.heading, st.speedKmh, { northUp: northRef.current });
+    setNavPos((prev) => ({ coord, heading: st.roadBearing ?? pos.heading ?? prev?.heading ?? 0, speedKmh: st.speedKmh, nav: true }));
     const now = Date.now();
     const tick = lastTick.current;
 
@@ -480,7 +555,7 @@ export default function App() {
 
   // todos os alertas da navegação: mapa + comunidade + viagem (perigo, clima, paradas, caminhão, sem sinal)
   const navItems = (itin) => buildAlertItems(selIns.features, selIns.reports || [], buildTripAlertItems({
-    safety: selIns.safety, weatherWarnings: weather.key.startsWith(sel?.id + '|') ? wxWarnings : [], itinerary: itin,
+    safety: selIns.safety, weatherWarnings: weather.key.startsWith(sel?.id + '|') ? wxWarnings : [], weatherFrom: weather.from || 0, itinerary: itin,
     weighbridges: truck ? selIns.features?.weighbridges || [] : [],
     conflicts: truck ? restrictionConflicts(selIns.features?.restrictions || [], vehicle) : [],
     noSignal,
@@ -558,6 +633,7 @@ export default function App() {
       onEvent: handleNavEvent,
     });
     navStartRef.current = Date.now();
+    wxSpoken.current = { rain: 0, soon: 0 };
     lastTick.current = { jornada: 0, live: 0, save: 0 };
     driverLogRef.current = settings.alertFatigue !== false ? new DriverLog({ kind, restEvery: prefs.restEvery, persist: !simulate }) : null;
     setJornada(driverLogRef.current?.status() || null);
@@ -757,8 +833,9 @@ export default function App() {
   }), [routes, selId, mode, ins.version, fuel, JSON.stringify(show), origin, dest, stops, plan, navItin, selItin]);
 
   const userMarker = mode === 'nav' ? navPos : geo.pos ? { coord: geo.pos.coord, heading: geo.pos.heading || 0 } : null;
-  const night = new Date().getHours() >= 18 || new Date().getHours() < 6;
-  const styleKey = mode === 'nav' && settings.nightAuto && night && settings.mapStyle === 'mapa' ? 'noturno' : settings.mapStyle;
+  const followCam = useMemo(() => (mode === 'nav' && follow ? { northUp } : null), [mode, follow, northUp]);
+  // o mapa acompanha as cores do app: claro de dia, escuro à noite
+  const styleKey = !settings.mapStyle || settings.mapStyle === 'mapa' || settings.mapStyle === 'noturno' || settings.mapStyle === 'claro' ? (theme === 'noite' ? 'noturno' : 'mapa') : settings.mapStyle;
   const cfg = getConfig();
 
   const locate = () => {
@@ -778,10 +855,51 @@ export default function App() {
     setRoutes([]); setSelId(null); setDest(null); setStops([]); setMode('explore'); setError(''); setBusy(''); setPlannerOpen(false); setDepartAt(null);
   };
 
+  // painel da viagem: arraste para cima/baixo (ou toque na alça)
+  const sheetRef = useRef(null);
+  const dragRef = useRef(null);
+  const sheetDrag = {
+    onPointerDown: (e) => {
+      if (window.innerWidth >= 900 || !sheetRef.current) return;
+      dragRef.current = { y0: e.clientY, h0: sheetRef.current.offsetHeight, t0: performance.now(), moved: false, id: e.pointerId };
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    },
+    onPointerMove: (e) => {
+      const d = dragRef.current;
+      if (!d || !sheetRef.current) return;
+      const dy = e.clientY - d.y0;
+      if (!d.moved && Math.abs(dy) < 6) return;
+      d.moved = true;
+      const max = window.innerHeight - 8;
+      sheetRef.current.style.transition = 'none';
+      sheetRef.current.style.height = `${Math.max(150, Math.min(max, d.h0 - dy))}px`;
+    },
+    onPointerUp: (e) => {
+      const d = dragRef.current;
+      dragRef.current = null;
+      const el = sheetRef.current;
+      if (!d || !el || !d.moved) return;
+      const h = el.offsetHeight, H = window.innerHeight;
+      const v = (d.y0 - e.clientY) / Math.max(1, performance.now() - d.t0); // px/ms, + = para cima
+      el.style.transition = '';
+      el.style.height = '';
+      const snaps = [['min', 240], ['mid', H * 0.48], ['max', H - 8]];
+      let target = snaps.reduce((a, b) => (Math.abs(b[1] - h) < Math.abs(a[1] - h) ? b : a))[0];
+      if (v > 0.5) target = h < H * 0.45 ? 'mid' : 'max';
+      else if (v < -0.5) target = h > H * 0.52 ? 'mid' : 'min';
+      setSheet(target);
+      // evita que o "click" do fim do arraste mude o painel de novo
+      const stop = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+      window.addEventListener('click', stop, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 50);
+    },
+  };
+  sheetDrag.onPointerCancel = sheetDrag.onPointerUp;
+
   const tabCtx = sel ? {
     route: sel, ins: selIns, vehicle, setVehicle, trip: summaries[sel.id]?.trip, tripPrice: summaries[sel.id]?.tripPrice,
     duration: summaries[sel.id]?.duration ?? sel.duration, durationFactor: summaries[sel.id] ? summaries[sel.id].duration / sel.duration : 1,
-    plan, anp, anpMissing, setTab, departAt, setDepartAt,
+    plan, anp, anpMissing, setTab: (t) => setTab(TAB_ALIAS[t] || t), departAt, setDepartAt, wxWarnings: weather.key === weatherKey ? wxWarnings : [],
     setManualPrice: (f, v) => setManualPrices((m) => ({ ...m, [f]: v })),
     onFocus: focus, onPoi, onRetry: () => ins.retry(sel.id),
     // copiloto
@@ -795,7 +913,7 @@ export default function App() {
     hospitals: selIns.features?.hospitals || [], cities: selIns.cities || [],
   } : null;
 
-  const TabComp = { viagem: Viagem, resumo: Resumo, seguranca: Seguranca, combustivel: Combustivel, postos: Postos, horarios: Horarios, alertas: Alertas, trajeto: Trajeto }[tab];
+  const tabParts = TAB_PARTS[TAB_ALIAS[tab] || tab] || TAB_PARTS.viagem;
   const myLocOption = myCoord ? [{ id: 'me', title: 'Sua localização', subtitle: 'GPS', coord: myCoord, icon: '🎯', me: true }] : [];
 
   return (
@@ -803,8 +921,10 @@ export default function App() {
       <MapView
         ref={mapRef}
         styleKey={styleKey}
+        dark={DARK_STYLES.has(styleKey)}
         data={mapData}
         user={userMarker}
+        follow={followCam}
         onPoiClick={onPoi}
         onRouteClick={(id) => { if (mode === 'routes') setSelId(id); }}
         onLongPress={onLongPress}
@@ -865,6 +985,7 @@ export default function App() {
             <button className="fab" onClick={() => setModal('layers')} title="Tipo de mapa e camadas"><UiIcon name="layers" /></button>
             <button className="fab locate" onClick={locate} title="Minha localização"><UiIcon name="locate" /></button>
             <button className="fab report" onClick={() => setModal('report')} title="Informar alerta"><UiIcon name="alert" /></button>
+            {mode === 'explore' ? <button className="fab sos" onClick={() => setModal('sos')} title="Emergência (SOS)">SOS</button> : null}
           </div>
         );
         if (mode !== 'explore') return fabs;
@@ -880,23 +1001,28 @@ export default function App() {
                 </div>
               </div>
             ) : null}
-            <HomePanel db={db} anp={anp} coord={myCoord} fuel={fuel} recents={recents} onPick={chooseDest}
+            <HomePanel db={db} anp={anp} coord={myCoord} fuel={fuel} recents={recents} onPick={chooseDest} weather={wxHere?.data}
               collapsed={!!settings.homeCollapsed} onToggle={() => setSettings({ ...settings, homeCollapsed: !settings.homeCollapsed })} />
           </div>
         );
       })()}
 
       {mode === 'routes' && sel && tabCtx && (
-        <div className={'sheet ' + sheet}>
-          <button className="grip" onClick={() => setSheet(sheet === 'max' ? 'min' : sheet === 'mid' ? 'max' : 'mid')} aria-label="Expandir"><i /></button>
-          <RouteCards routes={routes} selectedId={selId} onSelect={(id) => { setSelId(id); if (sheet === 'min') setSheet('mid'); }} summaries={cardSummaries} />
-          <div className="tabs">
-            {TABS.map(([k, label]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); if (sheet === 'min') setSheet('mid'); }}>{label}</button>)}
+        <div className={'sheet ' + sheet} ref={sheetRef}>
+          <div className="sheet-handle" {...sheetDrag}>
+            <button className="grip" onClick={() => setSheet(sheet === 'max' ? 'mid' : sheet === 'mid' ? 'max' : 'mid')} aria-label={sheet === 'max' ? 'Diminuir painel' : 'Aumentar painel'}><i /></button>
           </div>
-          <div className="sheet-body">{TabComp ? <TabComp ctx={tabCtx} /> : null}</div>
+          <RouteCards routes={routes} selectedId={selId} onSelect={(id) => { setSelId(id); if (sheet === 'min') setSheet('mid'); }} summaries={cardSummaries} />
+          <div className="tabs" role="tablist">
+            {TABS.map(([k, label]) => <button key={k} role="tab" aria-selected={(TAB_ALIAS[tab] || tab) === k} className={(TAB_ALIAS[tab] || tab) === k ? 'on' : ''} onClick={() => { setTab(k); if (sheet === 'min') setSheet('mid'); }}>{label}</button>)}
+          </div>
+          <div className="sheet-body" key={TAB_ALIAS[tab] || tab}>
+            <div className="tab-stack">{tabParts.map((C, i) => <C key={i} ctx={tabCtx} />)}</div>
+          </div>
           <div className="sheet-actions">
-            <button className="btn ghost" onClick={() => startNav(true)}>▶ Simular</button>
-            <button className="btn primary" onClick={() => startNav(false)}>Iniciar navegação</button>
+            <button className="btn ghost sim" onClick={() => startNav(true)} title="Ver a viagem andando sozinha"><UiIcon name="play" size={16} /> Simular</button>
+            <button className="btn ghost icon" onClick={() => setModal('share')} title="Compartilhar viagem" aria-label="Compartilhar viagem"><UiIcon name="share" size={20} /></button>
+            <button className="btn primary" onClick={() => startNav(false)}><UiIcon name="nav" size={18} /> Iniciar</button>
           </div>
         </div>
       )}
@@ -911,7 +1037,8 @@ export default function App() {
           northUp={northUp} onToggleNorth={() => setNorthUp((n) => !n)}
           etaStops={etaStops} stopsLeft={stopsLeft} nextPlan={nextPlan} etaMode={etaMode}
           onToggleEta={() => setEtaMode((m) => (m === 'stops' ? 'drive' : 'stops'))}
-          jornada={jornada} online={online} detector={detStatus} onSos={() => setModal('sos')}
+          jornada={jornada} online={online} detector={detStatus} onSos={() => setModal('sos')} onShare={() => setModal('share')}
+          weather={wxHere?.data} liveOn={!!liveTrip}
         />
       )}
 

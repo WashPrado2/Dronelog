@@ -39,6 +39,16 @@ describe('combustível', () => {
     expect(s3.liters).toBeCloseTo(15, 0); // completa só o que falta até o destino
     expect(p.cost).toBeCloseTo(25 * 6.5 + 45 * 5.5 + 15 * 6.4, 0);
   });
+  it('plano: com preços parecidos, poucas paradas e de tanque cheio', () => {
+    // 1.500 km, posto a cada 50 km com preço entre 6,00 e 6,06 — antes virava um monte de paradas pequenas
+    const stations = Array.from({ length: 29 }, (_, i) => ({ id: 'p' + i, along: (i + 1) * 50000, price: 6 + ((i * 37) % 7) / 100 }));
+    const p = planRefuels({ total: 1500000, stations, kmPerL: 12.5, tank: 50, startLiters: 50, reserveLiters: 5 });
+    expect(p.feasible).toBe(true);
+    expect(p.stops.length).toBeLessThanOrEqual(3);
+    for (const s of p.stops.slice(0, -1)) expect(s.liters).toBeGreaterThan(30);
+    // o primeiro abastecimento não é logo na saída
+    expect(p.stops[0].station.along).toBeGreaterThan(200000);
+  });
   it('plano: avisa quando não alcança nenhum posto', () => {
     const p = planRefuels({ total: 900000, stations: [{ along: 600000, price: 5 }], kmPerL: 10, tank: 50, startLiters: 10, reserveLiters: 5 });
     expect(p.feasible).toBe(false);

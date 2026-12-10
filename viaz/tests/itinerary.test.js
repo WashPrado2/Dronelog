@@ -23,14 +23,16 @@ describe('copiloto: carro', () => {
     expect(hours(it2.arrival - at(8))).toBeCloseTo(2, 1);
   });
 
-  it('pausa a cada ~2h, almoço no horário e chegada soma as paradas', () => {
+  it('pausa a cada ~3h, almoço no horário e chegada soma as paradas', () => {
     const r = straightRoute({ km: 720, speedKmh: 90, stepKm: 20 }); // 8h dirigindo
     const it2 = planItinerary({ route: r, depart: at(6) });
     const types = it2.stops.flatMap((s) => s.types);
     expect(types).toContain('rest');
     expect(types).toContain('meal');
-    // nenhum trecho com mais de 2h20 dirigindo sem parar
-    for (const s of it2.stops) expect(s.legDrive).toBeLessThanOrEqual(2.34 * 3600);
+    // nenhum trecho com mais de 3h40 dirigindo sem parar
+    for (const s of it2.stops) expect(s.legDrive).toBeLessThanOrEqual(3.67 * 3600);
+    // e sem exagero: 8 h de estrada pedem 2 ou 3 paradas, não 5
+    expect(it2.stops.length).toBeLessThanOrEqual(3);
     const meal = it2.stops.find((s) => s.types.includes('meal'));
     const mh = new Date(meal.arrive).getHours() + new Date(meal.arrive).getMinutes() / 60;
     expect(mh).toBeGreaterThanOrEqual(11.5);
@@ -147,7 +149,8 @@ describe('copiloto: ajustes finos', () => {
     const sleep = it2.stops.find((s) => s.types.includes('sleep'));
     const drove = (sleep.arrive - at(18, 45)) / 3600e3;
     expect(drove).toBeGreaterThan(4.2);
-    expect(new Date(sleep.arrive).getHours()).toBeLessThanOrEqual(1);
+    const h = new Date(sleep.arrive).getHours();
+    expect(h >= 22 || h <= 1).toBe(true);
   });
 
   it('abastecer perto da hora da pausa vira "abastecer + pausa" (uma parada só)', () => {
@@ -156,7 +159,15 @@ describe('copiloto: ajustes finos', () => {
     const it2 = planItinerary({ route: r, depart: at(7), fuelStops, prefs: { meals: false } });
     const f = it2.stops.find((s) => s.types.includes('fuel'));
     expect(f.types).toContain('rest');
-    expect(it2.stops.filter((s) => s.types.includes('rest')).length).toBe(2); // abastecer+pausa e mais uma pausa
+    expect(it2.stops.filter((s) => s.types.includes('rest')).length).toBe(1); // abastecer+pausa e chega sem outra parada
+  });
+
+  it('faltando pouco à noite, segue até o destino em vez de dormir a 2 h de casa', () => {
+    const r = straightRoute({ km: 900, speedKmh: 90, stepKm: 30 }); // 10 h
+    const it2 = planItinerary({ route: r, depart: at(14), prefs: { meals: false } });
+    expect(it2.nights).toBe(0);
+    expect(new Date(it2.arrival).getDate()).toBe(8);
+    expect(new Date(it2.arrival).getHours()).toBeLessThanOrEqual(1);
   });
 
   it('caminhão: descanso diário sempre de 11 h seguidas', () => {
