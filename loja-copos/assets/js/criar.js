@@ -218,7 +218,7 @@
       var o = r.opcoes[0];
       if (!o) { out.textContent = 'A artista informa o frete junto com o orçamento.'; return; }
       freteInfo = o;
-      out.innerHTML = 'Frete estimado: <strong>' + FR.valorTexto(o) + '</strong> · ' + U.esc(o.nome) + ', ' + FR.prazoTexto(o) + ' após a postagem';
+      out.innerHTML = 'Frete estimado: <strong>' + FR.valorTexto(o) + '</strong> · ' + U.esc(o.nome) + ', ' + FR.prazoTexto(o) + (o.id === 'local' ? '' : ' após a postagem');
     }, function () { if (key === freteKey) out.textContent = 'A artista informa o frete junto com o orçamento.'; });
   }
 

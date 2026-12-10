@@ -349,7 +349,7 @@
     }
 
     var dates = [];
-    if (Cart.has('pronta')) dates.push('<div>' + L.icon('truck') + '<span><strong>Pronta entrega:</strong> ' + (rec === 'retirada' ? 'disponível a partir de ' : 'postada até ') + U.fmtDateLong(L.datas.prontaEntrega) + '</span></div>');
+    if (Cart.has('pronta')) dates.push('<div>' + L.icon('truck') + '<span><strong>Pronta entrega:</strong> ' + (rec === 'retirada' ? 'disponível a partir de ' : frete.sel && frete.sel.id === 'local' ? 'sai para entrega até ' : 'postada até ') + U.fmtDateLong(L.datas.prontaEntrega) + '</span></div>');
     if (Cart.has('encomenda')) dates.push('<div>' + L.icon('clock') + '<span><strong>Encomenda:</strong> pronta a partir de ' + U.fmtDateLong(L.datas.encomenda) + '</span></div>');
     var eta = chegada();
     if (eta && rec === 'envio') dates.push('<div class="eta">' + L.icon('calendar') + '<span><strong>Chegada estimada:</strong> até ' + U.fmtDateLong(eta) + '</span></div>');
@@ -419,7 +419,7 @@
       return '• ' + i.qtd + 'x ' + p.nome + ' — ' + L.modoLabel(i.modo) + (i.nome ? ' — nome: “' + i.nome + '”' : '') + ' — ' + L.fmtBRL(L.preco(p, i.modo) * i.qtd);
     });
     var prev = [];
-    if (Cart.has('pronta')) prev.push('pronta entrega ' + (d.recebimento === 'retirada' ? 'disponível a partir de ' : 'postada até ') + U.fmtDate(L.datas.prontaEntrega));
+    if (Cart.has('pronta')) prev.push('pronta entrega ' + (d.recebimento === 'retirada' ? 'disponível a partir de ' : frete.sel && frete.sel.id === 'local' ? 'sai para entrega até ' : 'postada até ') + U.fmtDate(L.datas.prontaEntrega));
     if (Cart.has('encomenda')) prev.push('encomenda pronta a partir de ' + U.fmtDate(L.datas.encomenda));
     var eta = chegada();
     if (eta && d.recebimento === 'envio') prev.push('chegada estimada até ' + U.fmtDate(eta));
