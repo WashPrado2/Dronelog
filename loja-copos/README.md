@@ -188,7 +188,7 @@ Tudo fica em `assets/js/produtos.js`. Cada copo é um bloco:
 
 ## Pausar e reabrir os pedidos (férias, viagem)
 
-No endereço **`/painel`** do site (ex.: `https://orbeiapersonalizados.pages.dev/painel`), a dona entra com a
+No endereço **`/painel`** do site (ex.: `https://orbeia.pages.dev/painel`), a dona entra com a
 senha da loja e pausa os pedidos com um toque. Com os pedidos pausados, os clientes continuam vendo a loja e
 os copos, mas **não conseguem pôr na sacola, enviar pedido, pagar no site nem enviar ideia do "Crie seu copo"**.
 A faixa do topo mostra a mensagem escolhida no painel (não precisa falar em viagem). Quando ela voltar, entra
@@ -239,7 +239,7 @@ Diferente do plano grátis da Netlify, que **pausa o site inteiro** quando os cr
    **Create application** só mostra opções de *Worker*, que não servem para este site) **→ Import an existing
    Git repository →** conecte o GitHub e escolha o repositório.
 3. Em **Set up builds and deployments**:
-   - **Project name:** o endereço do site, ex.: `orbeiapersonalizados` → `https://orbeiapersonalizados.pages.dev`
+   - **Project name:** o endereço do site, ex.: `orbeia` → `https://orbeia.pages.dev`
    - **Production branch:** a branch onde o site está salvo
    - **Framework preset:** `None`
    - **Build command:** `sh publicar.sh`
