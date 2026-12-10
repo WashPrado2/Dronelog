@@ -62,7 +62,11 @@ Há dois modos (em `frete.modo`, no `config.js`):
 Usada quando não há cotação real (ou com `frete.modo: 'tabela'`). O site descobre o estado pelo CEP e usa a tabela por região: valor para 1 copo, acréscimo por copo a mais e
 prazo de transporte. Para montar a tabela, simule nos Correios (ou no Melhor Envio) o envio de um copo embalado
 da sua cidade para uma capital de cada região e use esses valores. Dá para definir valores próprios por estado em
-`porEstado` e ativar a **entrega local** (motoboy) para uma faixa de CEPs da cidade em `local`.
+`porEstado` e ativar a **entrega local** para uma faixa de CEPs da cidade em `local`.
+
+**Entrega em Palmas (ligada):** para CEPs de Palmas (77000-000 a 77299-999), o site mostra só a opção
+**"Entrega em Palmas" por R$ 10,00**, qualquer quantidade, sem Correios nem Melhor Envio. Valor, nome e faixa
+ficam em `frete.local` no `config.js`; o pagamento no site cobra o mesmo valor.
 
 ### 2. `'melhorenvio'` (cotação real de Correios e transportadoras) — **ligado**
 

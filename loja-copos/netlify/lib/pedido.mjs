@@ -21,6 +21,7 @@ async function opcoesFrete(cep, qtd, subtotal, aceitarTabela) {
   const local = k.opcaoLocal(cep, qtd);
   const base = local ? [local] : [];
   const tabela = () => { const t = k.opcaoTabela(uf, qtd); return t ? [t] : []; };
+  if (local && F.local.exclusivo) return [k.aplicarGratis(base, subtotal)];
   const listas = [];
   if (F.modo === 'melhorenvio') {
     try {

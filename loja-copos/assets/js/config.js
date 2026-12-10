@@ -98,22 +98,23 @@ LOJA.config = {
       TO: { valor: 19.90, adicional: 5.00, prazo: [1, 4] }
     },
 
-    // Entrega local (motoboy/Uber) para uma faixa de CEPs da sua cidade.
-    // Ex.: faixas: [['70000-000', '72799-999']] (Brasília)
+    // Entrega local para os CEPs da cidade da loja (valor fixo).
+    // exclusivo: true → nesses CEPs só aparece a entrega local (sem Correios).
     local: {
-      ativo: false,
-      nome: 'Entrega local',
-      detalhe: 'Motoboy, na sua cidade',
-      faixas: [],
-      valor: 15.00,
-      porCopoAdicional: 0,
+      ativo: true,
+      exclusivo: true,
+      nome: 'Entrega em Palmas',
+      detalhe: 'Entrega local, valor fixo',
+      faixas: [['77000-000', '77299-999']],   // Palmas – TO, com Taquaralto e distritos
+      valor: 10.00,
+      porCopoAdicional: 0,                    // o mesmo valor para qualquer quantidade
       prazo: [1, 2]
     },
 
-    // Modo melhorenvio: embalagem de 1 copo (cm e kg), acréscimo para
-    // embalagem/manuseio somado a cada cotação e máximo de opções exibidas.
-    // ⚠️ Confira medidas e peso com o copo já embalado.
-    pacote: { largura: 14, altura: 22, comprimento: 14, peso: 0.8 },
+    // Modo melhorenvio: 1 copo embalado (média: copo deitado, envolto em
+    // plástico-bolha), em cm e kg; acréscimo para embalagem/manuseio somado
+    // a cada cotação e máximo de opções exibidas.
+    pacote: { largura: 12, altura: 12, comprimento: 18, peso: 0.5 },
     acrescimo: 0,
     maxOpcoes: 4,
     endpoint: '/api/frete'

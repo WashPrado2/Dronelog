@@ -131,7 +131,9 @@
       var local = opcaoLocal(cep, qtd);
       var base = local ? [local] : [];
       var tabela = function () { var t = opcaoTabela(uf, qtd); return { opcoes: t ? [t] : [], fonte: 'tabela' }; };
-      var p = (F.modo === 'melhorenvio'
+      var p = (local && F.local.exclusivo
+        ? Promise.resolve({ opcoes: [], fonte: 'local' })
+        : F.modo === 'melhorenvio'
         ? cotacaoReal(cep, qtd, subtotal).then(function (ops) { return { opcoes: ops, fonte: 'melhorenvio' }; }, tabela)
         : Promise.resolve(tabela())
       ).then(function (r) {
