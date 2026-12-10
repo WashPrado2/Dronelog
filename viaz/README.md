@@ -22,8 +22,17 @@ Você digita o destino (ex.: **Campo Grande → Palmas**) e ele monta a viagem i
   - **Contador de jornada** durante a viagem, com aviso antes do limite.
   - **Pedágio por eixo** (eixo suspenso não paga), **balanças**, **viadutos baixos** e **pontes com limite de peso** para a altura e o peso do seu caminhão.
   - **Pátios e postos para pernoite**, e custo por km.
-- **Radares** com aviso sonoro e por voz e **bip de excesso de velocidade**; **buracos, blitz, acidentes e obras** informados pela comunidade.
-- **Navegação por voz** em português, curva a curva, com recálculo automático.
+- **Radares e velocidade:**
+  - **1.254 radares oficiais da ANTT** nas rodovias federais concedidas, com o **sentido** (só avisa os do seu lado da pista),
+    o limite para carro e para veículo pesado e se é lombada eletrônica. Nas demais estradas, os radares do OpenStreetMap.
+  - Aviso com antecedência que cresce com a velocidade (300 m a 1 km), bipe ao passar pelo radar e aviso de excesso confirmado em duas leituras do GPS.
+  - **Placa de limite** sempre na tela. Onde não há placa cadastrada, o app mostra o limite do **CTB (art. 61)** para aquele tipo de rodovia, marcado como “estimado”.
+  - **Buracos, blitz, acidentes e obras** informados pela comunidade.
+- **Estradas de terra e balsas:** o app mostra quantos km de terra a rota tem, onde há **balsa** (com o tempo da travessia) e avisa por voz antes.
+  No planejador há os botões **Evitar: Pedágio · Balsa · Terra**.
+- **Navegação por voz** em português, curva a curva, com recálculo automático. Três modos, trocados com um toque durante a viagem:
+  **Tudo**, **Só alertas** (radar, perigo, clima, paradas, sem as curvas) e **Mudo** (cala na hora, inclusive o bipe).
+- **Seu ícone no mapa:** seta, carro ou caminhão (em Ajustes → Meu veículo).
 - **Tipos de mapa:** mapa, satélite, híbrido e relevo. **Cores do app:** Dia (claro) e Noite (preto), ou automático pelo horário (noite das 18h às 6h).
 
 Funciona no navegador do celular e pode ser **instalado como aplicativo** (PWA), com ícone na tela inicial.
@@ -82,12 +91,12 @@ Para ter um endereço próprio e fixo: <https://vercel.com> → **Add New → Pr
 | Automação | Quando | O que faz |
 |---|---|---|
 | **Atualizar preços ANP** | todo sábado | Baixa o levantamento semanal de preços da ANP (`public/data/anp/`). |
-| **Atualizar dados de segurança** | dia 9 de cada mês | Baixa os acidentes da PRF (últimos 3 anos) e as praças de pedágio da ANTT (`public/data/prf/`, `public/data/pedagios.json`). |
+| **Atualizar dados de segurança** | dia 9 de cada mês | Baixa os acidentes da PRF (últimos 3 anos), as praças de pedágio e os radares da ANTT (`public/data/prf/`, `public/data/pedagios.json`, `public/data/radares.json`). |
 
 Para ativar: no GitHub, aba **Actions** → *I understand my workflows, go ahead and enable them* → escolha a automação → **Run workflow**.
 As automações só rodam a partir da branch principal do repositório.
 
-O app já vem com os dados de **jan/2024 a out/2026** da PRF (206.943 acidentes, 1.288 trechos críticos) e as 289 praças de pedágio ativas da ANTT.
+O app já vem com os dados de **jan/2024 a out/2026** da PRF (206.943 acidentes, 1.288 trechos críticos) as 289 praças de pedágio ativas e os 1.254 radares ativos da ANTT.
 
 No computador: `cd viaz && npm install && npm run atualizar-precos` ou `npm run atualizar-seguranca`.
 
@@ -113,7 +122,10 @@ No link ao vivo, quem tem o código **só vê** aquela viagem; só o celular do 
 | Informação | Fonte | Observação |
 |---|---|---|
 | Mapa, ruas, postos, radares fixos, lombadas, pedágios, restaurantes, hotéis, hospitais, balanças, restrições de altura e peso | **OpenStreetMap** (Overpass) | Mapa colaborativo; pode faltar algum ponto. |
-| Rotas e instruções | **OSRM** ou **TomTom** (com chave) | O OSRM é pessimista em rodovia (usa 50–70 km/h em trechos de 80–110). O VIAZ corrige os trechos longos de estrada; nos testes (Campo Grande → Cuiabá, Dourados, São Paulo, Palmas; SP → Rio; BH → Rio; Goiânia → Brasília; Curitiba → Florianópolis) a diferença média para o tempo de referência ficou em cerca de 3%. Trânsito, obras e serra podem mudar. |
+| Rotas e instruções | **OSRM**, **Valhalla** (quando você pede para evitar pedágio, balsa ou terra) ou **TomTom** (com chave) | O OSRM é pessimista em rodovia (usa 50–70 km/h em trechos de 80–110). O VIAZ corrige os trechos longos de estrada; nos testes (Campo Grande → Cuiabá, Dourados, São Paulo, Palmas; SP → Rio; BH → Rio; Goiânia → Brasília; Curitiba → Florianópolis) a diferença média para o tempo de referência ficou em cerca de 3%. Trânsito, obras e serra podem mudar. O servidor público do OSRM deixou de aceitar “evitar pedágio”; por isso o VIAZ usa o Valhalla para desviar (tempo corrigido do mesmo jeito, erro médio de ~6%). Se ele não responder, o app escolhe, entre as rotas normais, as que não passam pelo que você quis evitar. |
+| Radares fixos e lombadas eletrônicas | **ANTT — dados abertos** (rodovias federais concedidas) + **OpenStreetMap** | A ANTT traz o sentido e o limite de cada radar; a posição fica a cerca de 6 m da pista. Fora das concessões federais (estradas estaduais, cidades) vale o que a comunidade do OpenStreetMap cadastrou, então pode faltar radar. Radar móvel só se alguém informar. |
+| Limite de velocidade | **OpenStreetMap** (placas cadastradas) + **CTB art. 61** | Sem placa cadastrada: 110 km/h em pista dupla, 100 em pista simples, 90 para pesados e 60 em estrada de terra, mostrado como “estimado”. A placa na estrada sempre vale mais. |
+| Estradas de terra e balsas | **OpenStreetMap** + roteador | O tempo da balsa é o da travessia; a **espera na fila não entra**. |
 | Acidentes e trechos perigosos | **PRF — dados abertos** (rodovias federais) | Severidade pelo padrão UPS do DNIT (sem vítimas 1, feridos 4, mortos 13). Estradas estaduais não entram. |
 | Praças de pedágio | **ANTT** (rodovias federais concedidas) + OpenStreetMap | A ANTT não publica a tarifa junto: o valor é **estimado** pela tarifa média por praça (ajustável) × eixos. |
 | Clima | **Open-Meteo** | Tempo atual, previsão a cada 15 minutos e por hora. É modelo de previsão, não radar: uma pancada isolada pode escapar. |
@@ -129,7 +141,7 @@ No link ao vivo, quem tem o código **só vê** aquela viagem; só o celular do 
 - Com a **tela apagada** o navegador pode pausar o GPS e o sensor (principalmente no iPhone). Durante a navegação o app mantém a tela ligada.
   Para funcionar com a tela desligada será preciso empacotar como aplicativo nativo (ex.: Capacitor).
 - **Sem sinal o app não recalcula a rota** (o cálculo é feito no servidor). Ele continua guiando pela rota salva, e recalcula quando o sinal volta.
-- Os servidores gratuitos (OSRM, Overpass, Photon, Open-Meteo) têm limite de uso. Para muita gente ao mesmo tempo, o ideal é ter servidores próprios.
+- Os servidores gratuitos (OSRM, Valhalla, Overpass, Photon, Open-Meteo) têm limite de uso. Para muita gente ao mesmo tempo, o ideal é ter servidores próprios.
 - O contador de jornada funciona com o app aberto. Ele é um lembrete e **não substitui** o tacógrafo nem o diário de bordo.
 
 ---
@@ -150,6 +162,7 @@ Estrutura principal:
   - `itinerary.js`: copiloto (roteiro, paradas, custos, regras da lei).
   - `truck.js`: perfil de caminhão, pedágio por eixo, restrições e jornada.
   - `safety.js`: acidentes da PRF e pedágios da ANTT na rota.
+  - `radars.js`: radares da ANTT e do OpenStreetMap no seu sentido.
   - `weather.js`: clima no caminho.
   - `offline.js`: mapa offline, viagem salva e trechos sem sinal.
   - `potholes.js`: detector de buracos.
@@ -158,13 +171,13 @@ Estrutura principal:
 - `src/components/`: mapa, cartões de rota, abas (`tabs/Viagem.jsx` é o Copiloto, `tabs/Seguranca.jsx`), navegação, SOS, ajustes.
 - `scripts/`:
   - `atualizar-precos-anp.mjs`: preços da ANP.
-  - `atualizar-seguranca.mjs`: acidentes da PRF e praças da ANTT.
+  - `atualizar-seguranca.mjs`: acidentes da PRF, praças e radares da ANTT.
   - `gerar-municipios.mjs`: cidades do IBGE.
 - `.github/workflows/` (na raiz do repositório): as automações.
 
 ## Créditos e licenças dos dados
 
 - Dados do mapa © colaboradores do **OpenStreetMap** (ODbL). Estilos **OpenFreeMap**, **OpenTopoMap** (CC-BY-SA); satélite **Esri, Maxar, Earthstar Geographics**.
-- Rotas: **OSRM** / **TomTom**. Busca: **Photon (komoot)**. Clima: **Open-Meteo** (CC-BY 4.0).
-- Acidentes: **Polícia Rodoviária Federal** (dados abertos). Praças de pedágio: **ANTT** (dados abertos).
+- Rotas: **OSRM**, **Valhalla** (servidor público da FOSSGIS) e **TomTom**. Busca: **Photon (komoot)**. Clima: **Open-Meteo** (CC-BY 4.0).
+- Acidentes: **Polícia Rodoviária Federal** (dados abertos). Praças de pedágio e radares: **ANTT** (dados abertos).
 - Preços: **ANP** (dados abertos). Municípios: **IBGE**, via `kelvins/municipios-brasileiros` (MIT).

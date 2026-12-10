@@ -5,12 +5,13 @@ import { LineIndex, nearestOnLine, pointAtDistance, haversine, bearing } from '.
 import { speakDist } from '../lib/format.js';
 import { voiceFor, pela } from './instructions.js';
 import { REPORT_TYPES } from './reports.js';
+import { cameraLabel } from './radars.js';
 
 /** Junta radares, lombadas, pedágios, trechos ruins e alertas da comunidade em uma lista ao longo da rota. */
 export function buildAlertItems(features, reports = [], extra = []) {
   const items = [...extra];
   if (features) {
-    for (const c of features.cameras || []) items.push({ id: c.id, kind: 'camera', along: c.along, coord: c.coord, limit: c.maxspeed, label: c.maxspeed ? `Radar ${c.maxspeed} km/h` : 'Radar fixo', voice: 'Radar', alertDist: 600 });
+    for (const c of features.cameras || []) items.push({ id: c.id, kind: 'camera', along: c.along, coord: c.coord, limit: c.maxspeed, ...cameraLabel(c), alertDist: 600, source: c.source });
     for (const b of features.bumps || []) items.push({ id: b.id, kind: 'bump', along: b.along, coord: b.coord, label: 'Lombada', voice: 'Lombada', alertDist: 250 });
     for (const t of features.tolls || []) items.push({ id: t.id, kind: 'toll', along: t.along, coord: t.coord, label: t.name || 'Pedágio', voice: 'Pedágio', alertDist: 1500 });
     for (const h of features.hazards || []) items.push({ id: h.id, kind: 'hazard', along: h.along, coord: h.coord, label: h.label, voice: h.label, alertDist: 500 });
@@ -61,7 +62,9 @@ export class NavigationEngine {
     this.offCount = 0;
     this.spoken = new Map(); // stepIndex -> Set(threshold)
     this.alerted = new Set();
+    this.passed = new Set();
     this.lastOverBeep = 0;
+    this.overCount = 0;
     this.lastStepIdx = -1;
     this.arrived = false;
   }
@@ -150,31 +153,49 @@ export class NavigationEngine {
     // 4) limite de velocidade e alertas
     this.speedLimits?.ensure(along);
     let limit = this.speedLimits?.limitAt(along) ?? null;
+    let limitInferred = !!(limit && this.speedLimits?.inferredAt?.(along));
     const upcoming = [];
     let active = null;
     const s = this.settings;
     for (const it of this.items) {
-      if (it.along < along - 20) continue;
+      if (it.along < along - 20) {
+        // passou pelo radar: um toque curto confirma
+        if (it.kind === 'camera' && it.along >= along - 150 && this.alerted.has(it.id) && !this.passed.has(it.id)) {
+          this.passed.add(it.id);
+          this.onEvent({ type: 'camPassed', item: it });
+        }
+        continue;
+      }
       const dist = it.along - along;
       if (dist > 5000) break;
       if (dist > (it.alertDist || 500) + 2000 && dist > 3000) continue;
       if ((it.kind === 'camera' && !s.alertCameras) || (it.kind === 'bump' && !s.alertBumps) || (it.kind === 'report' && !s.alertReports)
-        || (it.kind === 'road' && !s.alertRoad) || (it.kind === 'toll' && !s.alertTolls) || (it.kind === 'danger' && s.alertDanger === false)
+        || ((it.kind === 'road' || it.kind === 'ferry') && !s.alertRoad) || (it.kind === 'toll' && !s.alertTolls) || (it.kind === 'danger' && s.alertDanger === false)
         || (it.kind === 'weather' && s.alertWeather === false) || (it.kind === 'plan' && s.alertPlan === false)) continue;
-      upcoming.push({ ...it, dist });
       const sp = (speedKmh ?? 60) / 3.6;
-      const alertDist = it.kind === 'camera' ? Math.min(1000, Math.max(300, sp * 20)) : it.kind === 'bump' ? Math.min(400, Math.max(150, sp * 10)) : it.alertDist || 500;
+      // radar: avisa ~25 s antes (300 m a 1 km, conforme a velocidade), como os detectores de radar
+      const alertDist = it.kind === 'camera' ? Math.min(1000, Math.max(300, sp * 25)) : it.kind === 'bump' ? Math.min(400, Math.max(150, sp * 10)) : it.alertDist || 500;
+      // limite no radar: o do próprio radar; senão o da via no ponto do radar
+      const camLimit = it.kind === 'camera' ? it.limit || this.speedLimits?.limitAt(it.along) || null : null;
+      upcoming.push({ ...it, dist, ...(camLimit ? { limit: camLimit } : {}) });
       if (dist <= alertDist && dist >= -20) {
-        if (!active) active = { ...it, dist };
+        if (!active) active = { ...it, dist, ...(camLimit ? { limit: camLimit } : {}) };
         if (!this.alerted.has(it.id)) {
           this.alerted.add(it.id);
-          const lim = it.kind === 'camera' && (it.limit || limit) ? `. Limite ${it.limit || limit}` : '';
-          this.onEvent({ type: 'alert', item: it, dist, text: it.noDist ? it.voice : `${it.voice} a ${speakDist(Math.max(50, dist))}${lim}` });
+          let tail = '';
+          if (camLimit) {
+            tail = `. Limite ${camLimit}`;
+            if (speedKmh != null && speedKmh > camLimit + (s.tolerance ?? 7)) tail += '. Reduza a velocidade';
+          }
+          this.onEvent({ type: 'alert', item: it, dist, text: it.noDist ? it.voice : `${it.voice} a ${speakDist(Math.max(50, dist))}${tail}` });
         }
       }
     }
-    if (active?.kind === 'camera' && active.limit) limit = active.limit;
-    const overLimit = limit != null && speedKmh != null && speedKmh > limit + (s.tolerance ?? 7);
+    if (active?.kind === 'camera' && active.limit) { limit = active.limit; limitInferred = false; }
+    const over = limit != null && speedKmh != null && speedKmh > limit + (s.tolerance ?? 7);
+    // GPS às vezes dá um pico: confirma com 2 leituras seguidas (ou 1 se for bem acima)
+    this.overCount = over ? this.overCount + 1 : 0;
+    const overLimit = over && (this.overCount >= 2 || speedKmh > limit + (s.tolerance ?? 7) + 12);
     if (overLimit) {
       const now = pos.timestamp || Date.now();
       const gap = active?.kind === 'camera' ? 1500 : 5000;
@@ -197,7 +218,7 @@ export class NavigationEngine {
       along, remaining: remaining * this.distScale, remainingTime, eta: new Date(Date.now() + remainingTime * 1000),
       distToRoute: snap ? snap.dist : null, offRoute, snapped: snap && !off ? snap.point : pos.coord,
       stepIdx, step: steps[stepIdx], next, after: steps[stepIdx + 2] || null, distToManeuver,
-      speedKmh, limit, overLimit, upcoming, active, arrived: this.arrived,
+      speedKmh, limit, limitInferred, overLimit, upcoming, active, arrived: this.arrived,
       progress: this.total ? along / this.total : 0,
     };
   }
@@ -250,8 +271,15 @@ const TYPE_PT = { fuel: 'abastecer', meal: 'refeição', rest: 'pausa', sleep: '
  * Alertas da viagem além dos do mapa: trechos perigosos (PRF), clima ruim, paradas do copiloto,
  * balanças e restrições (caminhão) e trechos sem sinal.
  */
-export function buildTripAlertItems({ safety, weatherWarnings = [], weatherFrom = 0, itinerary, weighbridges = [], conflicts = [], noSignal = [] } = {}) {
+export function buildTripAlertItems({ safety, weatherWarnings = [], weatherFrom = 0, itinerary, weighbridges = [], conflicts = [], noSignal = [], ferries = [] } = {}) {
   const items = [];
+  for (const f of ferries) {
+    const min = Math.max(5, Math.round((f.duration || 0) / 60 / 5) * 5);
+    items.push({
+      id: f.id, kind: 'ferry', along: f.along, coord: f.coord, label: f.name || 'Balsa', icon: '⛴️',
+      voice: `Balsa à frente${f.name ? `, ${f.name}` : ''}. Travessia de cerca de ${min} minutos, fora a espera.`, alertDist: 3000, noDist: true,
+    });
+  }
   for (const h of safety?.hotspots || []) {
     items.push({
       id: h.id, kind: 'danger', along: h.along, coord: h.coord, label: `Trecho perigoso: ${h.what}`, length: h.length,

@@ -56,6 +56,7 @@ export function routeFeaturesQuery(poly, { truck = false } = {}) {
 )->.f;
 (
   node["highway"="speed_camera"](around:120,${P});
+  node["enforcement"="maxspeed"](around:120,${P});
   node["barrier"="toll_booth"](around:150,${P});
   node["traffic_calming"~"^(bump|hump|table|cushion|yes|rumble_strip)$"](around:60,${P});
   node["hazard"](around:150,${P});
@@ -68,6 +69,9 @@ export function routeFeaturesQuery(poly, { truck = false } = {}) {
 .f out center;
 .n out;
 .w out geom;
+node.n["highway"="speed_camera"]->.cam;
+way(bn.cam)["highway"];
+out skel geom;
 (
   node["amenity"~"^(restaurant|fast_food)$"](around:300,${P});
   node["tourism"~"^(hotel|guest_house|hostel)$"](around:2500,${P});
@@ -123,6 +127,17 @@ export function processRouteElements(route, elements, index = new LineIndex(rout
   const stations = [], cameras = [], tolls = [], bumps = [], hazards = [], roadSegs = [];
   const restaurants = [], hotels = [], restAreas = [], truckParking = [], weighbridges = [], hospitals = [], restrictions = [];
   const seen = new Set();
+  // rumo da via em cada radar que é um ponto dela (para a tag direction=forward/backward)
+  const camIds = new Set(elements.filter((e) => e.type === 'node' && e.tags?.highway === 'speed_camera').map((e) => e.id));
+  const camWayBrg = new Map();
+  for (const el of elements) {
+    if (el.type !== 'way' || el.tags || !el.nodes || !el.geometry) continue;
+    el.nodes.forEach((id, k) => {
+      if (!camIds.has(id) || camWayBrg.has(id)) return;
+      const a = el.geometry[Math.max(0, k - 1)], b = el.geometry[Math.min(el.geometry.length - 1, k + 1)];
+      if (a && b && (a.lat !== b.lat || a.lon !== b.lon)) camWayBrg.set(id, bearing([a.lon, a.lat], [b.lon, b.lat]));
+    });
+  }
   for (const el of elements) {
     const key = el.type + '/' + el.id;
     if (seen.has(key)) continue;
@@ -173,10 +188,15 @@ export function processRouteElements(route, elements, index = new LineIndex(rout
         gnv: t['fuel:cng'] === 'yes', shop: !!t.shop, restaurant: t.restaurant === 'yes' || !!t['amenity_1'],
         tags: t,
       });
-    } else if (t.highway === 'speed_camera') {
+    } else if (t.highway === 'speed_camera' || (t.enforcement === 'maxspeed' && el.type === 'node')) {
       const near = index.nearest(c, 60);
       if (!near) continue;
-      cameras.push({ id: key, coord: c, along: near.along, maxspeed: parseMaxspeed(t.maxspeed), name: t.name || '', direction: t.direction || '', source: 'osm' });
+      const a = route.coords[near.index], b = route.coords[near.index + 1] || a;
+      cameras.push({
+        id: key, coord: c, along: near.along, maxspeed: parseMaxspeed(t.maxspeed), name: t.name || '',
+        direction: t.direction || t['camera:direction'] || '', offset: near.dist, side: sideOf(c, a, b),
+        routeBrg: index.segmentBearing(near.index), wayBrg: camWayBrg.get(el.id) ?? null, source: 'osm',
+      });
     } else if (t.barrier === 'toll_booth') {
       const near = index.nearest(c, 120);
       if (!near) continue;
@@ -281,18 +301,38 @@ export async function fetchRouteFeatures(route, { signal, onProgress, truck = fa
 
 // ---------------------------------------------------------------- limites de velocidade
 
+const UNPAVED = /^(unpaved|dirt|gravel|fine_gravel|ground|sand|earth|mud|compacted|grass|pebblestone)$/;
+const URBAN_NAME = /^(avenida|av\.|rua|r\.|travessa|alameda|viaduto|ponte|marginal)\b/i;
+
+/**
+ * Limite do Código de Trânsito (art. 61) para rodovia sem placa marcada no mapa:
+ * pista dupla 110 (pesados 90), pista simples 100 (pesados 90), estrada de terra 60.
+ * Só para rodovias (com número, fora de avenidas e ruas): em cidade não dá para saber.
+ */
+export function inferredLimit(t, heavy = false) {
+  if (!t || !t.highway || /_link$/.test(t.highway)) return null;
+  if (t.surface && UNPAVED.test(t.surface)) return 60;
+  if (URBAN_NAME.test(t.name || '')) return null;
+  const hw = t.highway;
+  if (hw === 'motorway') return heavy ? 90 : 110;
+  if (!['trunk', 'primary', 'secondary'].includes(hw) || !t.ref) return null;
+  const dual = t.oneway === 'yes' || t.dual_carriageway === 'yes';
+  return heavy ? 90 : dual ? 110 : 100;
+}
+
 /**
  * Carrega os limites de velocidade (tag maxspeed) aos poucos, sempre ~30 km à frente,
- * e responde qual o limite em cada ponto da rota.
+ * e responde qual o limite em cada ponto da rota. Rodovia sem limite marcado usa o do Código de Trânsito (estimado).
  */
 export class SpeedLimitProvider {
-  constructor(route, { ahead = 30000 } = {}) {
+  constructor(route, { ahead = 30000, heavy = false } = {}) {
     this.route = route;
     this.index = new LineIndex(route.coords, route.cum);
     this.ahead = ahead;
+    this.heavy = heavy;
     this.loadedTo = 0;
     this.loading = null;
-    this.intervals = []; // { from, to, limit }
+    this.intervals = []; // { from, to, limit, inferred }
     this.failures = 0;
   }
 
@@ -310,7 +350,8 @@ export class SpeedLimitProvider {
 
   async load(from, to) {
     const coords = simplify(sliceByDistance(this.route.coords, this.route.cum, from, to), 15);
-    const q = `[out:json][timeout:60];way["highway"]["maxspeed"](around:20,${polyString(coords)});out tags geom;`;
+    const P = polyString(coords);
+    const q = `[out:json][timeout:60];(way["highway"]["maxspeed"](around:20,${P});way["highway"~"^(motorway|trunk|primary|secondary)$"](around:20,${P});way["highway"]["surface"~"${UNPAVED.source}"](around:20,${P}););out tags geom;`;
     const json = await overpass(q, { timeout: 60000 });
     this.addWays(json.elements || []);
   }
@@ -334,19 +375,30 @@ export class SpeedLimitProvider {
       const routeBrg = this.index.segmentBearing(pts[0].seg);
       const forward = angleDiff(wayBrg, routeBrg) < 90;
       const t = w.tags || {};
-      const limit = parseMaxspeed(forward ? t['maxspeed:forward'] : t['maxspeed:backward']) ?? parseMaxspeed(t.maxspeed);
+      let limit = null;
+      if (this.heavy) limit = parseMaxspeed(t['maxspeed:hgv']) ?? parseMaxspeed(forward ? t['maxspeed:hgv:forward'] : t['maxspeed:hgv:backward']);
+      limit = limit ?? parseMaxspeed(forward ? t['maxspeed:forward'] : t['maxspeed:backward']) ?? parseMaxspeed(t.maxspeed);
+      if (limit && this.heavy && t['maxspeed:hgv'] == null && /^(motorway|trunk|primary|secondary)$/.test(t.highway || '') && limit > 90 && t.ref) limit = 90;
+      let inferred = false;
+      if (!limit) { limit = inferredLimit(t, this.heavy); inferred = true; }
       if (!limit) continue;
-      this.intervals.push({ from: fromA, to: toA, limit });
+      this.intervals.push({ from: fromA, to: toA, limit, inferred });
     }
     this.intervals.sort((a, b) => a.from - b.from);
   }
 
-  limitAt(along) {
-    let best = null;
+  /** Trecho que vale em `along`: o marcado no mapa vence o estimado; entre iguais, o último que começa antes. */
+  intervalAt(along) {
+    let best = null, guess = null;
     for (const iv of this.intervals) {
       if (iv.from > along) break;
-      if (iv.to >= along) best = iv; // o último que começa antes vence (trecho mais específico)
+      if (iv.to < along) continue;
+      if (iv.inferred) guess = iv; else best = iv;
     }
-    return best ? best.limit : null;
+    return best || guess;
   }
+
+  limitAt(along) { return this.intervalAt(along)?.limit ?? null; }
+
+  inferredAt(along) { return !!this.intervalAt(along)?.inferred; }
 }

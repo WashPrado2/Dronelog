@@ -14,6 +14,8 @@ export default function RouteCards({ routes, selectedId, onSelect, summaries }) 
           s.cost != null ? `⛽ ${fmtBRL(s.cost).replace(/,\d\d$/, '')}` : null,
           r.hasToll || s.tolls > 0 ? `💰 ${s.tolls > 0 ? s.tolls : ''}`.trim() : s.tolls === 0 ? 'sem pedágio' : null,
           s.cameras ? `📷 ${s.cameras}` : null,
+          s.ferries ? `⛴️ ${s.ferries > 1 ? s.ferries + ' balsas' : 'balsa'}` : null,
+          s.dirtKm >= 1 ? `🟫 ${Math.round(s.dirtKm)} km de terra` : null,
           s.risk && s.risk !== 'baixo' ? `🛡️ ${RISK[s.risk]}` : null,
         ].filter(Boolean);
         return (

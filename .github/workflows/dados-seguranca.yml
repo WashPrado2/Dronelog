@@ -1,5 +1,5 @@
 # Atualiza todo mês os dados de segurança usados pelo app VIAZ:
-# acidentes nas rodovias federais (PRF, últimos 3 anos) e praças de pedágio (ANTT).
+# acidentes nas rodovias federais (PRF, últimos 3 anos), praças de pedágio e radares (ANTT).
 # Também pode ser rodado na mão: aba "Actions" → "Atualizar dados de segurança" → "Run workflow".
 name: Atualizar dados de segurança
 
@@ -27,10 +27,10 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/data/prf public/data/pedagios.json
+          git add public/data/prf public/data/pedagios.json public/data/radares.json
           if git diff --cached --quiet; then
             echo "Sem mudanças."
           else
-            git commit -m "Atualiza dados de segurança (PRF e ANTT)"
+            git commit -m "Atualiza dados de segurança (PRF e ANTT: pedágios e radares)"
             git push
           fi

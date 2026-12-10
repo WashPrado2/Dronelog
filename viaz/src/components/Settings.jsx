@@ -3,6 +3,8 @@ import VehicleEditor from './VehicleEditor.jsx';
 import { MAP_STYLES } from '../mapStyles.js';
 import { SUPABASE_SQL } from '../services/reports.js';
 import { LIVE_SQL } from '../services/share.js';
+import { USER_ICONS, userIconSvg } from './userIcons.js';
+import { vehicleKind } from '../services/truck.js';
 
 // [chave, nome, fundo, painel, cor principal, explicação]
 const THEMES = [
@@ -14,6 +16,9 @@ const PICK_STYLES = ['mapa', 'satelite', 'hibrido', 'relevo'];
 
 export default function Settings({ settings, setSettings, vehicle, setVehicle, onClose, anp, onTestSensor }) {
   const set = (patch) => setSettings({ ...settings, ...patch });
+  const voiceMode = settings.voiceMode || (settings.voice === false ? 'mudo' : 'tudo');
+  // sem escolha feita: caminhoneiro já vê o caminhão, os demais a seta
+  const userIcon = settings.userIcon || (vehicleKind(vehicle) === 'caminhao' ? 'caminhao' : 'seta');
   const [copied, setCopied] = useState(false);
   const Toggle = ({ k, label }) => (
     <label className="toggle"><input type="checkbox" checked={!!settings[k]} onChange={(e) => set({ [k]: e.target.checked })} /><span>{label}</span></label>
@@ -38,13 +43,30 @@ export default function Settings({ settings, setSettings, vehicle, setVehicle, o
 
         <h4>🚗 Meu veículo</h4>
         <VehicleEditor vehicle={vehicle} onChange={setVehicle} />
+        <div className="field"><span>Como você aparece no mapa ao navegar</span>
+          <div className="icon-pick">
+            {USER_ICONS.map(([k, label]) => (
+              <button key={k} className={userIcon === k ? 'on' : ''} aria-pressed={userIcon === k} onClick={() => set({ userIcon: k })}>
+                <span dangerouslySetInnerHTML={{ __html: userIconSvg(k, 46, 'pick') }} />
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <h4>🔊 Voz e alertas</h4>
-        <Toggle k="voice" label="Instruções por voz" />
+        <div className="field"><span>A voz fala</span>
+          <div className="seg wide">
+            {[['tudo', 'Tudo'], ['alertas', 'Só alertas'], ['mudo', 'Nada']].map(([m, label]) => (
+              <button key={m} className={voiceMode === m ? 'on' : ''} aria-pressed={voiceMode === m} onClick={() => set({ voiceMode: m })}>{label}</button>
+            ))}
+          </div>
+          <small className="muted">{voiceMode === 'tudo' ? 'Curvas, radares, perigos, clima e paradas.' : voiceMode === 'alertas' ? 'Só radares, velocidade, perigos, clima, jornada e paradas. Sem as curvas.' : 'Sem voz e sem bipe. Os avisos continuam aparecendo na tela.'}</small>
+        </div>
         <Toggle k="alertCameras" label="Avisar radares (bipe + voz)" />
         <Toggle k="alertBumps" label="Avisar lombadas" />
         <Toggle k="alertReports" label="Avisar buracos, blitz, acidentes (comunidade)" />
-        <Toggle k="alertRoad" label="Avisar trechos de terra / pavimento ruim" />
+        <Toggle k="alertRoad" label="Avisar estrada de terra, balsa e pavimento ruim" />
         <Toggle k="alertTolls" label="Avisar pedágios" />
         <Toggle k="alertDanger" label="Avisar trechos perigosos (acidentes da PRF)" />
         <Toggle k="alertWeather" label="Avisar chuva forte e neblina no caminho" />
@@ -67,6 +89,8 @@ export default function Settings({ settings, setSettings, vehicle, setVehicle, o
 
         <h4>🛣️ Rotas</h4>
         <Toggle k="avoidTolls" label="Evitar pedágios" />
+        <Toggle k="avoidFerries" label="Evitar balsas" />
+        <Toggle k="avoidUnpaved" label="Evitar estradas de terra" />
 
         <h4>🗺️ Mapa</h4>
         <div className="style-grid">

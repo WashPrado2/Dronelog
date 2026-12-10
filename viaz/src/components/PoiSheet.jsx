@@ -44,7 +44,8 @@ export default function PoiSheet({ item, kind, onClose, onNavigate, onAddStop, o
             </div>
           </>
         )}
-        {kind === 'camera' && <p>{item.maxspeed ? <>Limite: <b>{item.maxspeed} km/h</b></> : 'Limite não informado no mapa.'} {item.name}</p>}
+        {kind === 'camera' && <p>{item.maxspeed ? <>Limite: <b>{item.maxspeed} km/h</b></> : 'Limite não informado no mapa.'} {item.name}{item.source === 'antt' ? ' · lista oficial da ANTT' : ''}</p>}
+        {kind === 'ferry' && <p>Travessia de cerca de <b>{Math.max(5, Math.round((item.duration || 0) / 60))} min</b>, fora a espera na fila. Confira horários e preço antes de sair. Para evitar: <b>Evitar → Balsa</b>.</p>}
         {kind === 'road' && <p>{item.label} — {fmtDist(item.length)}{item.name ? ` (${item.name})` : ''}</p>}
         {kind === 'report' && (
           <>
@@ -73,11 +74,12 @@ export default function PoiSheet({ item, kind, onClose, onNavigate, onAddStop, o
 
 function title(item, kind) {
   if (kind === 'station') return `⛽ ${item.name}`;
-  if (kind === 'camera') return '📷 Radar';
+  if (kind === 'camera') return item.type === 'lombada' ? '📷 Lombada eletrônica' : '📷 Radar';
+  if (kind === 'ferry') return `⛴️ ${item.name || 'Balsa'}`;
   if (kind === 'toll') return `💰 ${item.name || 'Pedágio'}`;
   if (kind === 'bump') return '⛰️ Lombada';
   if (kind === 'hazard') return `⚠️ ${item.label}`;
-  if (kind === 'road') return item.kind === 'obra' ? '🚧 Obras' : '🪨 Trecho ruim';
+  if (kind === 'road') return item.kind === 'obra' ? '🚧 Obras' : item.kind === 'terra' ? '🟫 Estrada de terra' : '🪨 Trecho ruim';
   if (kind === 'report') return `${REPORT_TYPES[item.type]?.icon || ''} ${REPORT_TYPES[item.type]?.label || 'Alerta'}`;
   if (kind === 'danger') return `⚠️ ${item.label}`;
   if (kind === 'plan') return `📍 ${item.place?.name || 'Parada'}`;

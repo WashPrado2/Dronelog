@@ -1,10 +1,16 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { UiIcon } from './UiIcons.jsx';
 import { ManeuverIcon } from './Icons.jsx';
 import { fmtDist, fmtDuration, fmtClock, fmtDayClock, fmtPrice } from '../lib/format.js';
 import { REPORT_TYPES } from '../services/reports.js';
 
-const ALERT_ICON = { camera: '📷', bump: '⛰️', toll: '💰', hazard: '⚠️', road: '🪨', danger: '⚠️', weather: '🌧️', plan: '📍', weighbridge: '⚖️', restriction: '⛔', nosignal: '📵' };
+const ALERT_ICON = { camera: '📷', bump: '⛰️', toll: '💰', hazard: '⚠️', road: '🪨', danger: '⚠️', weather: '🌧️', plan: '📍', weighbridge: '⚖️', restriction: '⛔', nosignal: '📵', ferry: '⛴️' };
+
+const VOICE_OPTS = [
+  { m: 'tudo', icon: 'volume', label: 'Tudo', sub: 'Curvas e alertas' },
+  { m: 'alertas', icon: 'volume-alert', label: 'Só alertas', sub: 'Radar, perigo, clima, paradas' },
+  { m: 'mudo', icon: 'mute', label: 'Mudo', sub: 'Sem voz e sem bipe' },
+];
 
 /** "1,2 km" → número grande e unidade pequena. */
 function Dist({ m }) {
@@ -13,7 +19,8 @@ function Dist({ m }) {
 }
 
 /** Tela de navegação: manobra, velocidade, limite, alertas e chegada. */
-export default function NavHUD({ nav, destTitle, onEnd, onReport, onToggleVoice, voice, follow, onRecenter, onOverview, sim, onSimSpeed, rerouting, nextStation, fuelLabel, northUp, onToggleNorth, etaStops, stopsLeft, nextPlan, jornada, online, detector, onSos, onShare, onToggleEta, etaMode, weather, liveOn }) {
+export default function NavHUD({ nav, destTitle, onEnd, onReport, voiceMode = 'tudo', onVoiceMode, follow, onRecenter, onOverview, sim, onSimSpeed, rerouting, nextStation, fuelLabel, northUp, onToggleNorth, etaStops, stopsLeft, nextPlan, jornada, online, detector, onSos, onShare, onToggleEta, etaMode, weather, liveOn }) {
+  const [voiceMenu, setVoiceMenu] = useState(false);
   // os botões e o velocímetro ficam sempre acima do painel de baixo (que cresce com avisos)
   const ro = useRef(null);
   const bottomRef = useCallback((el) => {
@@ -30,7 +37,7 @@ export default function NavHUD({ nav, destTitle, onEnd, onReport, onToggleVoice,
       <div className="nav-top"><div className="maneuver"><div className="man-ico"><span className="spinner" /></div><div className="man-text"><span className="man-road">Aguardando sinal do GPS…</span><small>Vá para um lugar aberto, longe de prédios.</small></div></div></div>
     );
   }
-  const { next, distToManeuver, after, speedKmh, limit, overLimit, active, remaining, remainingTime, eta, arrived, offRoute } = nav;
+  const { next, distToManeuver, after, speedKmh, limit, limitInferred, overLimit, active, remaining, remainingTime, eta, arrived, offRoute } = nav;
   const showAfter = after && next && after.startDist - next.startDist < 400;
   const alertIcon = active ? (active.kind === 'report' ? REPORT_TYPES[active.type]?.icon || '⚠️' : active.icon || ALERT_ICON[active.kind]) : '';
   const wx = weather && (weather.raining || weather.severity || weather.soon) ? weather : null;
@@ -64,12 +71,25 @@ export default function NavHUD({ nav, destTitle, onEnd, onReport, onToggleVoice,
         <div className={'speedo' + (overLimit ? ' over' : '')}>
           <b>{speedKmh != null ? Math.round(speedKmh) : '--'}</b><small>km/h</small>
         </div>
-        {limit ? <div className={'limit-sign' + (overLimit ? ' over' : '')}>{limit}</div> : null}
+        {limit ? <div className={'limit-sign' + (overLimit ? ' over' : '') + (limitInferred ? ' est' : '')} title={limitInferred ? 'Limite do Código de Trânsito (sem placa no mapa)' : 'Limite de velocidade'}>{limit}{limitInferred ? <small>estimado</small> : null}</div> : null}
       </div>
 
       <div className="nav-fabs">
         <button className="fab sos" onClick={onSos} title="Emergência (SOS)" aria-label="Emergência SOS">SOS</button>
-        <button className="fab" onClick={onToggleVoice} title="Voz" aria-label={voice ? 'Desligar voz' : 'Ligar voz'}><UiIcon name={voice ? 'volume' : 'mute'} /></button>
+        <div className="fab-wrap">
+          <button className={'fab' + (voiceMode !== 'tudo' ? ' voice-' + voiceMode : '')} onClick={() => setVoiceMenu((v) => !v)} title="Voz" aria-label="Opções de voz" aria-expanded={voiceMenu}>
+            <UiIcon name={VOICE_OPTS.find((o) => o.m === voiceMode)?.icon || 'volume'} />
+          </button>
+          {voiceMenu ? (
+            <div className="voice-menu" role="menu">
+              {VOICE_OPTS.map((o) => (
+                <button key={o.m} role="menuitemradio" aria-checked={voiceMode === o.m} className={voiceMode === o.m ? 'on' : ''} onClick={() => { onVoiceMode?.(o.m); setVoiceMenu(false); }}>
+                  <UiIcon name={o.icon} size={22} /><span><b>{o.label}</b><small>{o.sub}</small></span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
         <button className="fab" onClick={onToggleNorth} title="Orientação" aria-label="Orientação do mapa">{northUp ? <b>N</b> : <UiIcon name="compass" />}</button>
         <button className="fab" onClick={onOverview} title="Ver rota inteira" aria-label="Ver rota inteira"><UiIcon name="route" /></button>
         <button className="fab report" onClick={onReport} title="Informar alerta" aria-label="Informar alerta"><UiIcon name="alert" /></button>

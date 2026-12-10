@@ -131,11 +131,17 @@ function Attention({ ctx }) {
   }
   const hs = safety?.hotspots || [];
   if (hs.length) items.push({ k: 'hs', cls: 'bad', icon: '⚠️', text: <><b>{hs.length} {hs.length > 1 ? 'trechos perigosos' : 'trecho perigoso'}</b> (acidentes da PRF) · aviso por voz antes</> });
-  const cams = ins?.features?.cameras?.length;
+  const cams = (ins?.cameras || ins?.features?.cameras)?.length;
   if (cams) items.push({ k: 'cam', cls: '', icon: '📷', text: <><b>{cams} {cams > 1 ? 'radares' : 'radar'}</b> no caminho</> });
   if (noSignal.length) items.push({ k: 'ns', cls: '', icon: '📵', text: <><b>{noSignal.length} {noSignal.length > 1 ? 'trechos' : 'trecho'} sem sinal</b> · baixe o mapa da rota abaixo</> });
-  const bad = (ins?.features?.roadSegs || []).filter((x) => x.kind !== 'obra');
-  if (bad.length) items.push({ k: 'rd', cls: 'warn', icon: '🪨', text: <><b>{Math.round(bad.reduce((a, x) => a + x.length, 0) / 1000)} km de estrada ruim ou de terra</b></> });
+  for (const f of ctx.route?.ferries || []) {
+    items.push({ k: f.id, cls: 'warn', icon: '⛴️', text: <><b>Balsa{f.name ? `: ${f.name}` : ''}</b> · travessia ~{Math.max(5, Math.round(f.duration / 60))} min, fora a espera</> });
+  }
+  const segs = ins?.features?.roadSegs || [];
+  const dirt = segs.filter((x) => x.kind === 'terra').reduce((a, x) => a + x.length, 0) || (!ins?.features ? ctx.route?.unpavedDist || 0 : 0);
+  const rough = segs.filter((x) => x.kind === 'ruim').reduce((a, x) => a + x.length, 0);
+  if (dirt >= 500) items.push({ k: 'dirt', cls: 'warn', icon: '🟫', text: <><b>{Math.max(1, Math.round(dirt / 1000))} km de estrada de terra</b>{segs.length ? ` · ${segs.filter((x) => x.kind === 'terra').length} ${segs.filter((x) => x.kind === 'terra').length > 1 ? 'trechos' : 'trecho'}` : ''}</> });
+  if (rough >= 500) items.push({ k: 'rd', cls: 'warn', icon: '🪨', text: <><b>{Math.max(1, Math.round(rough / 1000))} km de pavimento ruim</b></> });
   if (!items.length) return null;
   return (
     <div className="attn">

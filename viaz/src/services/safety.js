@@ -153,13 +153,20 @@ export function tollsAlongRoute(route, plazasJson, osmTolls = [], index = new Li
  * usando os km da PRF casados com a rota. null se não der para saber.
  */
 export function kmDirection(kmHits, br, along) {
-  const pts = kmHits.filter((h) => h.br === br && Math.abs(h.along - along) < 40000);
-  if (pts.length < 3) return null;
-  const mx = pts.reduce((a, p) => a + p.along, 0) / pts.length, my = pts.reduce((a, p) => a + p.km, 0) / pts.length;
-  let cov = 0, vx = 0;
-  for (const p of pts) { cov += (p.along - mx) * (p.km - my); vx += (p.along - mx) ** 2; }
-  if (!vx) return null;
-  const slope = cov / vx; // km da rodovia por metro da rota (≈ ±0,001)
-  if (Math.abs(slope) < 0.0004) return null;
-  return slope > 0 ? 'crescente' : 'decrescente';
+  const pts = kmHits.filter((h) => h.br === br && Math.abs(h.along - along) < 40000).sort((a, b) => a.along - b.along);
+  if (pts.length < 2) return null;
+  // compara pontos vizinhos: os km sobem ou descem conforme a rota anda?
+  // ignora saltos (o km recomeça na divisa de estado) e trechos em que a rota não segue a rodovia
+  let up = 0, down = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const da = (pts[i].along - pts[i - 1].along) / 1000;
+    const dk = pts[i].km - pts[i - 1].km;
+    if (da < 0.3) continue;
+    if (Math.abs(dk) > da * 1.6 + 1.5 || Math.abs(dk) < da * 0.4) continue;
+    const w = 1 / (1 + Math.abs((pts[i].along + pts[i - 1].along) / 2 - along) / 5000);
+    if (dk > 0) up += w; else down += w;
+  }
+  if (up > down * 2) return 'crescente';
+  if (down > up * 2) return 'decrescente';
+  return null;
 }

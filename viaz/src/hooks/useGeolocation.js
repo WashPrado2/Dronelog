@@ -22,8 +22,20 @@ export function useGeolocation(autoStart = false) {
         if ((heading == null || isNaN(heading)) && prev) {
           heading = haversine(prev.coord, coord) > 4 ? bearing(prev.coord, coord) : prev.heading;
         }
-        if ((p.coords.speed ?? 0) < 0.8 && prev?.heading != null) heading = prev.heading;
-        const next = { coord, speed: p.coords.speed, heading: heading ?? null, accuracy: p.coords.accuracy, timestamp: p.timestamp };
+        // alguns aparelhos não informam a velocidade: calcula pelo deslocamento (suavizado)
+        let speed = p.coords.speed;
+        let derived = false;
+        if ((speed == null || isNaN(speed)) && prev) {
+          const dt = (p.timestamp - prev.timestamp) / 1000;
+          const d = haversine(prev.coord, coord);
+          if (dt >= 0.5 && dt <= 15 && d < 120 * dt && (p.coords.accuracy ?? 30) < 50) {
+            const v = d / dt;
+            speed = prev.speed != null ? prev.speed * 0.4 + v * 0.6 : v;
+            derived = true;
+          } else speed = prev.speed ?? null;
+        }
+        if ((speed ?? 0) < 0.8 && prev?.heading != null) heading = prev.heading;
+        const next = { coord, speed, speedDerived: derived, heading: heading ?? null, accuracy: p.coords.accuracy, timestamp: p.timestamp };
         last.current = next;
         setPos(next);
         setError(null);

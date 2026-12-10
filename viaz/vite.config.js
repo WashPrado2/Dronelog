@@ -7,14 +7,14 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['favicon-64.png', 'apple-touch-icon.png', 'logo-mark.png'],
       manifest: {
         name: 'VIAZ — seu copiloto de estrada',
         short_name: 'VIAZ',
         description: 'Copiloto de estrada: 3 rotas, roteiro com paradas e chegada real, custo da viagem, postos baratos, radares, trechos perigosos, clima, modo caminhoneiro e navegação sem sinal.',
         lang: 'pt-BR',
         theme_color: '#ffffff',
-        background_color: '#ffffff',
+        background_color: '#00163f',
         display: 'standalone',
         orientation: 'any',
         scope: '/',

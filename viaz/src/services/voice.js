@@ -1,6 +1,7 @@
 // Voz em português, bipes de alerta (estilo detector de radar) e vibração.
 
-let enabled = true;
+// modo da voz: 'tudo' (instruções + alertas), 'alertas' (só radares, perigos, clima…) ou 'mudo'
+let mode = 'tudo';
 let ptVoice = null;
 let ctx = null;
 
@@ -16,21 +17,70 @@ if (typeof speechSynthesis !== 'undefined') {
   ptVoice = pickVoice();
 }
 
-export const setVoiceEnabled = (v) => { enabled = v; if (!v) stopSpeaking(); };
-export const isVoiceEnabled = () => enabled;
+export const VOICE_MODES = ['tudo', 'alertas', 'mudo'];
+const PRIO = { info: 1, instr: 2, alert: 3 };
+const allowed = (kind) => mode === 'tudo' || (mode === 'alertas' && kind === 'alert');
 
-export function speak(text, { interrupt = false } = {}) {
-  if (!enabled || !text || typeof speechSynthesis === 'undefined') return;
-  if (interrupt) speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'pt-BR';
-  if (ptVoice) u.voice = ptVoice;
-  u.rate = 1.05;
-  speechSynthesis.speak(u);
+let current = null; // fala em andamento { text, kind, prio, t, u }
+let pending = null; // no máximo UMA fala esperando (nunca acumula fila)
+
+export function setVoiceMode(m) {
+  mode = VOICE_MODES.includes(m) ? m : 'tudo';
+  if (mode === 'mudo') stopSpeaking();
+  else if (current && !allowed(current.kind)) stopSpeaking();
+  if (pending && !allowed(pending.kind)) pending = null;
+}
+export const getVoiceMode = () => mode;
+/** Compatibilidade: liga (tudo) ou desliga (mudo). */
+export const setVoiceEnabled = (v) => setVoiceMode(v ? 'tudo' : 'mudo');
+export const isVoiceEnabled = () => mode !== 'mudo';
+
+const synthBusy = () => typeof speechSynthesis !== 'undefined' && (speechSynthesis.speaking || speechSynthesis.pending);
+
+/**
+ * Fala um texto. kind: 'instr' (curva a curva), 'alert' (radar, perigo, clima, jornada) ou 'info'.
+ * Um alerta interrompe uma instrução; falas antigas que ficaram esperando são descartadas.
+ */
+export function speak(text, { kind = 'info', interrupt = false } = {}) {
+  if (!text || typeof speechSynthesis === 'undefined' || !allowed(kind)) return;
+  const item = { text, kind, prio: PRIO[kind] || 1, t: Date.now() };
+  if (current && !synthBusy()) current = null; // o navegador terminou sem avisar
+  if (current) {
+    if (interrupt || item.prio > current.prio) { hardStop(); play(item); return; }
+    if (!pending || item.prio >= pending.prio) pending = item;
+    return;
+  }
+  play(item);
+}
+
+function play(item) {
+  try {
+    if (speechSynthesis.paused) speechSynthesis.resume();
+    const u = new SpeechSynthesisUtterance(item.text);
+    u.lang = 'pt-BR';
+    if (ptVoice) u.voice = ptVoice;
+    u.rate = 1.05;
+    u.onstart = () => { if (!allowed(item.kind)) hardStop(); };
+    u.onend = u.onerror = () => {
+      if (current?.u !== u) return;
+      current = null;
+      const p = pending;
+      pending = null;
+      if (p && Date.now() - p.t < 8000 && allowed(p.kind)) play(p);
+    };
+    current = { ...item, u };
+    speechSynthesis.speak(u);
+  } catch { current = null; }
+}
+
+function hardStop() {
+  pending = null;
+  current = null;
+  try { speechSynthesis.cancel(); } catch { /* */ }
 }
 
 export function stopSpeaking() {
-  if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+  if (typeof speechSynthesis !== 'undefined') hardStop();
 }
 
 /** Deve ser chamada num toque do usuário (navegadores só liberam áudio assim). */
@@ -59,14 +109,15 @@ function tone(freq, start, dur, vol = 0.25, type = 'sine') {
   o.stop(ctx.currentTime + start + dur + 0.02);
 }
 
-/** kind: 'radar' (dois tons), 'excesso' (rápido e agudo), 'alerta' (um tom), 'ok' */
+/** kind: 'radar' (dois tons), 'excesso' (rápido e agudo), 'alerta' (um tom), 'ok', 'passou' (passou pelo radar, baixinho) */
 export function beep(kind = 'alerta') {
-  if (!enabled) return;
+  if (mode === 'mudo') return;
   try {
     if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
     if (kind === 'radar') { tone(880, 0, 0.14); tone(1320, 0.17, 0.2); }
     else if (kind === 'excesso') { for (let i = 0; i < 4; i++) tone(1760, i * 0.12, 0.08, 0.3, 'square'); }
     else if (kind === 'ok') { tone(660, 0, 0.1); tone(990, 0.12, 0.12); }
+    else if (kind === 'passou') { tone(1320, 0, 0.09, 0.12); tone(990, 0.1, 0.14, 0.12); }
     else tone(988, 0, 0.18);
   } catch { /* sem áudio */ }
 }

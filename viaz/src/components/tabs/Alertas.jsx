@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { REPORT_TYPES } from '../../services/reports.js';
 import { fmtAgo, fmtDist } from '../../lib/format.js';
 import { FeaturesStatus } from './common.jsx';
+import { cameraLabel } from '../../services/radars.js';
 
 function Section({ title, icon, items, render, empty, max = 8 }) {
   const [all, setAll] = useState(false);
@@ -35,8 +36,8 @@ export default function Alertas({ ctx }) {
         render={(r) => li(r, `${REPORT_TYPES[r.type]?.icon || ''} ${REPORT_TYPES[r.type]?.label || r.type}`, `${fmtAgo(r.createdAt)}${r.note ? ' · ' + r.note : ''}${r.confirmations ? ` · ${r.confirmations} confirmações` : ''}`)} />
       {f ? (
         <>
-          <Section title="Radares fixos" icon="📷" items={f.cameras} empty="Nenhum radar cadastrado no OpenStreetMap neste caminho."
-            render={(c) => li(c, c.maxspeed ? `Radar ${c.maxspeed} km/h` : 'Radar', c.name)} />
+          <Section title="Radares no seu sentido" icon="📷" items={ins.cameras || f.cameras} empty="Nenhum radar fixo conhecido neste caminho (lista da ANTT e OpenStreetMap)."
+            render={(c) => li(c, cameraLabel(c).label, [c.name, c.source === 'antt' ? 'lista oficial ANTT' : 'OpenStreetMap'].filter(Boolean).join(' · '))} />
           <Section title="Trechos de terra, ruins ou em obras" icon="🪨" items={f.roadSegs} empty="Nenhum trecho ruim marcado no mapa."
             render={(s) => li(s, s.label, `${fmtDist(s.length)}${s.name ? ' · ' + s.name : ''}`)} />
           <Section title="Pedágios" icon="💰" items={f.tolls} empty={ctx.route.hasToll ? 'A rota tem trechos pedagiados, mas as praças não estão marcadas no mapa.' : 'Sem pedágio.'}

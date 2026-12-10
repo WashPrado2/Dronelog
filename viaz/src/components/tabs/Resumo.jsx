@@ -22,7 +22,7 @@ export default function Resumo({ ctx }) {
       <FeaturesStatus ins={ins} onRetry={ctx.onRetry} />
 
       <div className="counts">
-        <Count icon="📷" n={f?.cameras.length} label="radares" onClick={() => ctx.setTab('alertas')} />
+        <Count icon="📷" n={(ins?.cameras || f?.cameras)?.length} label="radares" onClick={() => ctx.setTab('alertas')} />
         <Count icon="💰" n={f?.tolls.length} label="pedágios" extra={route.hasToll && f && !f.tolls.length ? '(sim)' : ''} onClick={() => ctx.setTab('alertas')} />
         <Count icon="⛰️" n={f?.bumps.length} label="lombadas" onClick={() => ctx.setTab('alertas')} />
         <Count icon="🪨" n={badKm != null ? Math.round(badKm) : undefined} label="km de terra/ruins" onClick={() => ctx.setTab('alertas')} />

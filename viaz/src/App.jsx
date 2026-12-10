@@ -26,7 +26,7 @@ import { bboxOf, haversine } from './lib/geo.js';
 import { fmtDuration, fmtDist, titleCase } from './lib/format.js';
 import { useGeolocation, useWakeLock } from './hooks/useGeolocation.js';
 import { useBaseData, useRouteInsights } from './hooks/useRouteInsights.js';
-import { calculateRoutes, reroute } from './services/routing.js';
+import { calculateRoutes, reroute, avoidCheck } from './services/routing.js';
 import { reverseGeocode } from './services/geocoding.js';
 import { FUEL_TYPES, vehicleFromPreset, estimateTripFuel, adjustedDuration, planRefuels, consumption } from './services/fuel.js';
 import { referencePrice, isExactPrice } from './services/anp.js';
@@ -40,14 +40,14 @@ import { PotholeDetector, requestMotionPermission, storeDetection, pendingReview
 import { liveEnabled, startLiveTrip, updateLiveTrip } from './services/share.js';
 import { nearestCity } from './services/municipios.js';
 import { addReport, confirmReport, removeReport, sharingEnabled, REPORT_TYPES } from './services/reports.js';
-import { speak, beep, vibrate, unlockAudio, setVoiceEnabled } from './services/voice.js';
+import { speak, beep, vibrate, unlockAudio, setVoiceMode } from './services/voice.js';
 import { buildMapData } from './mapData.js';
 import { DARK_STYLES } from './mapStyles.js';
 import { getConfig } from './config.js';
 
 const DEFAULT_SETTINGS = {
-  theme: 'auto', themeV: 2, homeCollapsed: false, mapStyle: 'mapa', voice: true, tolerance: 7, alertCameras: true, alertBumps: true, alertReports: true,
-  alertRoad: true, alertTolls: true, avoidTolls: false, showTraffic: false,
+  theme: 'auto', themeV: 2, homeCollapsed: false, mapStyle: 'mapa', tolerance: 7, alertCameras: true, alertBumps: true, alertReports: true,
+  alertRoad: true, alertTolls: true, avoidTolls: false, avoidFerries: false, avoidUnpaved: false, showTraffic: false,
   tomtomKey: '', supabaseUrl: '', supabaseKey: '', show: {},
   alertDanger: true, alertWeather: true, alertPlan: true, alertFatigue: true, potholeAuto: true, sosName: '', sosPhone: '',
 };
@@ -151,11 +151,13 @@ export default function App() {
   const prefs = useMemo(() => ({ ...defaultPrefs(kind), tollFare: DEFAULT_TOLL_FARE, ...(copilot[kind] || {}) }), [copilot, kind]);
   const setPrefs = useCallback((p) => setCopilot((c) => ({ ...c, [kind]: p })), [kind, setCopilot]);
 
-  const ins = useRouteInsights(routes, selId, { db, anp, reportsVersion, truck });
+  const ins = useRouteInsights(routes, selId, { db, anp, reportsVersion, truck, heavy: truck || kind === 'onibus' });
   const sel = routes.find((r) => r.id === selId) || null;
   const selIns = sel ? ins.get(sel.id) : {};
 
-  useEffect(() => setVoiceEnabled(settings.voice), [settings.voice]);
+  // voz: 'tudo', 'alertas' (só avisos) ou 'mudo' (quem tinha desligado a voz antes continua sem voz)
+  const voiceMode = settings.voiceMode || (settings.voice === false ? 'mudo' : 'tudo');
+  useEffect(() => setVoiceMode(voiceMode), [voiceMode]);
   useEffect(() => { if (engineRef.current) engineRef.current.settings = { ...engineRef.current.settings, ...settings }; }, [settings]);
 
   // versão antiga tinha 3 combinações de cores e mapas claro/noturno separados: agora é Dia, Noite ou automático
@@ -201,6 +203,9 @@ export default function App() {
   const originCoord = origin?.coord || myCoord;
 
   // ------------------------------------------------------------------ cálculo das rotas
+  // evitar pedágio, balsa e estrada de terra (opcionais)
+  const avoidOpts = { avoidTolls: !!settings.avoidTolls, avoidFerries: !!settings.avoidFerries, avoidUnpaved: !!settings.avoidUnpaved };
+  const avoidKey = `${avoidOpts.avoidTolls}|${avoidOpts.avoidFerries}|${avoidOpts.avoidUnpaved}`;
   const calc = useCallback(async (o = originCoord, d = dest, st = stops) => {
     if (!d) return;
     if (!o) {
@@ -215,7 +220,7 @@ export default function App() {
     setBusy('Calculando rotas…');
     try {
       const rs = await calculateRoutes({
-        origin: o, destination: d.coord, waypoints: st.map((s) => s.coord), avoidTolls: settings.avoidTolls, departAt, signal: ctrl.signal,
+        origin: o, destination: d.coord, waypoints: st.map((s) => s.coord), ...avoidOpts, departAt, signal: ctrl.signal,
       }, (m) => setBusy(m));
       setRoutes(rs);
       setSelId(rs[0].id);
@@ -229,7 +234,7 @@ export default function App() {
     } finally {
       if (!ctrl.signal.aborted) setBusy('');
     }
-  }, [originCoord, dest, stops, settings.avoidTolls, departAt]);
+  }, [originCoord, dest, stops, avoidKey, departAt]);
 
   const chooseDest = (place) => {
     setDest(place);
@@ -241,14 +246,14 @@ export default function App() {
   // recalcula quando o usuário muda origem/paradas/pedágio no planejador
   const replan = (o, st) => { if (dest) calc(o ?? originCoord, dest, st ?? stops); };
 
-  // marcar/desmarcar "Sem pedágio" recalcula as rotas
-  const tollsRef = useRef(settings.avoidTolls);
+  // marcar/desmarcar "evitar pedágio / balsa / terra" recalcula as rotas
+  const avoidRef = useRef(avoidKey);
   useEffect(() => {
-    if (tollsRef.current === settings.avoidTolls) return;
-    tollsRef.current = settings.avoidTolls;
+    if (avoidRef.current === avoidKey) return;
+    avoidRef.current = avoidKey;
     if (dest && mode === 'routes') calc(originCoord, dest, stops);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settings.avoidTolls]);
+  }, [avoidKey]);
 
   // ------------------------------------------------------------------ resumo por rota (custo, tempo)
   const fuel = vehicle.fuel;
@@ -263,9 +268,11 @@ export default function App() {
       const toll = tollEstimate(tollCount || 0, vehicle, prefs.tollFare);
       out[r.id] = {
         duration: adjustedDuration(r, vehicle), cost: trip.cost, liters: trip.liters, tripPrice: tp, trip,
-        cameras: i.features ? i.features.cameras.length : undefined,
+        cameras: i.cameras ? i.cameras.length : i.features ? i.features.cameras.length : undefined,
         tolls: tollCount, tollCost: tollCount != null ? toll.cost : 0, tollMult: toll.mult,
         badKm: i.features ? i.features.roadSegs.filter((s) => s.kind !== 'obra').reduce((a, s) => a + s.length, 0) / 1000 : 0,
+        dirtKm: (i.features ? i.features.roadSegs.filter((s) => s.kind === 'terra').reduce((a, s) => a + s.length, 0) : r.unpavedDist || 0) / 1000,
+        ferries: r.ferries?.length || 0,
         risk: i.safety?.kmFederal >= 20 ? i.safety.level : undefined,
       };
     }
@@ -422,7 +429,7 @@ export default function App() {
       last.soon = now;
       text = `Previsão de ${d.soon.storm ? 'tempestade' : 'chuva'} nos próximos ${Math.max(15, Math.round((d.soon.at - now) / 60000 / 5) * 5)} minutos.`;
     }
-    if (text) setTimeout(() => speak(text), 2500);
+    if (text) setTimeout(() => speak(text, { kind: 'alert' }), 2500);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wxHere, mode]);
 
@@ -461,7 +468,7 @@ export default function App() {
   const navTitle = dest?.title || 'destino';
 
   const handleNavEvent = useCallback((ev) => {
-    if (ev.type === 'voice') speak(ev.text);
+    if (ev.type === 'voice') speak(ev.text, { kind: 'instr' });
     else if (ev.type === 'alert') {
       // chuva "agora" já avisada pelo clima do local: não repete
       if (ev.item.kind === 'weather' && / agora$/.test(ev.item.label)) {
@@ -471,7 +478,9 @@ export default function App() {
       }
       beep(ev.item.kind === 'camera' ? 'radar' : 'alerta');
       vibrate(ev.item.kind === 'camera' ? [150, 80, 150] : [120]);
-      setTimeout(() => speak(ev.text), 450);
+      setTimeout(() => speak(ev.text, { kind: 'alert' }), 450);
+    } else if (ev.type === 'camPassed') {
+      beep('passou');
     } else if (ev.type === 'overspeed') {
       beep('excesso');
       if (ev.camera) vibrate([80, 60, 80]);
@@ -503,7 +512,7 @@ export default function App() {
       const ev = log.update(st.speedKmh, pos.simulated ? now : pos.timestamp || now);
       if (ev) {
         const text = driverLogVoice(ev, log.kind, log.limit);
-        if (text) { beep('alerta'); setTimeout(() => speak(text), 400); }
+        if (text) { beep('alerta'); setTimeout(() => speak(text, { kind: 'alert' }), 400); }
         if (ev.type === 'rested') showToast('☕ Pausa registrada. Contagem zerada.');
       }
       if (now - tick.jornada > 5000) { tick.jornada = now; setJornada(log.status()); }
@@ -537,13 +546,13 @@ export default function App() {
     if (!eng || simRef.current || rerouting || Date.now() - lastReroute.current < 15000) return;
     lastReroute.current = Date.now();
     setRerouting(true);
-    speak('Recalculando rota.');
+    speak('Recalculando rota.', { kind: 'instr' });
     try {
-      const r = await reroute(pos.coord, eng.route, { avoidTolls: settings.avoidTolls });
+      const r = await reroute(pos.coord, eng.route, avoidOpts);
       r.color = '#1a73e8';
       r.label = 'Rota atual';
       eng.setRoute(r, []);
-      eng.speedLimits = new SpeedLimitProvider(r);
+      eng.speedLimits = new SpeedLimitProvider(r, { heavy: truck || kind === 'onibus' });
       setRoutes([r]);
       setSelId(r.id);
     } catch {
@@ -554,11 +563,12 @@ export default function App() {
   };
 
   // todos os alertas da navegação: mapa + comunidade + viagem (perigo, clima, paradas, caminhão, sem sinal)
-  const navItems = (itin) => buildAlertItems(selIns.features, selIns.reports || [], buildTripAlertItems({
+  const navItems = (itin) => buildAlertItems(selIns.features && { ...selIns.features, cameras: selIns.cameras || selIns.features.cameras }, selIns.reports || [], buildTripAlertItems({
     safety: selIns.safety, weatherWarnings: weather.key.startsWith(sel?.id + '|') ? wxWarnings : [], weatherFrom: weather.from || 0, itinerary: itin,
     weighbridges: truck ? selIns.features?.weighbridges || [] : [],
     conflicts: truck ? restrictionConflicts(selIns.features?.restrictions || [], vehicle) : [],
     noSignal,
+    ferries: sel?.ferries || [],
   }));
 
   // atualiza os alertas da navegação quando os dados da rota chegam
@@ -567,7 +577,7 @@ export default function App() {
     if (mode !== 'nav' || !eng || !sel || eng.route.id !== sel.id) return;
     eng.setItems(navItems(navItinRef.current));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, sel, selIns.features, selIns.reports, selIns.safety, wxWarnings, noSignal]);
+  }, [mode, sel, selIns.features, selIns.cameras, selIns.reports, selIns.safety, wxWarnings, noSignal]);
 
   // lombadas, pedágios e redutores conhecidos: o detector ignora impactos perto deles
   const bumpPoints = () => [
@@ -627,7 +637,7 @@ export default function App() {
     setEtaMode(itin?.stops.length ? 'stops' : 'drive');
     engineRef.current = new NavigationEngine(sel, {
       items: navItems(itin),
-      speedLimits: new SpeedLimitProvider(sel),
+      speedLimits: new SpeedLimitProvider(sel, { heavy: truck || kind === 'onibus' }),
       settings,
       durationFactor: summaries[sel.id] ? summaries[sel.id].duration / sel.duration : 1,
       onEvent: handleNavEvent,
@@ -795,7 +805,7 @@ export default function App() {
   const findPoi = (id, kind) => {
     const f = selIns.features;
     if (kind === 'station') return (selIns.stations || f?.stations || []).find((s) => s.id === id);
-    if (kind === 'camera') return f?.cameras.find((s) => s.id === id);
+    if (kind === 'camera') return (selIns.cameras || f?.cameras || []).find((s) => s.id === id);
     if (kind === 'toll') return (selIns.tollPlazas || f?.tolls || []).find((s) => s.id === id);
     if (kind === 'weighbridge') return f?.weighbridges?.find((s) => s.id === id);
     if (kind === 'danger') return selIns.safety?.hotspots.find((s) => s.id === id);
@@ -803,6 +813,7 @@ export default function App() {
     if (kind === 'bump') return f?.bumps.find((s) => s.id === id);
     if (kind === 'hazard') return f?.hazards.find((s) => s.id === id);
     if (kind === 'road') return f?.roadSegs.find((s) => s.id === id);
+    if (kind === 'ferry') return (sel?.ferries || []).find((s) => s.id === id);
     if (kind === 'report') return (selIns.reports || []).find((s) => s.id === id);
     return null;
   };
@@ -931,6 +942,7 @@ export default function App() {
         onUserMove={() => { if (mode === 'nav') setFollow(false); }}
         trafficKey={cfg.tomtomKey}
         showTraffic={settings.showTraffic}
+        userIcon={settings.userIcon || (truck ? 'caminhao' : 'seta')}
       />
 
       {mode !== 'nav' && (
@@ -966,10 +978,15 @@ export default function App() {
               </div>
               <div className="pl-opts">
                 {stops.length < 3 && dest ? <button className="opt" onClick={() => setModal({ addStop: true })}><UiIcon name="plus" size={16} /> Parada</button> : null}
-                <button className={'opt' + (settings.avoidTolls ? ' on' : '')} aria-pressed={settings.avoidTolls} onClick={() => setSettings({ ...settings, avoidTolls: !settings.avoidTolls })}>
-                  <UiIcon name={settings.avoidTolls ? 'check' : 'toll'} size={16} /> Sem pedágio
-                </button>
                 <button className="opt" onClick={() => setModal('settings')}><UiIcon name="car" size={16} /> {FUEL_TYPES[vehicle.fuel].short}</button>
+              </div>
+              <div className="pl-avoid" role="group" aria-label="Evitar no caminho">
+                <span>Evitar</span>
+                {[['avoidTolls', 'Pedágio'], ['avoidFerries', 'Balsa'], ['avoidUnpaved', 'Terra']].map(([k, label]) => (
+                  <button key={k} className={'opt' + (settings[k] ? ' on' : '')} aria-pressed={!!settings[k]} onClick={() => setSettings((st) => ({ ...st, [k]: !st[k] }))}>
+                    {settings[k] ? <UiIcon name="check" size={15} /> : null}{label}
+                  </button>
+                ))}
               </div>
             </div>
           )}
@@ -1013,6 +1030,11 @@ export default function App() {
             <button className="grip" onClick={() => setSheet(sheet === 'max' ? 'mid' : sheet === 'mid' ? 'max' : 'mid')} aria-label={sheet === 'max' ? 'Diminuir painel' : 'Aumentar painel'}><i /></button>
           </div>
           <RouteCards routes={routes} selectedId={selId} onSelect={(id) => { setSelId(id); if (sheet === 'min') setSheet('mid'); }} summaries={cardSummaries} />
+          {(() => {
+            const left = sel ? avoidCheck(sel, avoidOpts) : [];
+            const note = sel?.avoidNote || (left.length ? `Esta rota ainda passa por ${left.join(' e ')}: não achamos outro caminho.` : '');
+            return note ? <div className="note warn avoid-note">{note}</div> : null;
+          })()}
           <div className="tabs" role="tablist">
             {TABS.map(([k, label]) => <button key={k} role="tab" aria-selected={(TAB_ALIAS[tab] || tab) === k} className={(TAB_ALIAS[tab] || tab) === k ? 'on' : ''} onClick={() => { setTab(k); if (sheet === 'min') setSheet('mid'); }}>{label}</button>)}
           </div>
@@ -1030,7 +1052,7 @@ export default function App() {
       {mode === 'nav' && (
         <NavHUD
           nav={nav} destTitle={navTitle} onEnd={endNav} onReport={() => setModal('report')}
-          voice={settings.voice} onToggleVoice={() => setSettings({ ...settings, voice: !settings.voice })}
+          voiceMode={voiceMode} onVoiceMode={(m) => setSettings((st) => ({ ...st, voiceMode: m }))}
           follow={follow} onRecenter={() => setFollow(true)}
           onOverview={() => { setFollow(false); mapRef.current?.resetView(); if (sel) mapRef.current?.fitBounds(bboxOf(sel.coords), 60); }}
           sim={sim} onSimSpeed={setSimSpeed} rerouting={rerouting} nextStation={nextStation} fuelLabel={FUEL_TYPES[fuel].short.toLowerCase()}

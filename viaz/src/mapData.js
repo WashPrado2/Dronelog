@@ -36,6 +36,13 @@ export function buildMapData({ routes, selectedId, navigating, insights, fuel, s
     }
     const f = ins.features;
     if (f && show.roads) for (const s of f.roadSegs) segs.push(line(s.coords, { kind: s.kind, color: SEG_COLOR[s.kind] || '#dc2626', id: s.id }));
+    // balsas: travessia tracejada e ícone no embarque
+    if (show.roads !== false) {
+      for (const fe of sel.ferries || []) {
+        segs.push(line(sliceByDistance(sel.coords, sel.cum, fe.along, fe.along + (fe.length || 0)), { kind: 'ferry', color: '#0369a1', id: fe.id }));
+        points.push(pt(fe.coord, { id: fe.id, kind: 'ferry', grp: 'top', icon: poiIcon('⛴️', '#0369a1', fe.duration ? `${Math.max(5, Math.round(fe.duration / 60))} min` : ''), rank: 1 }));
+      }
+    }
 
     const planIds = new Set((plan?.stops || []).map((s) => s.station.id));
     if (show.stations) {
@@ -55,12 +62,12 @@ export function buildMapData({ routes, selectedId, navigating, insights, fuel, s
       }
     }
     if (f) {
-      if (show.cameras) for (const c of f.cameras) points.push(pt(c.coord, { id: c.id, kind: 'camera', grp: 'top', icon: poiIcon('📷', '#b91c1c', c.maxspeed ? String(c.maxspeed) : ''), rank: 1 }));
+      if (show.cameras) for (const c of ins.cameras || f.cameras) points.push(pt(c.coord, { id: c.id, kind: 'camera', grp: 'top', icon: poiIcon('📷', '#b91c1c', c.maxspeed ? String(c.maxspeed) : ''), rank: 1 }));
       if (show.tolls) for (const t of ins.tollPlazas || f.tolls) points.push(pt(t.coord, { id: t.id, kind: 'toll', grp: 'mid', icon: poiIcon('💰', t.charged === false ? '#9ca3af' : '#7c3aed', ''), rank: 2 }));
       if (show.stations !== false) for (const b of f.weighbridges || []) points.push(pt(b.coord, { id: b.id, kind: 'weighbridge', grp: 'low', icon: poiIcon('⚖️', '#475569', ''), rank: 4 }));
       if (show.bumps) for (const b of f.bumps) points.push(pt(b.coord, { id: b.id, kind: 'bump', grp: 'low', icon: poiIcon('⛰️', '#a16207', ''), rank: 5 }));
       if (show.hazards) for (const h of f.hazards) points.push(pt(h.coord, { id: h.id, kind: 'hazard', grp: 'low', icon: poiIcon('⚠️', '#ca8a04', ''), rank: 6 }));
-      if (show.roads) for (const s of f.roadSegs) points.push(pt(s.coord, { id: s.id, kind: 'road', grp: 'mid', icon: poiIcon(s.kind === 'obra' ? '🚧' : '🪨', SEG_COLOR[s.kind] || '#dc2626', ''), rank: 3 }));
+      if (show.roads) for (const s of f.roadSegs) points.push(pt(s.coord, { id: s.id, kind: 'road', grp: 'mid', icon: poiIcon(s.kind === 'obra' ? '🚧' : s.kind === 'terra' ? '🟫' : '🪨', SEG_COLOR[s.kind] || '#dc2626', ''), rank: 3 }));
     }
     if (show.danger !== false) {
       for (const h of hotspots) {

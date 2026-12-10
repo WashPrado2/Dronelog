@@ -26,7 +26,11 @@ describe('navegação', () => {
     const { events } = drive(eng, route, { speedKmh: 100, to: 16000 });
     const alerts = events.filter((e) => e.type === 'alert');
     expect(alerts).toHaveLength(1);
-    expect(alerts[0].text).toMatch(/^Radar a .*Limite 80$/);
+    expect(alerts[0].text).toMatch(/^Radar a .*Limite 80\. Reduza a velocidade$/);
+    // avisa ~25 s antes: a 100 km/h, uns 700 m
+    expect(alerts[0].dist).toBeGreaterThan(590); // amostras a cada 100 m
+    expect(alerts[0].dist).toBeLessThan(720);
+    expect(events.some((e) => e.type === 'camPassed')).toBe(true);
     expect(events.some((e) => e.type === 'overspeed' && e.camera)).toBe(true);
   });
 
@@ -34,6 +38,7 @@ describe('navegação', () => {
     const eng = new NavigationEngine(route, { items: buildAlertItems(features) });
     const { events } = drive(eng, route, { speedKmh: 80, to: 16000 });
     expect(events.some((e) => e.type === 'overspeed')).toBe(false);
+    expect(events.find((e) => e.type === 'alert').text).toMatch(/Limite 80$/);
   });
 
   it('fala as manobras antes de chegar nelas e avisa a chegada', () => {

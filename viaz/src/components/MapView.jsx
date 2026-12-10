@@ -4,6 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { MAP_STYLES, FALLBACK_STYLE, trafficTiles } from '../mapStyles.js';
 import { BRAZIL_CENTER } from '../config.js';
 import { createImage } from './mapIcons.js';
+import { userIconSvg } from './userIcons.js';
 import { haversine } from '../lib/geo.js';
 
 const EMPTY = { type: 'FeatureCollection', features: [] };
@@ -97,11 +98,6 @@ function installOverlays(map, opts) {
   add({ id: 'rc-marks', type: 'symbol', source: 'rc-marks', layout: { 'icon-image': ['get', 'icon'], 'icon-anchor': 'bottom', 'icon-allow-overlap': true } });
 }
 
-const ARROW_SVG = `<svg viewBox="0 0 64 64" width="62" height="62" aria-hidden="true">
-  <defs><linearGradient id="viaz-seta" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b9bff"/><stop offset="1" stop-color="#0d4fd8"/></linearGradient></defs>
-  <circle cx="32" cy="32" r="30" fill="rgba(26,107,255,.14)"/>
-  <path d="M32 7 L51.5 54 Q52 56.5 49.6 55.4 L33.4 47.2 Q32 46.5 30.6 47.2 L14.4 55.4 Q12 56.5 12.5 54 Z" fill="url(#viaz-seta)" stroke="#fff" stroke-width="3.6" stroke-linejoin="round"/>
-</svg>`;
 const DOT_SVG = `<svg viewBox="0 0 44 44" width="40" height="40" aria-hidden="true">
   <path d="M22 2 L29 13 Q22 10 15 13 Z" fill="#1a6bff" opacity=".85"/>
   <circle cx="22" cy="22" r="17" fill="rgba(26,107,255,.16)"/>
@@ -113,13 +109,13 @@ const angleLerp = (a, b, k) => { const d = ((((b - a) % 360) + 540) % 360) - 180
 const zoomFor = (kmh) => (kmh == null ? 16.5 : kmh > 90 ? 15.2 : kmh > 60 ? 15.7 : kmh > 30 ? 16.3 : 16.9);
 
 const MapView = forwardRef(function MapView(
-  { styleKey, dark, data, user, follow, onPoiClick, onRouteClick, onLongPress, onUserMove, trafficKey, showTraffic },
+  { styleKey, dark, data, user, follow, onPoiClick, onRouteClick, onLongPress, onUserMove, trafficKey, showTraffic, userIcon = 'seta' },
   ref,
 ) {
   const el = useRef(null);
   const mapRef = useRef(null);
   const props = useRef({});
-  props.current = { data, user, follow, dark, onPoiClick, onRouteClick, onLongPress, onUserMove, trafficKey, showTraffic };
+  props.current = { data, user, follow, dark, onPoiClick, onRouteClick, onLongPress, onUserMove, trafficKey, showTraffic, userIcon };
   const styleRef = useRef(styleKey);
   // animação do marcador: anda suave entre uma leitura do GPS e a próxima (e a câmera vai junto)
   const anim = useRef({ cur: null, from: null, to: null, t0: 0, dur: 0, raf: 0, lastFix: 0, lastFrame: 0, easeUntil: 0 });
@@ -149,12 +145,13 @@ const MapView = forwardRef(function MapView(
       m.kind = '';
       m.added = false;
     }
-    const kind = u.nav ? 'nav' : 'dot';
+    const icon = props.current.userIcon || 'seta';
+    const kind = u.nav ? `nav:${icon}` : 'dot';
     if (m.kind !== kind) {
       const node = m.getElement();
-      node.classList.remove('nav', 'dot');
-      node.classList.add(kind);
-      node.innerHTML = kind === 'nav' ? ARROW_SVG : DOT_SVG;
+      node.classList.remove('nav', 'dot', 'seta', 'carro', 'caminhao');
+      node.classList.add(...(u.nav ? ['nav', icon] : ['dot']));
+      node.innerHTML = u.nav ? userIconSvg(icon) : DOT_SVG;
       m.kind = kind;
     }
     m.setLngLat(u.coord).setRotation(u.heading || 0);
@@ -311,6 +308,8 @@ const MapView = forwardRef(function MapView(
 
   useEffect(applyData, [data]);
   useEffect(applyUser, [user]);
+  // trocou seta/carro/caminhão nos Ajustes: redesenha na hora, mesmo parado
+  useEffect(() => { const a = anim.current; if (a.cur) drawUser(a.cur); }, [userIcon]);
 
   // começou a seguir (navegação ou "recentralizar"): vai até você com uma animação curta, depois acompanha quadro a quadro
   const followOn = !!follow;

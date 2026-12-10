@@ -10,6 +10,8 @@ const list = (v, def) => (v ? String(v).split(',').map((s) => s.trim()).filter(B
 
 export const DEFAULTS = {
   osrmUrl: env.VITE_OSRM_URL || 'https://router.project-osrm.org',
+  // rotas que evitam pedágio, balsa ou estrada de terra (o OSRM público não aceita mais "exclude")
+  valhallaUrl: env.VITE_VALHALLA_URL || 'https://valhalla1.openstreetmap.de',
   photonUrl: env.VITE_PHOTON_URL || 'https://photon.komoot.io',
   overpassUrls: list(env.VITE_OVERPASS_URLS, [
     'https://overpass-api.de/api/interpreter',

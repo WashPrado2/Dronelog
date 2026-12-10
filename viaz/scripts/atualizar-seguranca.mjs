@@ -2,15 +2,18 @@
 //   public/data/prf/resumo.json  período, totais e média nacional
 //   public/data/prf/UF.json      acidentes por km de rodovia federal + trechos críticos, por estado
 //   public/data/pedagios.json    praças de pedágio das rodovias federais concedidas (ANTT)
+//   public/data/radares.json     radares fixos e lombadas eletrônicas das rodovias federais concedidas (ANTT)
 //
 // Uso:
 //   node scripts/atualizar-seguranca.mjs                  (baixa tudo)
 //   node scripts/atualizar-seguranca.mjs --prf=pasta      (usa .zip/.csv da PRF já baixados nessa pasta)
 //   node scripts/atualizar-seguranca.mjs --antt=arquivo.json
+//   node scripts/atualizar-seguranca.mjs --so-radares [--radares=arquivo.json]
 //
 // Fontes (dados abertos):
 //   PRF — Acidentes agrupados por ocorrência (últimos 3 anos): https://www.gov.br/prf/pt-br/acesso-a-informacao/dados-abertos/dados-abertos-da-prf
 //   ANTT — Praças de pedágio: https://dados.antt.gov.br/dataset/praca-de-pedagio
+//   ANTT — Dados dos radares: https://dados.antt.gov.br/dataset/radar
 
 import { readFile, writeFile, mkdir, readdir, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +25,8 @@ const OUT_PRF = path.join(ROOT, 'public/data/prf');
 const OUT_PEDAGIOS = path.join(ROOT, 'public/data/pedagios.json');
 const PRF_PAGE = 'https://www.gov.br/prf/pt-br/acesso-a-informacao/dados-abertos/dados-abertos-da-prf';
 const ANTT_API = 'https://dados.antt.gov.br/api/3/action/package_show?id=praca-de-pedagio';
+const OUT_RADARES = path.join(ROOT, 'public/data/radares.json');
+const RADAR_API = 'https://dados.antt.gov.br/api/3/action/package_show?id=radar';
 const UA = { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36', 'Accept-Language': 'pt-BR,pt;q=0.9' };
 
 // Unidade Padrão de Severidade (UPS), usada pelo DNIT: sem vítimas 1, com feridos 4, com mortos 13.
@@ -319,15 +324,57 @@ async function buildAntt(file) {
   console.log(`ANTT: ${plazas.length} praças de pedágio ativas`);
 }
 
+// ---------------------------------------------------------------- ANTT — radares
+
+/**
+ * Lista compacta: [lon, lat, rodovia (nº), uf, km, sentido, limite leves, limite pesados, tipo, marginal]
+ * sentido: 0 = os dois, 1 = crescente, 2 = decrescente · tipo: 0 = radar (controlador), 1 = lombada eletrônica (redutor)
+ */
+export function convertRadars(json) {
+  const list = json.radar || json;
+  const out = [];
+  for (const r of list) {
+    if (!/ativ/i.test(r.situacao || '')) continue;
+    const lat = num(r.latitude), lon = num(r.longitude);
+    if (lat == null || lon == null || lat < -34.5 || lat > 6 || lon < -75 || lon > -28) continue;
+    const br = parseInt(String(r.rodovia || '').replace(/\D/g, ''), 10) || 0;
+    const sent = String(r.sentido || '').toLowerCase();
+    const s = /crescente\s*\/|\/\s*decrescente|ambos/.test(sent) ? 0 : /^decrescente/.test(sent) ? 2 : /^crescente/.test(sent) ? 1 : 0;
+    const vl = parseInt(r.velocidade_leve, 10) || null;
+    const vp = parseInt(r.velocidade_pesado, 10) || vl;
+    out.push([r5(lon), r5(lat), br, r.uf || '', num(r.km_m), s, vl, vp, /redutor/i.test(r.tipo_de_radar || '') ? 1 : 0, /marginal/i.test(r.tipo_de_pista || '') ? 1 : 0]);
+  }
+  return out.sort((a, b) => a[0] - b[0]);
+}
+
+async function buildRadars(file) {
+  let json;
+  if (file) json = JSON.parse((await readFile(file, 'utf8')).replace(/^﻿/, ''));
+  else {
+    const meta = JSON.parse((await fetchBuf(RADAR_API)).toString('utf8'));
+    const res = meta.result.resources.find((r) => /json/i.test(r.format) && /radar/i.test(r.name));
+    if (!res) throw new Error('Arquivo JSON dos radares não encontrado na ANTT.');
+    json = JSON.parse((await fetchBuf(res.url)).toString('utf8').replace(/^﻿/, ''));
+  }
+  const radares = convertRadars(json);
+  await writeJsonKeepDate(OUT_RADARES, {
+    fonte: 'ANTT — Dados dos radares (rodovias federais concedidas)', geradoEm: new Date().toISOString(),
+    campos: ['lon', 'lat', 'br', 'uf', 'km', 'sentido(0 ambos,1 crescente,2 decrescente)', 'limite leves', 'limite pesados', 'tipo(0 radar,1 lombada eletrônica)', 'marginal'],
+    radares,
+  });
+  console.log(`ANTT: ${radares.length} radares ativos`);
+}
+
 // ---------------------------------------------------------------- main
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.split('=').slice(1).join('=');
-  const only = process.argv.find((a) => a === '--so-prf' || a === '--so-antt');
+  const only = process.argv.find((a) => a === '--so-prf' || a === '--so-antt' || a === '--so-radares');
   try {
-    if (only !== '--so-antt') await buildPrf(arg('prf'));
-    if (only !== '--so-prf') await buildAntt(arg('antt'));
+    if (!only || only === '--so-prf') await buildPrf(arg('prf'));
+    if (!only || only === '--so-antt') await buildAntt(arg('antt'));
+    if (!only || only === '--so-antt' || only === '--so-radares') await buildRadars(arg('radares'));
   } catch (e) {
     console.error('Erro:', e.message);
     process.exit(1);
