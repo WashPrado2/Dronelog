@@ -81,19 +81,22 @@ LOJA.config = {
     nomeEnvio: 'Correios',
     detalheEnvio: 'Com código de rastreio',
 
-    // Tabela por região: valor para 1 copo, acréscimo por copo a mais e
-    // prazo de transporte em dias úteis [mínimo, máximo].
-    // ⚠️ Valores de referência — ajuste com os preços reais da sua agência.
+    // TABELA DE RESERVA — só aparece quando o Melhor Envio não responde (ou
+    // enquanto o token não foi cadastrado). Valores para envio a partir do
+    // Tocantins: valor para 1 copo, acréscimo por copo a mais e prazo de
+    // transporte em dias úteis [mínimo, máximo].
+    // ⚠️ Valores de referência — ajuste com os preços reais da agência.
     tabela: {
-      'Sudeste':      { valor: 29.90, adicional: 8.00,  prazo: [3, 7] },
-      'Sul':          { valor: 34.90, adicional: 9.00,  prazo: [4, 8] },
-      'Centro-Oeste': { valor: 34.90, adicional: 9.00,  prazo: [4, 8] },
-      'Nordeste':     { valor: 44.90, adicional: 11.00, prazo: [6, 12] },
-      'Norte':        { valor: 54.90, adicional: 13.00, prazo: [8, 15] }
+      'Centro-Oeste': { valor: 32.90, adicional: 8.00,  prazo: [3, 7] },
+      'Nordeste':     { valor: 36.90, adicional: 9.00,  prazo: [4, 9] },
+      'Norte':        { valor: 39.90, adicional: 9.00,  prazo: [5, 10] },
+      'Sudeste':      { valor: 39.90, adicional: 9.00,  prazo: [4, 9] },
+      'Sul':          { valor: 44.90, adicional: 10.00, prazo: [5, 10] }
     },
-    // Opcional: valores específicos para um estado (têm prioridade sobre a região).
-    // Ex.: DF: { valor: 19.90, adicional: 5, prazo: [2, 4] }
-    porEstado: {},
+    // Valores específicos para um estado (têm prioridade sobre a região)
+    porEstado: {
+      TO: { valor: 19.90, adicional: 5.00, prazo: [1, 4] }
+    },
 
     // Entrega local (motoboy/Uber) para uma faixa de CEPs da sua cidade.
     // Ex.: faixas: [['70000-000', '72799-999']] (Brasília)
