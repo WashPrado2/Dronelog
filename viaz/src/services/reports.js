@@ -9,8 +9,8 @@ import { bearing, angleDiff, LineIndex } from '../lib/geo.js';
 const H = 3600e3;
 export const REPORT_TYPES = {
   buraco: { label: 'Buraco', icon: '🕳️', color: '#c2410c', ttl: 45 * 24 * H, voice: 'Buraco na pista', alertDist: 350 },
-  radar: { label: 'Radar fixo', icon: '📷', color: '#b91c1c', ttl: 365 * 24 * H, voice: 'Radar', alertDist: 600, camera: true },
-  radar_movel: { label: 'Radar móvel', icon: '📸', color: '#dc2626', ttl: 3 * H, voice: 'Radar móvel informado', alertDist: 800, camera: true },
+  radar: { label: 'Radar fixo', icon: '🚨', color: '#b91c1c', ttl: 365 * 24 * H, voice: 'Radar', alertDist: 600, camera: true },
+  radar_movel: { label: 'Radar móvel', icon: '🚨', color: '#dc2626', ttl: 3 * H, voice: 'Radar móvel informado', alertDist: 800, camera: true },
   policia: { label: 'Polícia / blitz', icon: '👮', color: '#1d4ed8', ttl: 2 * H, voice: 'Polícia informada', alertDist: 800 },
   acidente: { label: 'Acidente', icon: '💥', color: '#b45309', ttl: 3 * H, voice: 'Acidente à frente', alertDist: 1500 },
   transito: { label: 'Trânsito parado', icon: '🚗', color: '#9f1239', ttl: 1 * H, voice: 'Trânsito parado à frente', alertDist: 1500 },

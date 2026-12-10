@@ -94,6 +94,11 @@ function installOverlays(map, opts) {
   });
   sym('rc-pts-low', 'low', { minzoom: 11 });
   sym('rc-pts-mid', 'mid', { minzoom: 5 });
+  // radares: com o mapa afastado, só os que não se sobrepõem (sem amontoado de placas); de perto, todos.
+  // Ficam abaixo das paradas planejadas, que têm preferência.
+  const cam = { 'icon-image': ['get', 'icon'], 'icon-anchor': 'center', 'symbol-sort-key': ['get', 'rank'] };
+  add({ id: 'rc-pts-cam-far', type: 'symbol', source: 'rc-points', filter: ['==', ['get', 'grp'], 'cam'], maxzoom: 11, layout: { ...cam, 'icon-padding': 1 } });
+  add({ id: 'rc-pts-cam', type: 'symbol', source: 'rc-points', filter: ['==', ['get', 'grp'], 'cam'], minzoom: 11, layout: { ...cam, 'icon-allow-overlap': true } });
   sym('rc-pts-top', 'top', { layout: { 'icon-allow-overlap': true, 'icon-image': ['get', 'icon'], 'icon-anchor': 'left', 'icon-offset': [-15, 0], 'symbol-sort-key': ['get', 'rank'] } });
   add({ id: 'rc-marks', type: 'symbol', source: 'rc-marks', layout: { 'icon-image': ['get', 'icon'], 'icon-anchor': 'bottom', 'icon-allow-overlap': true } });
 }
@@ -252,7 +257,7 @@ const MapView = forwardRef(function MapView(
       }
     });
 
-    const poiLayers = ['rc-pts-low', 'rc-pts-mid', 'rc-pts-top'];
+    const poiLayers = ['rc-pts-low', 'rc-pts-mid', 'rc-pts-top', 'rc-pts-cam-far', 'rc-pts-cam'];
     for (const lid of poiLayers) {
       map.on('click', lid, (e) => {
         const f = e.features?.[0];
@@ -303,7 +308,7 @@ const MapView = forwardRef(function MapView(
     if (map.getSource('rc-traffic-tiles')) map.removeSource('rc-traffic-tiles');
     installOverlays(map, props.current);
     // a rota fica abaixo dos ícones
-    for (const id of ['rc-traffic', 'rc-segs', 'rc-pts-low', 'rc-pts-mid', 'rc-pts-top', 'rc-marks']) if (map.getLayer(id)) map.moveLayer(id);
+    for (const id of ['rc-traffic', 'rc-segs', 'rc-pts-low', 'rc-pts-mid', 'rc-pts-cam-far', 'rc-pts-cam', 'rc-pts-top', 'rc-marks']) if (map.getLayer(id)) map.moveLayer(id);
   }, [trafficKey, showTraffic, dark]);
 
   useEffect(applyData, [data]);

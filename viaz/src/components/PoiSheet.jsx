@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { FUEL_TYPES } from '../services/fuel.js';
 import { PRICE_SOURCE_LABEL, isExactPrice } from '../services/anp.js';
 import { REPORT_TYPES } from '../services/reports.js';
+import { RadarIcon, ReportIcon } from './RadarIcon.jsx';
 import { fmtPrice, fmtDist, fmtAgo, titleCase, fmtDate } from '../lib/format.js';
 
 /** Detalhes de um posto, radar, alerta ou trecho tocado no mapa. */
@@ -74,13 +75,13 @@ export default function PoiSheet({ item, kind, onClose, onNavigate, onAddStop, o
 
 function title(item, kind) {
   if (kind === 'station') return `⛽ ${item.name}`;
-  if (kind === 'camera') return item.type === 'lombada' ? '📷 Lombada eletrônica' : '📷 Radar';
+  if (kind === 'camera') return <><RadarIcon size={24} limit={item.maxspeed} /> {item.type === 'lombada' ? 'Lombada eletrônica' : 'Radar'}</>;
   if (kind === 'ferry') return `⛴️ ${item.name || 'Balsa'}`;
   if (kind === 'toll') return `💰 ${item.name || 'Pedágio'}`;
   if (kind === 'bump') return '⛰️ Lombada';
   if (kind === 'hazard') return `⚠️ ${item.label}`;
   if (kind === 'road') return item.kind === 'obra' ? '🚧 Obras' : item.kind === 'terra' ? '🟫 Estrada de terra' : '🪨 Trecho ruim';
-  if (kind === 'report') return `${REPORT_TYPES[item.type]?.icon || ''} ${REPORT_TYPES[item.type]?.label || 'Alerta'}`;
+  if (kind === 'report') return <><ReportIcon type={item.type} size={24} /> {REPORT_TYPES[item.type]?.label || 'Alerta'}</>;
   if (kind === 'danger') return `⚠️ ${item.label}`;
   if (kind === 'plan') return `📍 ${item.place?.name || 'Parada'}`;
   return 'Detalhes';

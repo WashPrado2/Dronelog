@@ -1,4 +1,5 @@
 import { fmtBRL, fmtDist, fmtDuration, fmtDayClock } from '../lib/format.js';
+import { RadarIcon } from './RadarIcon.jsx';
 
 const RISK = { alto: 'risco alto', medio: 'risco médio', baixo: 'risco baixo' };
 
@@ -13,7 +14,7 @@ export default function RouteCards({ routes, selectedId, onSelect, summaries }) 
         const meta = [
           s.cost != null ? `⛽ ${fmtBRL(s.cost).replace(/,\d\d$/, '')}` : null,
           r.hasToll || s.tolls > 0 ? `💰 ${s.tolls > 0 ? s.tolls : ''}`.trim() : s.tolls === 0 ? 'sem pedágio' : null,
-          s.cameras ? `📷 ${s.cameras}` : null,
+          s.cameras ? <><RadarIcon size={14} /> {s.cameras}</> : null,
           s.ferries ? `⛴️ ${s.ferries > 1 ? s.ferries + ' balsas' : 'balsa'}` : null,
           s.dirtKm >= 1 ? `🟫 ${Math.round(s.dirtKm)} km de terra` : null,
           s.risk && s.risk !== 'baixo' ? `🛡️ ${RISK[s.risk]}` : null,
@@ -28,7 +29,7 @@ export default function RouteCards({ routes, selectedId, onSelect, summaries }) 
             <div className="rc-main"><b className="rc-time">{fmtDuration(dur)}</b><span className="rc-dist">{fmtDist(r.distance)}</span></div>
             <div className="rc-sub">chega {fmtDayClock(s.arrival ?? Date.now() + dur * 1000)}{s.arrival ? ' com paradas' : ''}</div>
             {r.trafficDelay > 60 ? <div className="rc-traffic">+{fmtDuration(r.trafficDelay)} de trânsito</div> : null}
-            {meta.length ? <div className="rc-meta">{meta.map((m) => <span key={m}>{m}</span>)}</div> : null}
+            {meta.length ? <div className="rc-meta">{meta.map((m, i) => <span key={i}>{m}</span>)}</div> : null}
           </button>
         );
       })}

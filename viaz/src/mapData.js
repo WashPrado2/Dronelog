@@ -1,6 +1,6 @@
 // Monta as camadas GeoJSON exibidas no mapa.
 
-import { poiIcon } from './components/mapIcons.js';
+import { poiIcon, radarIcon } from './components/mapIcons.js';
 import { REPORT_TYPES } from './services/reports.js';
 import { isExactPrice } from './services/anp.js';
 import { fmtPriceShort, fmtClock } from './lib/format.js';
@@ -62,7 +62,7 @@ export function buildMapData({ routes, selectedId, navigating, insights, fuel, s
       }
     }
     // radares e pedágios oficiais (ANTT) aparecem mesmo se o OpenStreetMap não carregou
-    if (show.cameras) for (const c of ins.cameras || f?.cameras || []) points.push(pt(c.coord, { id: c.id, kind: 'camera', grp: 'top', icon: poiIcon('📷', '#b91c1c', c.maxspeed ? String(c.maxspeed) : ''), rank: 1 }));
+    if (show.cameras) for (const c of ins.cameras || f?.cameras || []) points.push(pt(c.coord, { id: c.id, kind: 'camera', grp: 'cam', icon: radarIcon(c.maxspeed), rank: 1 }));
     if (show.tolls) for (const t of ins.tollPlazas || f?.tolls || []) points.push(pt(t.coord, { id: t.id, kind: 'toll', grp: 'mid', icon: poiIcon('💰', t.charged === false ? '#9ca3af' : '#7c3aed', ''), rank: 2 }));
     if (f) {
       if (show.stations !== false) for (const b of f.weighbridges || []) points.push(pt(b.coord, { id: b.id, kind: 'weighbridge', grp: 'low', icon: poiIcon('⚖️', '#475569', ''), rank: 4 }));
@@ -84,7 +84,7 @@ export function buildMapData({ routes, selectedId, navigating, insights, fuel, s
     if (show.reports) {
       for (const r of ins.reports || []) {
         const def = REPORT_TYPES[r.type];
-        if (def) points.push(pt(r.coord, { id: r.id, kind: 'report', grp: 'top', icon: poiIcon(def.icon, def.color, ''), rank: 1 }));
+        if (def) points.push(pt(r.coord, { id: r.id, kind: 'report', grp: def.camera ? 'cam' : 'top', icon: def.camera ? radarIcon('', r.type === 'radar_movel' ? 'movel' : '') : poiIcon(def.icon, def.color, ''), rank: def.camera ? 0 : 1 }));
       }
     }
   }

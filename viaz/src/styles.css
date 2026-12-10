@@ -599,3 +599,8 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-dire
 .frozen-link { margin-bottom: 8px; line-height: 1.35; }
 .frozen-link small { display: block; margin-top: 4px; }
 .frozen-link .link { font-weight: 700; word-break: break-all; }
+
+/* ícone de radar (placa de velocidade) */
+.radar-ico { display: inline-block; vertical-align: -0.22em; flex: none; }
+.rc-meta .radar-ico { vertical-align: -0.18em; }
+.na-icon .radar-ico, .count-icon .radar-ico, .attn-ico .radar-ico, .report-btn .radar-ico { vertical-align: middle; }

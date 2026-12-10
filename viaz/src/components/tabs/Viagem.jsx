@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react';
 import { fmtBRL, fmtClock, fmtDayClock, fmtDist, fmtDuration, fmtLiters, fmtPrice } from '../../lib/format.js';
 import { STOP_TYPES } from '../../services/itinerary.js';
 import { estimateMB } from '../../services/offline.js';
+import { RadarIcon } from '../RadarIcon.jsx';
 
 const MEAL_NAME = { 'almoço': 'Almoço', jantar: 'Jantar' };
 const KIND_PT = { posto: 'posto', restaurante: 'restaurante', hotel: 'hotel', descanso: 'área de descanso', patio: 'pátio de caminhões' };
@@ -132,7 +133,7 @@ function Attention({ ctx }) {
   const hs = safety?.hotspots || [];
   if (hs.length) items.push({ k: 'hs', cls: 'bad', icon: '⚠️', text: <><b>{hs.length} {hs.length > 1 ? 'trechos perigosos' : 'trecho perigoso'}</b> (acidentes da PRF) · aviso por voz antes</> });
   const cams = (ins?.cameras || ins?.features?.cameras)?.length;
-  if (cams) items.push({ k: 'cam', cls: '', icon: '📷', text: <><b>{cams} {cams > 1 ? 'radares' : 'radar'}</b> no caminho</> });
+  if (cams) items.push({ k: 'cam', cls: '', icon: <RadarIcon size={20} />, text: <><b>{cams} {cams > 1 ? 'radares' : 'radar'}</b> no caminho</> });
   if (noSignal.length) items.push({ k: 'ns', cls: '', icon: '📵', text: <><b>{noSignal.length} {noSignal.length > 1 ? 'trechos' : 'trecho'} sem sinal</b> · baixe o mapa da rota abaixo</> });
   for (const f of ctx.route?.ferries || []) {
     items.push({ k: f.id, cls: 'warn', icon: '⛴️', text: <><b>Balsa{f.name ? `: ${f.name}` : ''}</b> · travessia ~{Math.max(5, Math.round(f.duration / 60))} min, fora a espera</> });

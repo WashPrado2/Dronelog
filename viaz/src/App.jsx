@@ -825,7 +825,7 @@ export default function App() {
     await addReport({ type, coord, heading });
     setReportsVersion((v) => v + 1);
     beep('ok');
-    showToast(`${REPORT_TYPES[type].icon} ${REPORT_TYPES[type].label} informado. Obrigado!`);
+    showToast(`${REPORT_TYPES[type].camera ? '' : REPORT_TYPES[type].icon + ' '}${REPORT_TYPES[type].label} informado. Obrigado!`);
   };
 
   const sendPrice = async (station, f, price) => {

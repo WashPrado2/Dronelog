@@ -1,5 +1,6 @@
 import { fmtBRL, fmtDist, fmtDuration, fmtLiters, fmtDayClock } from '../../lib/format.js';
 import { FeaturesStatus } from './common.jsx';
+import { RadarIcon } from '../RadarIcon.jsx';
 
 export default function Resumo({ ctx }) {
   const { route, ins, trip, duration, plan, vehicle } = ctx;
@@ -25,7 +26,7 @@ export default function Resumo({ ctx }) {
       <FeaturesStatus ins={ins} onRetry={ctx.onRetry} />
 
       <div className="counts">
-        <Count icon="📷" n={cams?.length} label="radares" onClick={() => ctx.setTab('alertas')} />
+        <Count icon={<RadarIcon size={22} />} n={cams?.length} label="radares" onClick={() => ctx.setTab('alertas')} />
         <Count icon="💰" n={charged?.length} label="pedágios" extra={route.hasToll && charged && !charged.length ? '(sim)' : ''} onClick={() => ctx.setTab('alertas')} />
         <Count icon="⛰️" n={f?.bumps.length} label="lombadas" onClick={() => ctx.setTab('alertas')} />
         <Count icon="🪨" n={badKm != null ? Math.round(badKm) : undefined} label="km de terra/ruins" onClick={() => ctx.setTab('alertas')} />

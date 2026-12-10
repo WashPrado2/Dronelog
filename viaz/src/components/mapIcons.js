@@ -80,11 +80,84 @@ function drawPin(text, color) {
   return c;
 }
 
+// Velocímetro (meia-lua com ponteiro): o símbolo de "controle de velocidade" do app.
+function drawGauge(ctx, cx, cy, r, color, lw) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = lw;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, Math.PI * (1 - 0.11), Math.PI * (2 + 0.11));
+  ctx.stroke();
+  const a = -Math.PI * 0.28;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.cos(a) * r * 0.85, cy + Math.sin(a) * r * 0.85);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, lw * 0.75, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// Radar: placa de velocidade (branca com borda vermelha) com o limite; sem limite, velocímetro.
+// Radar móvel ganha um selo escuro com tripé.
+function drawRadar(limit, variant) {
+  const d = 30, pad = 3;
+  const w = d + pad * 2, h = d + pad * 2; // simétrico: o mapa centraliza a placa no ponto
+  const { c, ctx } = canvas(w, h);
+  const cx = pad + d / 2, cy = pad + d / 2;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.35)';
+  ctx.shadowBlur = 3;
+  ctx.shadowOffsetY = 1;
+  ctx.beginPath();
+  ctx.arc(cx, cy, d / 2, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.restore();
+  ctx.beginPath();
+  ctx.arc(cx, cy, d / 2 - 3.3, 0, Math.PI * 2);
+  ctx.lineWidth = 4.6;
+  ctx.strokeStyle = '#d0101b';
+  ctx.stroke();
+  if (limit) {
+    ctx.fillStyle = '#111111';
+    ctx.font = `800 ${limit.length > 2 ? 10.5 : 13}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(limit, cx, cy + 0.8);
+  } else {
+    drawGauge(ctx, cx, cy + 1.3, 6, '#111111', 2.1);
+  }
+  if (variant === 'movel') {
+    const bx = cx + d / 2 - 4, by = cy + d / 2 - 4;
+    ctx.beginPath();
+    ctx.arc(bx, by, 6.2, 0, Math.PI * 2);
+    ctx.fillStyle = '#111827';
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(bx, by - 3.3); ctx.lineTo(bx - 2.7, by + 3);
+    ctx.moveTo(bx, by - 3.3); ctx.lineTo(bx + 2.7, by + 3);
+    ctx.moveTo(bx, by - 3.3); ctx.lineTo(bx, by + 3.3);
+    ctx.stroke();
+  }
+  return c;
+}
+
 /** Gera a imagem pedida pelo mapa (evento styleimagemissing). */
 export function createImage(id) {
   const parts = id.split('|');
   let c;
   if (parts[0] === 'poi') c = drawPoi(parts[1], parts[2], parts[3] || '');
+  else if (parts[0] === 'radar') c = drawRadar(parts[1] || '', parts[2] || '');
   else if (parts[0] === 'pin') c = drawPin(parts[1], parts[2]);
   else return null;
   const ctx = c.getContext('2d');
@@ -92,3 +165,8 @@ export function createImage(id) {
 }
 
 export const poiIcon = (emoji, color, label = '') => `poi|${emoji}|${color}|${label}`;
+/** Ícone de radar no mapa: placa de velocidade com o limite (ou velocímetro se não houver). */
+export const radarIcon = (limit, variant = '') => {
+  const n = parseInt(limit, 10);
+  return `radar|${n > 0 && n < 200 ? n : ''}|${variant}`;
+};

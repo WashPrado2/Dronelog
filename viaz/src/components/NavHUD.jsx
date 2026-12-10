@@ -5,8 +5,9 @@ import { fmtDist, fmtDuration, fmtClock, fmtDayClock, fmtPrice } from '../lib/fo
 import { REPORT_TYPES } from '../services/reports.js';
 import { testVoice } from '../services/voice.js';
 import { NavVoiceBanner } from './VoiceHelp.jsx';
+import { RadarIcon, ReportIcon } from './RadarIcon.jsx';
 
-const ALERT_ICON = { camera: '📷', bump: '⛰️', toll: '💰', hazard: '⚠️', road: '🪨', danger: '⚠️', weather: '🌧️', plan: '📍', weighbridge: '⚖️', restriction: '⛔', nosignal: '📵', ferry: '⛴️' };
+const ALERT_ICON = { bump: '⛰️', toll: '💰', hazard: '⚠️', road: '🪨', danger: '⚠️', weather: '🌧️', plan: '📍', weighbridge: '⚖️', restriction: '⛔', nosignal: '📵', ferry: '⛴️' };
 
 const VOICE_OPTS = [
   { m: 'tudo', icon: 'volume', label: 'Tudo', sub: 'Curvas e alertas' },
@@ -41,7 +42,8 @@ export default function NavHUD({ nav, destTitle, onEnd, onReport, voiceMode = 't
   }
   const { next, distToManeuver, after, speedKmh, limit, limitInferred, overLimit, active, remaining, remainingTime, eta, arrived, offRoute } = nav;
   const showAfter = after && next && after.startDist - next.startDist < 400;
-  const alertIcon = active ? (active.kind === 'report' ? REPORT_TYPES[active.type]?.icon || '⚠️' : active.icon || ALERT_ICON[active.kind]) : '';
+  const alertIcon = !active ? '' : active.kind === 'camera' ? <RadarIcon size={30} limit={active.limit} mobile={active.type === 'radar_movel'} />
+    : active.kind === 'report' ? <ReportIcon type={active.type} size={28} /> : active.icon || ALERT_ICON[active.kind];
   const wx = weather && (weather.raining || weather.severity || weather.soon) ? weather : null;
   return (
     <>

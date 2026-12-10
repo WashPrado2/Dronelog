@@ -1,7 +1,8 @@
 import { MAP_STYLES } from '../mapStyles.js';
+import { RadarIcon } from './RadarIcon.jsx';
 
 const SHOW = [
-  ['stations', '⛽ Postos e preços'], ['cameras', '📷 Radares'], ['reports', '🕳️ Alertas da comunidade'],
+  ['stations', '⛽ Postos e preços'], ['cameras', <><RadarIcon size={18} /> Radares</>], ['reports', '🕳️ Alertas da comunidade'],
   ['roads', '🪨 Trechos ruins / terra'], ['tolls', '💰 Pedágios'], ['bumps', '⛰️ Lombadas'], ['hazards', '⚠️ Placas de perigo'],
   ['danger', '🛡️ Trechos perigosos (PRF)'], ['plan', '📍 Paradas do copiloto'],
 ];
