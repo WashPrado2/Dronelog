@@ -20,8 +20,8 @@ async function senhaCerta(digitada, certa) {
 
 export const onRequestPost = async ({ request, env }) => {
   const certa = String(env.ADMIN_SENHA || '').trim();
-  if (certa.length < 8) return json(503, { erro: 'config', mensagem: 'A senha do painel ainda não foi cadastrada na Cloudflare (ADMIN_SENHA, com pelo menos 8 caracteres).' });
-  if (!env.LOJA) return json(503, { erro: 'config', mensagem: 'O armazenamento da loja (KV "LOJA") ainda não foi ligado na Cloudflare.' });
+  if (certa.length < 8) return json(503, { erro: 'config', mensagem: 'A senha do painel ainda não chegou ao site. Na Cloudflare, confira o Secret ADMIN_SENHA (pelo menos 8 caracteres, em Production) e publique de novo: Deployments → ⋯ → Retry deployment.' });
+  if (!env.LOJA) return json(503, { erro: 'config', mensagem: 'O armazenamento da loja ainda não chegou ao site. Na Cloudflare, confira em Settings → Bindings o KV namespace LOJA e publique de novo: Deployments → ⋯ → Retry deployment.' });
 
   let body;
   try { body = await request.json(); } catch { return json(400, { erro: 'requisicao', mensagem: 'Requisição inválida.' }); }
