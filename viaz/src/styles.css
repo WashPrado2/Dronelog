@@ -88,6 +88,17 @@ input::placeholder { color: var(--muted); }
 .pl-dot.stop { width: 19px; height: 19px; background: var(--ink); color: var(--bg); font: 700 11px/19px var(--cond); text-align: center; }
 .pl-del { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); flex: none; }
 .pl-opts { display: flex; gap: 6px; margin-top: 10px; }
+.planner.compact { padding: 6px 8px; }
+.planner.compact .pl-head { padding: 0; }
+.pl-sum { flex: 1; min-width: 0; display: grid; gap: 3px; text-align: left; padding: 2px 0; color: var(--ink); }
+.pl-sum > span { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-sum > span:first-child { font-weight: 500; color: var(--muted); font-size: 13.5px; }
+.pl-sum .pl-dot { flex: none; width: 10px; height: 10px; }
+.pl-sum .pl-dot.from { border-width: 2.5px; }
+.pl-sum .pl-dot.to { width: 11px; height: 11px; box-shadow: none; }
+.pl-sum small { font-weight: 500; color: var(--muted); }
+.pl-sum-avoid { font-size: 12px; color: var(--muted); padding-left: 18px; }
+.pl-edit { flex: none; height: 36px; padding: 0 12px; border-radius: 12px; background: var(--bg2); color: var(--brand); font-weight: 700; font-size: 14px; }
 .pl-avoid { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
 .pl-avoid > span { font-size: 13px; font-weight: 700; color: var(--muted); padding: 0 2px 0 4px; }
 .pl-avoid .opt { height: 34px; font-size: 13.5px; padding: 0 8px; }

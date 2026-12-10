@@ -117,6 +117,8 @@ export default function App() {
   const [sim, setSim] = useState(null);
   const [rerouting, setRerouting] = useState(false);
   const [plannerOpen, setPlannerOpen] = useState(false);
+  // com as rotas na tela, o planejador vira uma linha (sobra mapa no celular); "Editar" abre tudo de novo
+  const [plannerFull, setPlannerFull] = useState(false);
   const [minute, setMinute] = useState(() => Math.floor(Date.now() / 60000));
   const [weather, setWeather] = useState({ key: '', status: 'idle', points: [] });
   const [offline, setOffline] = useState({}); // por rota: { status, done, total, bytes, error }
@@ -130,7 +132,7 @@ export default function App() {
   const [review, setReview] = useState(null); // { items, rough }
   // app Android: "voltar" fecha a janela aberta; sem janela, deixa o VIAZ em segundo plano
   const backState = useRef({});
-  backState.current = { modal, review, plannerOpen, welcome: !settings.welcomeSeen };
+  backState.current = { modal, review, plannerOpen, plannerFull: plannerFull && mode === 'routes', welcome: !settings.welcomeSeen };
   useEffect(() => {
     let off = () => {};
     onBackButton(() => {
@@ -138,6 +140,7 @@ export default function App() {
       if (b.modal) { setModal(null); return true; }
       if (b.review) { setReview(null); return true; }
       if (b.welcome) { setSettings((st) => ({ ...st, welcomeSeen: true })); return true; }
+      if (b.plannerFull) { setPlannerFull(false); return true; }
       return false;
     }).then((f) => { off = f; });
     return () => off();
@@ -243,6 +246,7 @@ export default function App() {
       setRoutes(rs);
       setSelId(rs[0].id);
       setMode('routes');
+      setPlannerFull(false);
       setTab('viagem');
       setSheet('mid');
       const all = rs.flatMap((r) => [r.coords[0], r.coords[r.coords.length - 1], ...r.coords.filter((_, i) => i % 50 === 0)]);
@@ -581,7 +585,13 @@ export default function App() {
   };
 
   // todos os alertas da navegação: mapa + comunidade + viagem (perigo, clima, paradas, caminhão, sem sinal)
-  const navItems = (itin) => buildAlertItems(selIns.features && { ...selIns.features, cameras: selIns.cameras || selIns.features.cameras }, selIns.reports || [], buildTripAlertItems({
+  // radares e pedágios: lista oficial da ANTT + OpenStreetMap (valem mesmo se o OpenStreetMap não carregou)
+  const navFeatures = () => (selIns.features || selIns.cameras || selIns.tollPlazas) && {
+    ...(selIns.features || {}),
+    cameras: selIns.cameras || selIns.features?.cameras || [],
+    tolls: (selIns.tollPlazas || selIns.features?.tolls || []).filter((t) => t.charged !== false),
+  };
+  const navItems = (itin) => buildAlertItems(navFeatures(), selIns.reports || [], buildTripAlertItems({
     safety: selIns.safety, weatherWarnings: weather.key.startsWith(sel?.id + '|') ? wxWarnings : [], weatherFrom: weather.from || 0, itinerary: itin,
     weighbridges: truck ? selIns.features?.weighbridges || [] : [],
     conflicts: truck ? restrictionConflicts(selIns.features?.restrictions || [], vehicle) : [],
@@ -595,7 +605,7 @@ export default function App() {
     if (mode !== 'nav' || !eng || !sel || eng.route.id !== sel.id) return;
     eng.setItems(navItems(navItinRef.current));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, sel, selIns.features, selIns.cameras, selIns.reports, selIns.safety, wxWarnings, noSignal]);
+  }, [mode, sel, selIns.features, selIns.cameras, selIns.tollPlazas, selIns.reports, selIns.safety, wxWarnings, noSignal]);
 
   // lombadas, pedágios e redutores conhecidos: o detector ignora impactos perto deles
   const bumpPoints = () => [
@@ -970,11 +980,26 @@ export default function App() {
               <PlaceInput placeholder="Para onde vamos?" icon={<LogoMark size={30} />} value={dest} near={myCoord} recents={recents} onSelect={chooseDest} />
               <button className="icon-btn" onClick={() => setModal('settings')} title="Ajustes"><UiIcon name="gear" /></button>
             </div>
+          ) : mode === 'routes' && dest && routes.length && !plannerFull ? (
+            <div className="planner compact">
+              <div className="pl-head">
+                <button className="pl-back" onClick={clearAll} aria-label="Voltar"><UiIcon name="back" size={22} /></button>
+                <button className="pl-sum" onClick={() => setPlannerFull(true)} aria-label="Mudar origem, destino, paradas ou o que evitar">
+                  <span><i className="pl-dot from" />{origin?.title || 'Sua localização'}</span>
+                  <span><i className="pl-dot to" />{dest.title}{stops.length ? <small> · {stops.length} {stops.length > 1 ? 'paradas' : 'parada'}</small> : null}</span>
+                  {settings.avoidTolls || settings.avoidFerries || settings.avoidUnpaved ? (
+                    <small className="pl-sum-avoid">Evitando {[settings.avoidTolls && 'pedágio', settings.avoidFerries && 'balsa', settings.avoidUnpaved && 'terra'].filter(Boolean).join(', ')}</small>
+                  ) : null}
+                </button>
+                <button className="pl-edit" onClick={() => setPlannerFull(true)}>Editar</button>
+              </div>
+            </div>
           ) : (
             <div className="planner">
               <div className="pl-head">
                 <button className="pl-back" onClick={clearAll} aria-label="Voltar"><UiIcon name="back" size={22} /></button>
                 <b>Sua viagem</b>
+                {mode === 'routes' && routes.length ? <button className="pl-edit" onClick={() => setPlannerFull(false)}>Pronto</button> : null}
                 <button className="pl-swap" title="Inverter origem e destino" onClick={() => { if (!dest) return; const o = origin || (myCoord ? { title: 'Sua localização', coord: myCoord } : null); if (!o) return; setOrigin(dest); setDest(o); calc(dest.coord, o, [...stops].reverse()); }}><UiIcon name="swap" size={20} /></button>
               </div>
               <div className="pl-box">

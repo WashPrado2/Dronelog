@@ -4,7 +4,8 @@ import { loadMunicipios, citiesAlongRoute, nearestCity } from '../services/munic
 import { loadAnpSummary, anpCitiesAlongRoute, priceStations } from '../services/anp.js';
 import { fetchRouteFeatures } from '../services/overpass.js';
 import { fetchReports, reportsAlongRoute } from '../services/reports.js';
-import { loadPrfSummary, loadPrfState, loadTollPlazas, routeSafety, routeUfs, tollsAlongRoute } from '../services/safety.js';
+import { loadPrfSummary, loadPrfState, loadTollPlazas, loadRadars, routeSafety, routeUfs, tollsAlongRoute } from '../services/safety.js';
+import { radarsAlongRoute } from '../services/radars.js';
 
 /** Dados que não dependem de rota: municípios e resumo de preços da ANP. */
 export function useBaseData() {
@@ -23,7 +24,7 @@ export function useBaseData() {
  * cidades do caminho, cidades com preço ANP, postos/radares/pedágios/trechos ruins (OSM)
  * e alertas da comunidade. Retorna { get(id), retry(id), version }.
  */
-export function useRouteInsights(routes, selectedId, { db, anp, reportsVersion = 0, truck = false }) {
+export function useRouteInsights(routes, selectedId, { db, anp, reportsVersion = 0, truck = false, heavy = false }) {
   const store = useRef(new Map());
   const [version, setVersion] = useState(0);
   const [retryNonce, setRetryNonce] = useState(0);
@@ -56,7 +57,8 @@ export function useRouteInsights(routes, selectedId, { db, anp, reportsVersion =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routes, db, anp]);
 
-  // postos, radares etc. (OpenStreetMap) só da rota selecionada
+  // postos, radares etc. (OpenStreetMap) só da rota selecionada.
+  // Se faltou algum trecho (servidor ocupado), tenta de novo sozinho depois, sem atrapalhar o que já apareceu.
   useEffect(() => {
     const route = routeById(selectedId);
     if (!route) return;
@@ -64,43 +66,81 @@ export function useRouteInsights(routes, selectedId, { db, anp, reportsVersion =
     if (s.truck !== truck) { s.status = 'idle'; s.truck = truck; }
     if (s.status === 'loading' || s.status === 'ok') return;
     const ctrl = new AbortController();
-    Object.assign(s, { status: 'loading', progress: 0, error: '' });
+    let timer = null;
+    const apply = (features) => {
+      s.features = features;
+      updateOfficial(route, s);
+      s.status = 'ok';
+      s.pricedWith = anp ? 'anp' : 'none';
+      bump();
+      reprice(s);
+    };
+    const refill = (attempt) => {
+      if (attempt >= 3) { s.refilling = false; bump(); return; }
+      s.refilling = true;
+      timer = setTimeout(() => {
+        fetchRouteFeatures(route, { signal: ctrl.signal, truck })
+          .then((features) => {
+            if (ctrl.signal.aborted) return;
+            if (!features.partial || features.missingKm < (s.features?.missingKm ?? Infinity)) apply(features);
+            if (features.partial) refill(attempt + 1);
+            else { s.refilling = false; bump(); }
+          })
+          .catch(() => { if (!ctrl.signal.aborted) refill(attempt + 1); });
+      }, [20000, 45000, 90000][attempt]);
+    };
+    Object.assign(s, { status: 'loading', progress: 0, error: '', refilling: false });
     bump();
     fetchRouteFeatures(route, { signal: ctrl.signal, truck, onProgress: (p) => { s.progress = p; bump(); } })
       .then((features) => {
-        s.features = features;
-        updateTolls(route, s);
-        s.status = 'ok';
-        s.pricedWith = anp ? 'anp' : 'none';
-        bump();
-        return reprice(s);
+        apply(features);
+        if (features.partial) { refill(0); bump(); }
       })
       .catch((e) => {
         if (ctrl.signal.aborted) { s.status = 'idle'; return; }
         s.status = 'error';
         s.error = e.message || 'Falha ao carregar dados do caminho';
+        refill(0);
         bump();
       });
-    return () => ctrl.abort();
+    return () => {
+      ctrl.abort();
+      clearTimeout(timer);
+      // saiu no meio de uma nova tentativa: na volta, tenta de novo
+      if (s.refilling) { s.refilling = false; s.status = 'idle'; }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routes, selectedId, retryNonce, truck]);
 
-  // segurança (acidentes da PRF) e pedágios oficiais (ANTT) para todas as rotas
+  // segurança (acidentes da PRF), pedágios e radares oficiais (ANTT) para todas as rotas.
+  // Os da ANTT aparecem mesmo se o servidor do OpenStreetMap falhar.
   const plazas = useRef(null);
-  const updateTolls = (route, s) => {
-    if (!plazas.current && !s.features) return;
+  const radars = useRef(null);
+  const heavyRef = useRef(heavy);
+  heavyRef.current = heavy;
+  const updateOfficial = (route, s) => {
     if (!s.index) s.index = new LineIndex(route.coords, route.cum);
-    s.tollPlazas = tollsAlongRoute(route, plazas.current, s.features?.tolls || [], s.index, s.safety?.kmHits || []);
+    const kmHits = s.safety?.kmHits || [];
+    if (plazas.current || s.features) s.tollPlazas = tollsAlongRoute(route, plazas.current, s.features?.tolls || [], s.index, kmHits);
+    if (radars.current || s.features) s.cameras = radarsAlongRoute(route, radars.current, s.features?.cameras || [], s.index, kmHits, { heavy: heavyRef.current });
   };
   useEffect(() => {
     if (!db || !routes.length) return;
     let alive = true;
     (async () => {
-      const [summary, pl] = await Promise.all([loadPrfSummary(), plazas.current ? plazas.current : loadTollPlazas()]);
+      const [summary, pl, rd] = await Promise.all([
+        loadPrfSummary(),
+        plazas.current || loadTollPlazas(),
+        radars.current || loadRadars(),
+      ]);
+      if (!alive) return;
       plazas.current = pl;
+      radars.current = rd;
+      // primeiro o que já dá para mostrar (pedágios e radares), depois o sentido pela PRF
+      for (const r of routes) updateOfficial(r, get(r.id));
+      bump();
       for (const r of routes) {
         const s = get(r.id);
-        if (!s.index) s.index = new LineIndex(r.coords, r.cum);
         if (!s.cities) s.cities = citiesAlongRoute(db, r, 7000, s.index);
         const ufs = routeUfs(s.cities, [nearestCity(db, r.coords[0], 80)?.uf, nearestCity(db, r.coords[r.coords.length - 1], 80)?.uf]);
         if (summary && !s.safety) {
@@ -108,13 +148,20 @@ export function useRouteInsights(routes, selectedId, { db, anp, reportsVersion =
           if (!alive) return;
           s.safety = routeSafety(r, states.filter(Boolean), summary, s.index);
         }
-        updateTolls(r, s);
+        updateOfficial(r, s);
       }
       if (alive) bump();
     })().catch(() => {});
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routes, db]);
+
+  // caminhão/ônibus: limite dos pesados nos radares
+  useEffect(() => {
+    for (const r of routes) { const s = store.current.get(r.id); if (s) updateOfficial(r, s); }
+    bump();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [heavy]);
 
   // reprecifica se a base da ANP/municípios chegou depois dos postos
   useEffect(() => {

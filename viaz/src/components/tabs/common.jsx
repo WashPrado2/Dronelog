@@ -10,9 +10,18 @@ export function FeaturesStatus({ ins, onRetry }) {
     );
   }
   if (ins.status === 'error') {
-    return <div className="note error">{ins.error} <button className="link" onClick={onRetry}>Tentar de novo</button></div>;
+    return <div className="note error">{ins.error}{ins.refilling ? ' Vou tentar de novo sozinho.' : ''} <button className="link" onClick={onRetry}>{ins.refilling ? 'Tentar agora' : 'Tentar de novo'}</button></div>;
   }
-  if (ins.features?.partial) return <div className="note warn">Alguns trechos não carregaram (servidor ocupado). <button className="link" onClick={onRetry}>Recarregar</button></div>;
+  if (ins.features?.partial) {
+    const km = ins.features.missingKm;
+    return (
+      <div className="note warn">
+        Postos e alertas do mapa de {km ? `~${km} km` : 'alguns trechos'} do caminho ainda não carregaram (servidor do mapa ocupado).
+        {' '}{ins.refilling ? 'Tentando de novo sozinho… ' : ''}Os radares e pedágios da lista oficial (ANTT) já estão no mapa.
+        {' '}<button className="link" onClick={onRetry}>{ins.refilling ? 'Tentar agora' : 'Recarregar'}</button>
+      </div>
+    );
+  }
   return null;
 }
 

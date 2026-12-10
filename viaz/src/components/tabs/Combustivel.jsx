@@ -50,7 +50,7 @@ export default function Combustivel({ ctx }) {
       <h4>⛽ Plano de abastecimento mais barato</h4>
       {!plan ? <p className="muted">Carregando postos do caminho…</p> : (
         <>
-          {ins.status === 'error' ? <div className="note warn">Os postos do mapa não carregaram agora (servidor ocupado). Este plano usa só os postos da pesquisa da ANP nas cidades do caminho — tente de novo na aba Postos.</div> : null}
+          {ins.status === 'error' ? <div className="note warn">Os postos do mapa não carregaram agora (servidor ocupado). Este plano usa só os postos da pesquisa da ANP nas cidades do caminho. O app tenta de novo sozinho em instantes.</div> : null}
           {plan.warning ? <div className="note warn">{plan.warning}</div> : null}
           {plan.stops.length === 0 && !plan.warning ? <div className="note ok">Com {Math.round(vehicle.level * 100)}% no tanque você chega sem abastecer.</div> : null}
           <ol className="plan">

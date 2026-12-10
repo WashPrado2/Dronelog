@@ -4,37 +4,72 @@
 
 import { getConfig } from '../config.js';
 import { fetchWithTimeout } from './http.js';
+import { logDiag } from './diag.js';
 import { LineIndex, simplify, sliceByDistance, sideOf, haversine, bearing, angleDiff } from '../lib/geo.js';
 import { parseMeasure } from './truck.js';
 
-export async function overpass(query, { signal, timeout = 90000 } = {}) {
+// Servidores públicos do Overpass ficam ocupados com frequência (respondem 429/504 ou demoram).
+// Cada servidor que falha fica de "castigo" por um tempo e o próximo pedido vai direto para outro.
+const serverRest = new Map(); // url → até quando evitar (ms)
+const hostOf = (url) => { try { return new URL(url).host; } catch { return 'servidor'; } };
+
+/** Para os testes: esquece quais servidores falharam. */
+export function resetOverpassHealth() { serverRest.clear(); }
+
+/** Quanto falta (ms) para algum servidor sair do "castigo" (0 = já tem um livre). */
+function msUntilServerFree() {
   const { overpassUrls } = getConfig();
-  let lastErr;
-  for (const url of overpassUrls) {
+  const now = Date.now();
+  return Math.max(0, Math.min(...overpassUrls.map((u) => (serverRest.get(u) || 0) - now)));
+}
+
+/**
+ * Consulta o Overpass, tentando os servidores em ordem a partir de `start`.
+ * Se a resposta veio cortada (consulta pesada demais), o erro leva o que chegou em `partial`.
+ */
+export async function overpass(query, { signal, timeout = 90000, start = 0 } = {}) {
+  const { overpassUrls } = getConfig();
+  const n = overpassUrls.length;
+  const now = Date.now();
+  const order = Array.from({ length: n }, (_, k) => overpassUrls[(start + k) % n]);
+  const ready = order.filter((u) => !(serverRest.get(u) > now));
+  if (!ready.length) throw Object.assign(new Error('servidores do mapa ocupados'), { busy: true });
+  let lastErr, partial = null;
+  for (const url of ready) {
     try {
       const res = await fetchWithTimeout(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
         body: 'data=' + encodeURIComponent(query),
       }, timeout, signal);
-      if (!res.ok) throw new Error(`Overpass ${res.status}`);
-      const json = await res.json();
-      if (json.remark && /runtime error|timed out|out of memory/i.test(json.remark) && !(json.elements || []).length) {
-        throw new Error('Overpass: ' + json.remark);
+      if (!res.ok) {
+        // 429 = muitos pedidos, 504 = fila cheia: passa logo; outros erros: evita por mais tempo
+        serverRest.set(url, Date.now() + (res.status === 429 || res.status === 504 ? 15000 : 45000));
+        throw new Error(`${hostOf(url)}: ${res.status === 429 || res.status === 504 ? 'ocupado' : 'erro'} ${res.status}`);
       }
+      const json = await res.json();
+      if (json.remark && /runtime error|timed out|out of memory/i.test(json.remark)) {
+        if ((json.elements || []).length > (partial?.elements.length || 0)) partial = json;
+        throw new Error(`${hostOf(url)}: consulta pesada demais`);
+      }
+      serverRest.delete(url);
       return json;
     } catch (e) {
       if (signal?.aborted) throw e;
-      lastErr = e;
+      if (!e.message?.startsWith(hostOf(url))) {
+        // tempo esgotado ou sem conexão com esse servidor
+        serverRest.set(url, Date.now() + 60000);
+        lastErr = new Error(`${hostOf(url)}: ${/tempo/i.test(e.message || '') ? 'tempo esgotado' : 'sem resposta'}`);
+      } else lastErr = e;
     }
   }
-  throw lastErr || new Error('Overpass indisponível');
+  throw Object.assign(lastErr || new Error('Overpass indisponível'), { partial });
 }
 
 const polyString = (coords) => coords.map((p) => `${p[1].toFixed(5)},${p[0].toFixed(5)}`).join(',');
 
 /** Divide uma linha em pedaços de até n pontos (com 1 ponto de sobreposição). */
-export function chunkLine(coords, n = 350) {
+export function chunkLine(coords, n = 250) {
   const out = [];
   for (let i = 0; i < coords.length - 1; i += n) out.push(coords.slice(i, Math.min(coords.length, i + n + 1)));
   return out;
@@ -49,7 +84,7 @@ export function routeFeaturesQuery(poly, { truck = false } = {}) {
   way["highway"]["hgv"~"^(no|destination)$"](around:20,${P});
 )->.r;
 .r out tags geom;` : '';
-  return `[out:json][timeout:120];
+  return `[out:json][timeout:60];
 (
   node["amenity"="fuel"](around:1200,${P});
   way["amenity"="fuel"](around:1200,${P});
@@ -268,34 +303,111 @@ function dedupe(list, minGap) {
   return out;
 }
 
-const featureCache = new Map();
+const featureCache = new Map(); // só resultados completos
+const pieceCache = new Map(); // pedaços já baixados: tentar de novo busca só o que faltou
 
 /** Usa dados já salvos no aparelho (viagem retomada sem internet). */
 export function primeFeatureCache(routeId, features, truck = false) { if (features) featureCache.set(routeId + (truck ? ':t' : ''), features); }
 
-/** Busca tudo de uma vez ao longo da rota (em pedaços, para rotas longas). */
-export async function fetchRouteFeatures(route, { signal, onProgress, truck = false } = {}) {
+const lineKm = (coords) => { let d = 0; for (let i = 1; i < coords.length; i++) d += haversine(coords[i - 1], coords[i]); return d / 1000; };
+
+function pause(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+    const t = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, ms);
+    const onAbort = () => { clearTimeout(t); reject(signal.reason); };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+/**
+ * Busca tudo ao longo da rota, em pedaços. Para aguentar servidor ocupado:
+ *  - 2 pedaços de cada vez, cada um começando num servidor diferente;
+ *  - o que falhar é dividido ao meio e tentado de novo (com espera), duas vezes;
+ *  - pedaços que chegaram ficam guardados: "Recarregar" busca só o que faltou.
+ * O resultado diz se ficou faltando algo (partial, missingKm).
+ */
+export async function fetchRouteFeatures(route, { signal, onProgress, truck = false, wait = pause } = {}) {
   const ck = route.id + (truck ? ':t' : '');
   if (featureCache.has(ck)) return featureCache.get(ck);
+  const { overpassUrls } = getConfig();
+  const nUrls = Math.max(1, overpassUrls.length);
   const simp = simplify(route.coords, 60);
-  const chunks = chunkLine(simp, 350);
+  const pieces = chunkLine(simp, 250).map((coords, i) => ({ key: `${ck}|${simp.length}|${i}`, coords, w: 1, start: i % nUrls }));
+  const total = pieces.length;
+  let done = 0;
   const elements = [];
-  let failed = 0;
-  for (let i = 0; i < chunks.length; i++) {
-    onProgress?.(i / chunks.length);
+  const errors = [];
+  const tick = (w) => { done += w; onProgress?.(Math.min(0.99, done / total)); };
+
+  const getPiece = async (p) => {
+    if (pieceCache.has(p.key)) return pieceCache.get(p.key);
+    const halves = [pieceCache.get(p.key + 'a'), pieceCache.get(p.key + 'b')];
+    if (halves[0] && halves[1]) return [...halves[0], ...halves[1]];
+    const json = await overpass(routeFeaturesQuery(polyString(p.coords), { truck }), { signal, start: p.start, timeout: 70000 });
+    const els = json.elements || [];
+    pieceCache.set(p.key, els);
+    return els;
+  };
+  const tryPiece = async (p) => {
     try {
-      const json = await overpass(routeFeaturesQuery(polyString(chunks[i]), { truck }), { signal });
-      elements.push(...(json.elements || []));
+      elements.push(...await getPiece(p));
+      tick(p.w);
+      return null;
     } catch (e) {
       if (signal?.aborted) throw e;
-      failed++;
+      errors.push(e.message);
+      return { ...p, partial: e.partial };
     }
+  };
+  const split = (p) => {
+    if (p.coords.length < 8) return [{ ...p, start: p.start + 1 }];
+    const mid = Math.floor(p.coords.length / 2);
+    return [
+      { key: p.key + 'a', coords: p.coords.slice(0, mid + 1), w: p.w / 2, start: p.start + 1 },
+      { key: p.key + 'b', coords: p.coords.slice(mid), w: p.w / 2, start: p.start + 2 },
+    ];
+  };
+
+  onProgress?.(0);
+  // 1ª rodada: 2 pedidos de cada vez
+  let failed = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < pieces.length) {
+      const f = await tryPiece(pieces[next++]);
+      if (f) failed.push(f);
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  // mais 2 rodadas só com o que faltou: pedaços menores e um pouco de espera
+  for (const delay of [2500, 6000]) {
+    if (!failed.length) break;
+    // espera um pouco (e até algum servidor ficar livre, no máximo 20 s)
+    await wait(Math.max(delay, Math.min(20000, msUntilServerFree())), signal);
+    const again = [];
+    for (const p of failed.flatMap(split)) {
+      const f = await tryPiece(p);
+      if (f) again.push(f);
+    }
+    failed = again;
   }
   onProgress?.(1);
-  if (failed === chunks.length) throw new Error('Não foi possível carregar postos e alertas (servidor do OpenStreetMap ocupado). Tente de novo em instantes.');
+
+  // o que veio cortado (consulta pesada demais) ainda ajuda
+  for (const f of failed) if (f.partial?.elements) elements.push(...f.partial.elements);
+  if (done === 0 && !elements.length) {
+    logDiag('overpass', `rota ${Math.round(route.distance / 1000)} km: nada carregou (${[...new Set(errors)].slice(0, 3).join('; ')})`);
+    throw new Error('Não foi possível carregar postos e alertas do mapa (servidor do OpenStreetMap ocupado). Os radares e pedágios da lista oficial (ANTT) continuam no mapa.');
+  }
   const result = processRouteElements(route, elements);
-  result.partial = failed > 0;
-  featureCache.set(ck, result);
+  result.partial = failed.length > 0;
+  result.missingKm = Math.round(failed.reduce((a, f) => a + lineKm(f.coords), 0));
+  if (result.partial) {
+    logDiag('overpass', `rota ${Math.round(route.distance / 1000)} km: faltou ~${result.missingKm} km (${[...new Set(errors)].slice(0, 3).join('; ')})`);
+  } else {
+    featureCache.set(ck, result);
+  }
   return result;
 }
 
@@ -334,17 +446,19 @@ export class SpeedLimitProvider {
     this.loading = null;
     this.intervals = []; // { from, to, limit, inferred }
     this.failures = 0;
+    this.retryAt = 0;
   }
 
   ensure(along) {
     const total = this.route.geomDistance;
     if (this.loading || this.loadedTo >= total || along + this.ahead / 2 < this.loadedTo) return;
-    if (this.failures > 3) return;
+    // servidor ocupado: espera cada vez mais antes de tentar de novo (até 2 min), mas nunca desiste
+    if (this.retryAt && Date.now() < this.retryAt) return;
     const from = Math.max(0, Math.max(this.loadedTo, along) - 200);
     const to = Math.min(total, from + this.ahead);
     this.loading = this.load(from, to)
-      .then(() => { this.loadedTo = to; this.failures = 0; })
-      .catch(() => { this.failures++; })
+      .then(() => { this.loadedTo = to; this.failures = 0; this.retryAt = 0; })
+      .catch(() => { this.failures++; this.retryAt = Date.now() + Math.min(120000, 5000 * 2 ** (this.failures - 1)); })
       .finally(() => { this.loading = null; });
   }
 

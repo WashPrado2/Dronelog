@@ -18,6 +18,7 @@ function getJson(path) {
 export const loadPrfSummary = () => getJson('prf/resumo.json');
 export const loadPrfState = (uf) => getJson(`prf/${uf}.json`);
 export const loadTollPlazas = () => getJson('pedagios.json');
+export const loadRadars = () => getJson('radares.json');
 
 /** O que mais acontece no trecho → o que fazer. */
 export const TIPS = {

@@ -7,6 +7,9 @@ export default function Resumo({ ctx }) {
   const badKm = f ? f.roadSegs.filter((s) => s.kind !== 'obra').reduce((a, s) => a + s.length, 0) / 1000 : null;
   const cities = (ins.cities || []).filter((c, i, arr) => i === 0 || c.along - arr[i - 1].along > 3000);
   const reports = ins.reports || [];
+  // radares e pedágios: lista oficial da ANTT + OpenStreetMap (a ANTT aparece mesmo se o OpenStreetMap falhar)
+  const cams = ins.cameras || f?.cameras;
+  const charged = (ins.tollPlazas || f?.tolls)?.filter((t) => t.charged !== false);
   return (
     <div className="tab-body">
       <div className="stats">
@@ -22,8 +25,8 @@ export default function Resumo({ ctx }) {
       <FeaturesStatus ins={ins} onRetry={ctx.onRetry} />
 
       <div className="counts">
-        <Count icon="📷" n={(ins?.cameras || f?.cameras)?.length} label="radares" onClick={() => ctx.setTab('alertas')} />
-        <Count icon="💰" n={f?.tolls.length} label="pedágios" extra={route.hasToll && f && !f.tolls.length ? '(sim)' : ''} onClick={() => ctx.setTab('alertas')} />
+        <Count icon="📷" n={cams?.length} label="radares" onClick={() => ctx.setTab('alertas')} />
+        <Count icon="💰" n={charged?.length} label="pedágios" extra={route.hasToll && charged && !charged.length ? '(sim)' : ''} onClick={() => ctx.setTab('alertas')} />
         <Count icon="⛰️" n={f?.bumps.length} label="lombadas" onClick={() => ctx.setTab('alertas')} />
         <Count icon="🪨" n={badKm != null ? Math.round(badKm) : undefined} label="km de terra/ruins" onClick={() => ctx.setTab('alertas')} />
         <Count icon="🕳️" n={reports.length} label="alertas da comunidade" onClick={() => ctx.setTab('alertas')} />

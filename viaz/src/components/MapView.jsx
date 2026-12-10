@@ -340,7 +340,15 @@ const MapView = forwardRef(function MapView(
       const p = typeof padding === 'number' ? { top: padding, bottom: padding, left: padding, right: padding } : { ...(padding || visiblePadding(map.getContainer())) };
       const h = map.getContainer().clientHeight;
       const w = map.getContainer().clientWidth;
-      if (p.top + p.bottom > h - 60) { const k = (h - 60) / (p.top + p.bottom); p.top *= k; p.bottom *= k; }
+      // tela baixa (iPhone com a barra do Safari): sobra pouco mapa entre o topo e o painel.
+      // Em vez de espremer a rota numa faixa fininha (o mapa ia parar no mundo inteiro),
+      // garante uma faixa de pelo menos 40% da tela, deixando a rota passar um pouco por trás do topo e do painel.
+      const minBand = Math.min(h - 40, Math.max(160, h * 0.4));
+      const lack = minBand - (h - p.top - p.bottom);
+      if (lack > 0) {
+        p.top = Math.max(16, p.top - lack / 2);
+        p.bottom = Math.max(16, h - p.top - minBand);
+      }
       if (p.left + p.right > w - 60) { const k = (w - 60) / (p.left + p.right); p.left *= k; p.right *= k; }
       map.fitBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]], { padding: p, duration: 800, maxZoom: 15, bearing: 0, pitch: 0 });
     },

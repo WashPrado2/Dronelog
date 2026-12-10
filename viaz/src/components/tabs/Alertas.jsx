@@ -34,21 +34,21 @@ export default function Alertas({ ctx }) {
       <FeaturesStatus ins={ins} onRetry={ctx.onRetry} />
       <Section title="Alertas da comunidade" icon="🕳️" items={ins.reports || []} empty="Nenhum buraco, blitz ou acidente informado neste caminho."
         render={(r) => li(r, `${REPORT_TYPES[r.type]?.icon || ''} ${REPORT_TYPES[r.type]?.label || r.type}`, `${fmtAgo(r.createdAt)}${r.note ? ' · ' + r.note : ''}${r.confirmations ? ` · ${r.confirmations} confirmações` : ''}`)} />
+      <Section title="Radares no seu sentido" icon="📷" items={ins.cameras || f?.cameras} empty="Nenhum radar fixo conhecido neste caminho (lista da ANTT e OpenStreetMap)."
+        render={(c) => li(c, cameraLabel(c).label, [c.name, c.source === 'antt' ? 'lista oficial ANTT' : 'OpenStreetMap'].filter(Boolean).join(' · '))} />
+      <Section title="Pedágios" icon="💰" items={ins.tollPlazas || f?.tolls} empty={ctx.route.hasToll ? 'A rota tem trechos pedagiados, mas as praças não estão marcadas no mapa.' : 'Sem pedágio.'}
+        render={(t) => li(t, t.name, [t.charged === false ? 'não cobra no seu sentido' : '', t.br ? `${t.br} km ${String(t.km).replace('.', ',')}` : '', t.charge ? `Tarifa: ${t.charge}` : '', t.source === 'antt' ? 'lista oficial ANTT' : ''].filter(Boolean).join(' · '))} />
       {f ? (
         <>
-          <Section title="Radares no seu sentido" icon="📷" items={ins.cameras || f.cameras} empty="Nenhum radar fixo conhecido neste caminho (lista da ANTT e OpenStreetMap)."
-            render={(c) => li(c, cameraLabel(c).label, [c.name, c.source === 'antt' ? 'lista oficial ANTT' : 'OpenStreetMap'].filter(Boolean).join(' · '))} />
           <Section title="Trechos de terra, ruins ou em obras" icon="🪨" items={f.roadSegs} empty="Nenhum trecho ruim marcado no mapa."
             render={(s) => li(s, s.label, `${fmtDist(s.length)}${s.name ? ' · ' + s.name : ''}`)} />
-          <Section title="Pedágios" icon="💰" items={f.tolls} empty={ctx.route.hasToll ? 'A rota tem trechos pedagiados, mas as praças não estão marcadas no mapa.' : 'Sem pedágio.'}
-            render={(t) => li(t, t.name, t.charge ? `Tarifa: ${t.charge}` : '')} />
           <Section title="Lombadas e redutores" icon="⛰️" items={f.bumps} empty="Nenhuma lombada marcada." max={5}
             render={(b) => li(b, 'Lombada')} />
           <Section title="Placas de perigo" icon="⚠️" items={f.hazards} empty="Nenhuma." max={5}
             render={(h) => li(h, h.label)} />
         </>
       ) : null}
-      <p className="source">Radares, pedágios, lombadas e trechos ruins: OpenStreetMap (colaborativo — pode estar incompleto). Buracos, blitz e acidentes: informados pelos usuários. Toque em ⚠️ no mapa para informar.</p>
+      <p className="source">Radares e pedágios das rodovias federais concedidas: lista oficial da ANTT. No resto das estradas, e para lombadas e trechos ruins: OpenStreetMap (colaborativo, pode estar incompleto). Buracos, blitz e acidentes: informados pelos usuários. Toque em ⚠️ no mapa para informar.</p>
     </div>
   );
 }
