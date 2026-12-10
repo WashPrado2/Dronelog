@@ -34,8 +34,9 @@ Abra `assets/js/config.js` e preencha:
   que esses dados apareçam no site; eles entram sozinhos no rodapé e na página de políticas.
 - `frete.tabela` — **os valores de frete que vêm preenchidos são de referência**. Troque pelos preços reais
   (veja abaixo) ou ative a cotação real pelo Melhor Envio.
-- Revise **preços**, **prazos** (em dias úteis), **formas de pagamento**, a **faixa de aviso** do topo e os
-  textos de **detalhes e cuidados** do copo — tudo está nesse mesmo arquivo.
+- Revise **preços**, **prazos** (em dias úteis), **formas de pagamento**, a **faixa de aviso** do topo (a de
+  Natal troca sozinha em `avisoTrocaEm` para o texto de `avisoDepois`) e os textos de **detalhes e cuidados**
+  do copo — tudo está nesse mesmo arquivo.
 - Leia `politicas.html`: é um modelo pronto, mas confira se as regras de troca e devolução são as que a loja pratica.
 
 ### Outras opções do `config.js`
@@ -70,9 +71,11 @@ O token da conta fica guardado com segurança na hospedagem, nunca no site. **En
 a cotação falhar por qualquer motivo, o site usa a tabela** — o cliente nunca fica sem frete. A conta é grátis:
 o Melhor Envio só cobra quando a loja compra uma etiqueta.
 
-1. Crie a conta em [melhorenvio.com.br](https://melhorenvio.com.br). No painel, vá em **Gerenciar → Tokens →
-   Novo token**, dê um nome (ex.: `Site Orbeia`), marque **Cotação de fretes** e salve. Copie o token na hora:
-   ele só aparece uma vez.
+1. Crie a conta (grátis) em [melhorenvio.com.br](https://melhorenvio.com.br). No painel, na barra da esquerda,
+   vá em **Integrações → Permissões de Acesso** e clique em **Gerar novo token**. Marque "Li e concordo" →
+   **Avançar**, dê um nome (ex.: `Site Orbeia`) e marque só a permissão de **cotação de frete**
+   (`shipping-calculate`) — é a única que o site usa. Clique em **Gerar token** e depois em **Copiar token**:
+   ele só aparece uma vez (se perder, é só gerar outro e trocar na hospedagem).
 2. Na hospedagem (Cloudflare Pages: **Settings → Variables and Secrets**, ambiente **Production**; Netlify:
    **Project configuration → Environment variables**), crie:
    - `MELHOR_ENVIO_TOKEN` — o token do passo 1 (na Cloudflare, tipo **Secret**)

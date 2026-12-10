@@ -98,12 +98,15 @@
   };
   L.fmtBRL = function (v) { return BRL.format(v); };
 
-  /* Faixa do topo: durante a pausa nos envios (e antes dela), mostra o aviso
-     da pausa, se houver um; depois do último dia, volta à faixa normal */
+  /* Faixa do topo: com os pedidos pausados, a mensagem da pausa; durante a
+     pausa nos envios (e antes dela), o aviso da pausa, se houver um; senão, a
+     faixa normal, que troca sozinha para avisoDepois a partir de avisoTrocaEm */
   function faixaTopo() {
     if (!L.pedidos.abertos) return L.pedidos.mensagem;
+    var hoje = ymd(new Date());
     var p = C.pausa || {};
-    if (p.aviso && p.fim && ymd(new Date()) <= p.fim) return p.aviso;
+    if (p.aviso && p.fim && hoje <= p.fim) return p.aviso;
+    if (C.avisoTrocaEm && hoje >= C.avisoTrocaEm) return C.avisoDepois || '';
     return C.aviso;
   }
 

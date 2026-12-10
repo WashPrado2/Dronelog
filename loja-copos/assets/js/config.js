@@ -159,6 +159,10 @@ LOJA.config = {
 
   // Faixa no topo do site (deixe '' para esconder)
   aviso: 'Encomendas de Natal abertas · Pronta entrega com envio em até 2 dias úteis',
+  // A partir deste dia, a faixa troca sozinha para o texto de avisoDepois
+  // (deixe avisoTrocaEm: '' para não trocar; avisoDepois: '' esconde a faixa)
+  avisoTrocaEm: '2026-12-26',
+  avisoDepois: 'Encomendas abertas · Pronta entrega com envio em até 2 dias úteis',
 
   /* ---------------------------------------------------------------
      PAUSA NOS ENVIOS (viagem, férias, recesso)
