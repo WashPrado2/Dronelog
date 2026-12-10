@@ -5,6 +5,9 @@ import { load } from './lib/storage.js';
 // Podem vir do arquivo .env (VITE_...) ou ser coladas na tela de Ajustes do app.
 
 const env = import.meta.env || {};
+/* global __PROD_URL__ */
+// endereço fixo do site (Vercel), usado nos links compartilhados e para avisar quem abriu um link antigo
+export const PROD_URL = typeof __PROD_URL__ !== 'undefined' ? __PROD_URL__ : '';
 
 const list = (v, def) => (v ? String(v).split(',').map((s) => s.trim()).filter(Boolean) : def);
 
@@ -24,7 +27,7 @@ export const DEFAULTS = {
   // fase de testes: WhatsApp que recebe os relatos dos testadores (só números, com DDI e DDD, ex.: 5567999999999)
   feedbackPhone: env.VITE_FEEDBACK_WHATSAPP || '',
   // endereço público do site (links de acompanhar a viagem enviados de dentro do app Android)
-  publicUrl: (env.VITE_PUBLIC_URL || '').replace(/\/$/, ''),
+  publicUrl: (env.VITE_PUBLIC_URL || PROD_URL || '').replace(/\/$/, ''),
   // app Android da fase de testes (gerado pelo GitHub a cada atualização)
   apkUrl: env.VITE_APK_URL || 'https://github.com/WashPrado2/Dronelog/releases/download/android-teste/VIAZ-teste.apk',
   dataBase: (env.BASE_URL || '/') + 'data/',

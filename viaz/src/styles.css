@@ -583,3 +583,19 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-dire
 
 .wstep p.apk-tip { color: var(--ink); background: var(--brand-soft); border-radius: 12px; padding: 10px 12px; }
 .wstep p.apk-tip .btn { display: block; margin-top: 8px; }
+
+/* voz: teste, dica do iPhone e aviso de voz bloqueada */
+.voice-test { display: grid; gap: 6px; margin: 4px 0 10px; justify-items: start; }
+.voice-tip { display: block; font-size: 12.5px; line-height: 1.35; color: var(--muted); background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+.voice-banner { display: block; width: 100%; text-align: left; font-size: 14px; line-height: 1.3; padding: 10px 14px; border-radius: 14px; background: var(--bg); color: var(--ink); border: 1px solid var(--edge); box-shadow: var(--shadow); }
+.voice-banner b { color: var(--brand); white-space: nowrap; }
+.voice-banner.warn { background: #fff4d6; color: #3d2b00; border-color: #f0c040; }
+:root[data-theme=noite] .voice-banner.warn { background: #3a2c05; color: #ffe7a3; }
+.voice-menu .vm-test { border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; margin-top: 2px; }
+.voice-menu .vm-ico { width: 22px; text-align: center; font-size: 18px; }
+
+/* versão nova chegando / link antigo */
+.update-toast { position: fixed; left: 50%; bottom: calc(24px + var(--safe-bottom, 0px)); transform: translateX(-50%); z-index: 100; background: #0b1b3a; color: #fff; padding: 12px 18px; border-radius: 14px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+.frozen-link { margin-bottom: 8px; line-height: 1.35; }
+.frozen-link small { display: block; margin-top: 4px; }
+.frozen-link .link { font-weight: 700; word-break: break-all; }

@@ -78,12 +78,14 @@ const hhmm = (t) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month:
  * Texto pronto para mandar no WhatsApp.
  * ctx: { kind, text, trip, settings, gps } — só resumos, nada de coordenada exata.
  */
-export function buildReport({ kind = 'Problema', text = '', trip = '', settings = {}, gps = '', withTech = true } = {}) {
+export function buildReport({ kind = 'Problema', text = '', trip = '', settings = {}, gps = '', voice = '', withTech = true } = {}) {
   const lines = [`*VIAZ — ${kind}*`, text.trim() || '(sem descrição)'];
   if (withTech) {
     lines.push('', '— dados técnicos —', `Versão: ${APP_VERSION}`, `Aparelho: ${device()}`);
     if (trip) lines.push(`Rota: ${trip}`);
     if (gps) lines.push(`GPS: ${gps}`);
+    if (typeof location !== 'undefined' && location.host) lines.push(`Endereço: ${location.host}`);
+    if (voice) lines.push(`Voz: ${voice}`);
     const s = settings || {};
     lines.push(`Ajustes: voz ${s.voiceMode || 'tudo'} · tema ${s.theme || 'auto'} · ícone ${s.userIcon || 'padrão'}${s.avoidTolls || s.avoidFerries || s.avoidUnpaved ? ' · evitar ' + [s.avoidTolls && 'pedágio', s.avoidFerries && 'balsa', s.avoidUnpaved && 'terra'].filter(Boolean).join('/') : ''}`);
     const d = getDiag().slice(-12);

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { buildReport, whatsappLink, APP_VERSION } from '../services/diag.js';
+import { voiceInfo } from '../services/voice.js';
 import { getConfig } from '../config.js';
 import { openExternal } from '../lib/native.js';
 
@@ -17,7 +18,7 @@ export default function FeedbackSheet({ onClose, settings, trip, gps }) {
   const [tech, setTech] = useState(true);
   const [copied, setCopied] = useState(false);
   const phone = getConfig().feedbackPhone;
-  const msg = () => buildReport({ kind, text, settings, trip, gps, withTech: tech });
+  const msg = () => buildReport({ kind, text, settings, trip, gps, voice: voiceInfo(), withTech: tech });
   const send = () => { openExternal(whatsappLink(msg(), phone)); };
   const copy = async () => {
     try { await navigator.clipboard.writeText(msg()); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* sem área de transferência */ }

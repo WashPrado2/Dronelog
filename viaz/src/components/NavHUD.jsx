@@ -3,6 +3,8 @@ import { UiIcon } from './UiIcons.jsx';
 import { ManeuverIcon } from './Icons.jsx';
 import { fmtDist, fmtDuration, fmtClock, fmtDayClock, fmtPrice } from '../lib/format.js';
 import { REPORT_TYPES } from '../services/reports.js';
+import { testVoice } from '../services/voice.js';
+import { NavVoiceBanner } from './VoiceHelp.jsx';
 
 const ALERT_ICON = { camera: '📷', bump: '⛰️', toll: '💰', hazard: '⚠️', road: '🪨', danger: '⚠️', weather: '🌧️', plan: '📍', weighbridge: '⚖️', restriction: '⛔', nosignal: '📵', ferry: '⛴️' };
 
@@ -65,6 +67,7 @@ export default function NavHUD({ nav, destTitle, onEnd, onReport, voiceMode = 't
             {active.noDist && active.dist < 300 ? null : <span className="na-dist">{fmtDist(Math.max(0, active.dist))}</span>}
           </div>
         ) : null}
+        <NavVoiceBanner />
       </div>
 
       <div className="nav-side">
@@ -87,6 +90,9 @@ export default function NavHUD({ nav, destTitle, onEnd, onReport, voiceMode = 't
                   <UiIcon name={o.icon} size={22} /><span><b>{o.label}</b><small>{o.sub}</small></span>
                 </button>
               ))}
+              <button className="vm-test" onClick={() => { if (voiceMode === 'mudo') onVoiceMode?.('tudo'); testVoice(); setVoiceMenu(false); }}>
+                <span className="vm-ico">🔊</span><span><b>Testar a voz</b><small>Fala uma frase agora</small></span>
+              </button>
             </div>
           ) : null}
         </div>

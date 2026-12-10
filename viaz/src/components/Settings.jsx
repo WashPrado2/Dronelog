@@ -6,6 +6,7 @@ import { LIVE_SQL } from '../services/share.js';
 import { USER_ICONS, userIconSvg } from './userIcons.js';
 import { vehicleKind } from '../services/truck.js';
 import { APP_VERSION } from '../services/diag.js';
+import { VoiceTestButton } from './VoiceHelp.jsx';
 
 // [chave, nome, fundo, painel, cor principal, explicação]
 const THEMES = [
@@ -73,6 +74,7 @@ export default function Settings({ settings, setSettings, vehicle, setVehicle, o
           </div>
           <small className="muted">{voiceMode === 'tudo' ? 'Curvas, radares, perigos, clima e paradas.' : voiceMode === 'alertas' ? 'Só radares, velocidade, perigos, clima, jornada e paradas. Sem as curvas.' : 'Sem voz e sem bipe. Os avisos continuam aparecendo na tela.'}</small>
         </div>
+        {voiceMode !== 'mudo' ? <VoiceTestButton /> : null}
         <Toggle k="alertCameras" label="Avisar radares (bipe + voz)" />
         <Toggle k="alertBumps" label="Avisar lombadas" />
         <Toggle k="alertReports" label="Avisar buracos, blitz, acidentes (comunidade)" />

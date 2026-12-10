@@ -15,7 +15,11 @@ import './styles.css';
 installDiagnostics();
 installNativeLinks();
 // funciona offline e atualiza sozinho (só no site; o app Android já traz tudo dentro)
-if (!isNative()) import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true })).catch(() => {});
+if (!isNative()) {
+  import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true })).catch(() => {});
+  // fase de testes: pega a versão nova sozinho (o iPhone às vezes segura a antiga)
+  import('./services/update.js').then(({ installAutoUpdate }) => installAutoUpdate()).catch(() => {});
+}
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

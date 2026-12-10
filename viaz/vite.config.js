@@ -11,10 +11,16 @@ function appVersion() {
   return `teste ${d}${sha ? ' · ' + sha.slice(0, 7) : ''}`;
 }
 
+const APP_VERSION = appVersion();
+// endereço fixo do site na Vercel (o que sempre mostra a versão mais nova)
+const PROD_URL = process.env.VERCEL_PROJECT_PRODUCTION_URL ? 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL : '';
+
 export default defineConfig({
-  define: { __APP_VERSION__: JSON.stringify(appVersion()) },
+  define: { __APP_VERSION__: JSON.stringify(APP_VERSION), __PROD_URL__: JSON.stringify(PROD_URL) },
   plugins: [
     react(),
+    // version.json: o app pergunta ao servidor se há versão nova (não entra no cache offline)
+    { name: 'viaz-version', generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version: APP_VERSION }) }); } },
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false,

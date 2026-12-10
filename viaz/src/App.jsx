@@ -40,10 +40,11 @@ import { PotholeDetector, requestMotionPermission, storeDetection, pendingReview
 import { liveEnabled, startLiveTrip, updateLiveTrip } from './services/share.js';
 import FeedbackSheet from './components/FeedbackSheet.jsx';
 import WelcomeSheet, { LocationHelp } from './components/WelcomeSheet.jsx';
-import { onBackButton } from './lib/native.js';
+import { onBackButton, openExternal } from './lib/native.js';
 import { nearestCity } from './services/municipios.js';
 import { addReport, confirmReport, removeReport, sharingEnabled, REPORT_TYPES } from './services/reports.js';
-import { speak, beep, vibrate, unlockAudio, setVoiceMode } from './services/voice.js';
+import { speak, beep, vibrate, unlockAudio, releaseAudio, setVoiceMode } from './services/voice.js';
+import { setUpdateBusy, frozenLinkTarget } from './services/update.js';
 import { buildMapData } from './mapData.js';
 import { DARK_STYLES } from './mapStyles.js';
 import { getConfig } from './config.js';
@@ -179,6 +180,9 @@ export default function App() {
   // voz: 'tudo', 'alertas' (só avisos) ou 'mudo' (quem tinha desligado a voz antes continua sem voz)
   const voiceMode = settings.voiceMode || (settings.voice === false ? 'mudo' : 'tudo');
   useEffect(() => setVoiceMode(voiceMode), [voiceMode]);
+  // não troca de versão no meio da viagem
+  useEffect(() => setUpdateBusy(mode === 'nav'), [mode]);
+  const frozenTo = useMemo(() => frozenLinkTarget(), []);
   useEffect(() => { if (engineRef.current) engineRef.current.settings = { ...engineRef.current.settings, ...settings }; }, [settings]);
 
   // versão antiga tinha 3 combinações de cores e mapas claro/noturno separados: agora é Dia, Noite ou automático
@@ -704,6 +708,7 @@ export default function App() {
   }, [geo.pos, mode, onPosition]);
 
   const endNav = () => {
+    releaseAudio();
     const wasSim = !!simRef.current;
     const arrived = !!nav?.arrived || (nav && nav.remaining < 500);
     simRef.current?.stop();
@@ -975,6 +980,13 @@ export default function App() {
 
       {mode !== 'nav' && (
         <div className="top">
+          {mode === 'explore' && frozenTo ? (
+            <div className="note warn frozen-link">
+              <b>Este link é de uma versão antiga do VIAZ e não recebe as correções.</b> Use sempre o link oficial:
+              {' '}<button className="link" onClick={() => openExternal(frozenTo)}>{frozenTo.replace('https://', '')}</button>
+              <small>No iPhone: abra o link oficial no Safari, apague o ícone antigo do VIAZ e adicione de novo à Tela de Início.</small>
+            </div>
+          ) : null}
           {mode === 'explore' && !plannerOpen ? (
             <div className="search-card">
               <PlaceInput placeholder="Para onde vamos?" icon={<LogoMark size={30} />} value={dest} near={myCoord} recents={recents} onSelect={chooseDest} />
