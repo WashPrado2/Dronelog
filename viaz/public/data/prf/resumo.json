@@ -1,0 +1,43 @@
+{
+ "fonte": "PRF — Dados abertos, acidentes agrupados por ocorrência",
+ "periodo": {
+  "inicio": "2024-01-01",
+  "fim": "2026-10-31"
+ },
+ "acidentes": 206943,
+ "mortos": 17342,
+ "kmComRegistro": 37758,
+ "upsPorKm": 22.9,
+ "limiteTrecho": 250,
+ "trechos": 1288,
+ "ufs": [
+  "AC",
+  "AL",
+  "AM",
+  "AP",
+  "BA",
+  "CE",
+  "DF",
+  "ES",
+  "GO",
+  "MA",
+  "MG",
+  "MS",
+  "MT",
+  "PA",
+  "PB",
+  "PE",
+  "PI",
+  "PR",
+  "RJ",
+  "RN",
+  "RO",
+  "RR",
+  "RS",
+  "SC",
+  "SE",
+  "SP",
+  "TO"
+ ],
+ "geradoEm": "2026-12-09T22:20:44.299Z"
+}

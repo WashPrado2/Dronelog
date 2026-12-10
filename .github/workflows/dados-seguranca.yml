@@ -1,0 +1,36 @@
+# Atualiza todo mês os dados de segurança usados pelo app VIAZ:
+# acidentes nas rodovias federais (PRF, últimos 3 anos) e praças de pedágio (ANTT).
+# Também pode ser rodado na mão: aba "Actions" → "Atualizar dados de segurança" → "Run workflow".
+name: Atualizar dados de segurança
+
+on:
+  schedule:
+    - cron: '41 14 9 * *' # dia 9 de cada mês, ~11h40 (Brasília)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: viaz
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/atualizar-seguranca.mjs
+      - name: Salvar se mudou
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data/prf public/data/pedagios.json
+          if git diff --cached --quiet; then
+            echo "Sem mudanças."
+          else
+            git commit -m "Atualiza dados de segurança (PRF e ANTT)"
+            git push
+          fi

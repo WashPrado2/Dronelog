@@ -1,9 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "cd estradeiro && npm ci",
-  "buildCommand": "cd estradeiro && npm run build",
-  "outputDirectory": "estradeiro/dist",
+  "installCommand": "cd viaz && npm ci",
+  "buildCommand": "cd viaz && npm run build",
+  "outputDirectory": "viaz/dist",
   "headers": [
     { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
   ]
