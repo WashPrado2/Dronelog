@@ -235,8 +235,9 @@ As funções de pagamento e frete usam a cota grátis de 100 mil chamadas por di
 Diferente do plano grátis da Netlify, que **pausa o site inteiro** quando os créditos do mês acabam.
 
 1. Crie a conta em [dash.cloudflare.com](https://dash.cloudflare.com/sign-up) (não pede cartão).
-2. **Workers & Pages → Create application →** no pé da página, o link para **Pages** (**Get started** ou
-   **Continue to Pages**) **→ Import an existing Git repository →** conecte o GitHub e escolha o repositório.
+2. Abra **https://dash.cloudflare.com/?to=/:account/workers-and-pages/create/pages** (no painel novo, o botão
+   **Create application** só mostra opções de *Worker*, que não servem para este site) **→ Import an existing
+   Git repository →** conecte o GitHub e escolha o repositório.
 3. Em **Set up builds and deployments**:
    - **Project name:** o endereço do site, ex.: `orbeiapersonalizados` → `https://orbeiapersonalizados.pages.dev`
    - **Production branch:** a branch onde o site está salvo
