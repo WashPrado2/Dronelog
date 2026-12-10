@@ -8,6 +8,7 @@ import { bearing, haversine } from '../lib/geo.js';
 export function useGeolocation(autoStart = false) {
   const [pos, setPos] = useState(null);
   const [error, setError] = useState(null);
+  const [denied, setDenied] = useState(false);
   const watch = useRef(null);
   const last = useRef(null);
 
@@ -39,8 +40,14 @@ export function useGeolocation(autoStart = false) {
         last.current = next;
         setPos(next);
         setError(null);
+        setDenied(false);
       },
-      (e) => setError(e.code === 1 ? 'Permita o acesso à localização para usar o GPS.' : 'Não foi possível obter sua localização.'),
+      (e) => {
+        setError(e.code === 1 ? 'Permita o acesso à localização para usar o GPS.' : 'Não foi possível obter sua localização.');
+        setDenied(e.code === 1);
+        // negado: libera para tentar de novo depois que a pessoa mudar a permissão
+        if (e.code === 1 && watch.current != null) { navigator.geolocation.clearWatch(watch.current); watch.current = null; }
+      },
       { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 },
     );
   };
@@ -54,7 +61,7 @@ export function useGeolocation(autoStart = false) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return { pos, error, start };
+  return { pos, error, denied, start };
 }
 
 /** Mantém a tela acesa durante a navegação. */

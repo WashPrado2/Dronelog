@@ -21,6 +21,8 @@ export const DEFAULTS = {
   tomtomKey: env.VITE_TOMTOM_KEY || '',
   supabaseUrl: env.VITE_SUPABASE_URL || '',
   supabaseKey: env.VITE_SUPABASE_ANON_KEY || '',
+  // fase de testes: WhatsApp que recebe os relatos dos testadores (só números, com DDI e DDD, ex.: 5567999999999)
+  feedbackPhone: env.VITE_FEEDBACK_WHATSAPP || '',
   dataBase: (env.BASE_URL || '/') + 'data/',
 };
 

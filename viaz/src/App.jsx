@@ -38,6 +38,8 @@ import { routeWeather, weatherWarnings, weatherHere } from './services/weather.j
 import { tilesForRoute, downloadTiles, vectorTemplate, saveTrip, loadTrip, clearTrip, likelyNoSignal, recordNoSignal, knownNoSignal } from './services/offline.js';
 import { PotholeDetector, requestMotionPermission, storeDetection, pendingReview, setDetectionStatus, storeRough, loadRough } from './services/potholes.js';
 import { liveEnabled, startLiveTrip, updateLiveTrip } from './services/share.js';
+import FeedbackSheet from './components/FeedbackSheet.jsx';
+import WelcomeSheet, { LocationHelp } from './components/WelcomeSheet.jsx';
 import { nearestCity } from './services/municipios.js';
 import { addReport, confirmReport, removeReport, sharingEnabled, REPORT_TYPES } from './services/reports.js';
 import { speak, beep, vibrate, unlockAudio, setVoiceMode } from './services/voice.js';
@@ -49,7 +51,7 @@ const DEFAULT_SETTINGS = {
   theme: 'auto', themeV: 2, homeCollapsed: false, mapStyle: 'mapa', tolerance: 7, alertCameras: true, alertBumps: true, alertReports: true,
   alertRoad: true, alertTolls: true, avoidTolls: false, avoidFerries: false, avoidUnpaved: false, showTraffic: false,
   tomtomKey: '', supabaseUrl: '', supabaseKey: '', show: {},
-  alertDanger: true, alertWeather: true, alertPlan: true, alertFatigue: true, potholeAuto: true, sosName: '', sosPhone: '',
+  alertDanger: true, alertWeather: true, alertPlan: true, alertFatigue: true, potholeAuto: false, sosName: '', sosPhone: '',
 };
 
 // 4 abas (antes eram 8): o que importa na viagem fica junto
@@ -992,7 +994,7 @@ export default function App() {
           )}
           {busy ? <div className="busy"><span className="spinner small" /> {busy}</div> : null}
           {error ? <div className="note error">{error}</div> : null}
-          {geo.error && !origin ? <div className="note warn">{geo.error}</div> : null}
+          {geo.error && !origin ? <div className="note warn">{geo.error}{geo.denied ? <LocationHelp /> : null}</div> : null}
         </div>
       )}
 
@@ -1019,7 +1021,8 @@ export default function App() {
               </div>
             ) : null}
             <HomePanel db={db} anp={anp} coord={myCoord} fuel={fuel} recents={recents} onPick={chooseDest} weather={wxHere?.data}
-              collapsed={!!settings.homeCollapsed} onToggle={() => setSettings({ ...settings, homeCollapsed: !settings.homeCollapsed })} />
+              collapsed={!!settings.homeCollapsed} onToggle={() => setSettings({ ...settings, homeCollapsed: !settings.homeCollapsed })}
+              onFeedback={() => setModal('feedback')} />
           </div>
         );
       })()}
@@ -1064,7 +1067,17 @@ export default function App() {
         />
       )}
 
-      {modal === 'settings' && <Settings settings={settings} setSettings={setSettings} vehicle={vehicle} setVehicle={setVehicle} onClose={() => setModal(null)} anp={anp} onTestSensor={() => setModal('sensor')} />}
+      {modal === 'settings' && <Settings settings={settings} setSettings={setSettings} vehicle={vehicle} setVehicle={setVehicle} onClose={() => setModal(null)} anp={anp} onTestSensor={() => setModal('sensor')}
+        onFeedback={() => setModal('feedback')} onWelcome={() => setModal('welcome')} />}
+      {modal === 'feedback' && (
+        <FeedbackSheet onClose={() => setModal(null)} settings={settings}
+          trip={dest ? `${origin?.title || 'Sua localização'} → ${dest.title}${sel ? ` · ${Math.round(sel.distance / 1000)} km · ${sel.provider || 'osrm'}` : ''}${mode === 'nav' ? (simRef.current ? ' · simulando' : ' · navegando') : ''}` : ''}
+          gps={geo.denied ? 'localização bloqueada' : geo.pos ? `precisão ±${Math.round(geo.pos.accuracy ?? 0)} m${geo.pos.speedDerived ? ' · velocidade calculada' : ''}` : geo.error || 'sem posição ainda'} />
+      )}
+      {(modal === 'welcome' || (!settings.welcomeSeen && !modal && mode === 'explore' && !dest)) && (
+        <WelcomeSheet geo={geo} onClose={() => { setSettings((st) => ({ ...st, welcomeSeen: true })); setModal(null); }}
+          onFeedback={() => { setSettings((st) => ({ ...st, welcomeSeen: true })); setModal('feedback'); }} />
+      )}
       {modal === 'sensor' && <SensorTest onClose={() => setModal(null)} />}
       {(modal === 'sos' || modal === 'share') && (
         <SosSheet onClose={() => setModal(null)} startWithShare={modal === 'share'}

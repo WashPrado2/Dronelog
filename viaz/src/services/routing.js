@@ -73,7 +73,7 @@ async function osrmRequest(points, { alternatives = 0, signal } = {}) {
     alternatives: alternatives ? String(alternatives) : 'false',
   });
   const url = `${osrmUrl}/route/v1/driving/${points.map(fmtCoord).join(';')}?${params}`;
-  const json = await fetchJson(url, { signal, timeout: 30000, retries: 1 });
+  const json = await fetchJson(url, { signal, timeout: 20000, retries: 1 });
   if (json.code !== 'Ok') {
     const msg = json.code === 'NoRoute' ? 'Não encontramos um caminho de carro entre esses pontos.' : `Roteador respondeu: ${json.message || json.code}`;
     throw new Error(msg);
@@ -397,7 +397,7 @@ async function valhallaRequest(points, { avoidTolls, avoidFerries, avoidUnpaved,
 
 async function valhallaRoutes({ origin, destination: dest, waypoints = [], avoidTolls, avoidFerries, avoidUnpaved, signal, single }, onProgress) {
   const pts = [origin, ...waypoints, dest];
-  onProgress?.('Calculando rotas que evitam o que você pediu…');
+  if (avoidTolls || avoidFerries || avoidUnpaved) onProgress?.('Calculando rotas que evitam o que você pediu…');
   const opts = { avoidTolls, avoidFerries, avoidUnpaved, alternates: waypoints.length || single ? 0 : 2, signal };
   let trips, relaxed = false;
   try {
@@ -472,7 +472,24 @@ export async function calculateRoutes(opts, onProgress) {
     }
   }
   if (!routes.length) {
-    routes = await osrmRoutes(opts, onProgress);
+    try {
+      routes = await osrmRoutes(opts, onProgress);
+    } catch (e) {
+      if (opts.signal?.aborted) throw e;
+      console.warn('OSRM indisponível:', e?.message || e);
+      // plano B: o outro servidor de rotas (se ainda não foi tentado)
+      if (!avoiding) {
+        onProgress?.('O servidor de rotas não respondeu. Tentando outro…');
+        try {
+          routes = await valhallaRoutes({ ...opts, avoidTolls: false, avoidFerries: false, avoidUnpaved: false }, onProgress);
+        } catch (e2) {
+          if (opts.signal?.aborted) throw e2;
+          console.warn('Valhalla indisponível:', e2?.message || e2);
+        }
+      }
+      if (!routes.length) throw new Error('Não consegui calcular a rota agora: os servidores de rota não responderam. Confira a internet e tente de novo em instantes.');
+      return labelRoutes(routes);
+    }
     // sem o roteador que evita: prefere as alternativas que não passam pelo que foi pedido
     if (avoiding) {
       const ok = routes.filter((r) => !avoidCheck(r, opts).length);

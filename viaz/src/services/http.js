@@ -1,4 +1,5 @@
 // fetch com tempo limite, cancelamento e novas tentativas.
+import { logDiag } from './diag.js';
 
 export class HttpError extends Error {
   constructor(message, status) {
@@ -36,10 +37,16 @@ export async function fetchJson(url, { timeout = 20000, retries = 1, signal, ...
       }
       return await res.json();
     } catch (e) {
-      if (signal?.aborted || e.fatal) throw e;
+      if (signal?.aborted) throw e;
+      if (e.fatal) { logDiag('rede', `${hostOf(url)}: ${e.message}`); throw e; }
       lastErr = e;
       if (attempt < retries) await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
     }
   }
+  logDiag('rede', `${hostOf(url)}: ${lastErr?.message || 'falhou'}`);
   throw lastErr;
+}
+
+function hostOf(url) {
+  try { return new URL(url).host; } catch { return 'servidor'; }
 }

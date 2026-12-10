@@ -39,6 +39,19 @@ Funciona no navegador do celular e pode ser **instalado como aplicativo** (PWA),
 
 ---
 
+## Fase de testes com amigos
+
+- **Guia de boas-vindas** na primeira vez que a pessoa abre o app: liberar a localização (com o passo a passo do iPhone e do Android
+  se ela negar sem querer), instalar na tela inicial, testar com **Simular** e o que observar na estrada. Volta em **Ajustes → Ver o guia de novo**.
+- **🧪 Contar um problema ou ideia** (na tela inicial e em Ajustes): a pessoa escreve o que aconteceu e o app abre o **WhatsApp**
+  com a mensagem pronta, já com a versão, o modelo do celular, a rota e os últimos erros registrados (sem a localização exata).
+  - Para os relatos irem direto para você: na Vercel, *Settings → Environment Variables*, crie `VITE_FEEDBACK_WHATSAPP`
+    com o seu número só com dígitos (ex.: `5567999999999`) e faça um novo deploy. Sem isso, o WhatsApp pede para a pessoa escolher o contato ou o grupo.
+- **Versão** aparece em Ajustes (data do build e código do commit), para saber se a pessoa está com a versão nova.
+- **Se uma tela travar**, aparece “Ops! O VIAZ travou” com **Recarregar** e **Contar o que aconteceu**, em vez da tela branca.
+- **Se o servidor de rotas cair**, o app tenta sozinho o segundo servidor (Valhalla).
+- O **detector automático de buracos** vem desligado (está em teste); quem quiser liga em Ajustes.
+
 ## Como testar na rua
 
 1. Escolha o destino. A aba **Viagem** abre com o roteiro. Toque em **qui 05:00** (ou no horário que quiser) para ver as paradas mudarem.

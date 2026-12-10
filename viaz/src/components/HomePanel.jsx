@@ -14,7 +14,7 @@ function greeting() {
 }
 
 /** Painel da tela inicial: preço do combustível na cidade onde você está e destinos recentes. */
-export default function HomePanel({ db, anp, coord, fuel, recents, onPick, collapsed, onToggle, weather, onSos }) {
+export default function HomePanel({ db, anp, coord, fuel, recents, onPick, collapsed, onToggle, weather, onSos, onFeedback }) {
   const city = useMemo(() => (db && coord ? nearestCity(db, coord, 60) : null), [db, coord?.[0]?.toFixed(2), coord?.[1]?.toFixed(2)]);
   const prices = useMemo(() => {
     if (!anp) return null;
@@ -92,6 +92,12 @@ export default function HomePanel({ db, anp, coord, fuel, recents, onPick, colla
             </button>
           ))}
         </div>
+      ) : null}
+
+      {onFeedback ? (
+        <button className="fb-cta" onClick={onFeedback}>
+          <span>🧪</span><span><b>Versão de teste.</b> Contar um problema ou ideia</span><UiIcon name="chevronRight" size={16} />
+        </button>
       ) : null}
     </section>
   );

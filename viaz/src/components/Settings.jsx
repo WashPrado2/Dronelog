@@ -5,6 +5,7 @@ import { SUPABASE_SQL } from '../services/reports.js';
 import { LIVE_SQL } from '../services/share.js';
 import { USER_ICONS, userIconSvg } from './userIcons.js';
 import { vehicleKind } from '../services/truck.js';
+import { APP_VERSION } from '../services/diag.js';
 
 // [chave, nome, fundo, painel, cor principal, explicação]
 const THEMES = [
@@ -14,7 +15,7 @@ const THEMES = [
 ];
 const PICK_STYLES = ['mapa', 'satelite', 'hibrido', 'relevo'];
 
-export default function Settings({ settings, setSettings, vehicle, setVehicle, onClose, anp, onTestSensor }) {
+export default function Settings({ settings, setSettings, vehicle, setVehicle, onClose, anp, onTestSensor, onFeedback, onWelcome }) {
   const set = (patch) => setSettings({ ...settings, ...patch });
   const voiceMode = settings.voiceMode || (settings.voice === false ? 'mudo' : 'tudo');
   // sem escolha feita: caminhoneiro já vê o caminhão, os demais a seta
@@ -27,6 +28,15 @@ export default function Settings({ settings, setSettings, vehicle, setVehicle, o
     <div className="sheet-modal" onClick={onClose}>
       <div className="modal-card tall" onClick={(e) => e.stopPropagation()}>
         <div className="row between"><h3>Ajustes</h3><button className="x" onClick={onClose}>✕</button></div>
+
+        <div className="test-box">
+          <b>🧪 Fase de testes</b>
+          <small>Versão {APP_VERSION}</small>
+          <div className="row gap wrap">
+            <button className="btn primary small" onClick={onFeedback}>Contar um problema ou ideia</button>
+            <button className="btn ghost small" onClick={onWelcome}>Ver o guia de novo</button>
+          </div>
+        </div>
 
         <h4>🎨 Cores do app</h4>
         <div className="theme-grid">
@@ -77,7 +87,7 @@ export default function Settings({ settings, setSettings, vehicle, setVehicle, o
 
         <h4>🕳️ Detector automático de buracos</h4>
         <p className="muted small">Com o celular <b>preso no suporte</b>, o VIAZ sente os buracos pelo acelerômetro. Para não errar, ele ignora o celular solto ou na mão, toques na tela, velocidades abaixo de 20 km/h, pancadas laterais e lombadas conhecidas. No fim da viagem você confirma o que era buraco.</p>
-        <Toggle k="potholeAuto" label="Detectar buracos automaticamente durante a navegação" />
+        <Toggle k="potholeAuto" label="Detectar buracos automaticamente durante a navegação (em teste)" />
         {settings.potholeAuto ? <button className="btn ghost small" onClick={onTestSensor}>Testar o sensor agora</button> : null}
 
         <h4>🆘 Contato de emergência</h4>
