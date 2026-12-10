@@ -5,6 +5,7 @@
 import { getConfig } from '../config.js';
 import { fetchJson } from './http.js';
 import { fmtDayClock } from '../lib/format.js';
+import { isNative, openExternal } from '../lib/native.js';
 
 export const EMERGENCY = [
   { n: '191', label: 'PRF', sub: 'Polícia Rodoviária Federal (rodovias federais)' },
@@ -37,12 +38,15 @@ export function sosText({ coord, road, note }) {
 
 /** Abre o compartilhamento do celular; sem ele, abre o WhatsApp. */
 export async function shareText(text, phone = '') {
+  if (!phone && isNative()) {
+    try { const { Share } = await import('@capacitor/share'); await Share.share({ text }); return 'ok'; } catch (e) { if (/cancel/i.test(e?.message || '')) return 'cancelado'; }
+  }
   if (!phone && navigator.share) {
     try { await navigator.share({ text }); return 'ok'; } catch (e) { if (e?.name === 'AbortError') return 'cancelado'; }
   }
   const digits = String(phone || '').replace(/\D/g, '');
   const num = digits ? (digits.length <= 11 ? '55' + digits : digits) : '';
-  window.open(`https://wa.me/${num}?text=${encodeURIComponent(text)}`, '_blank');
+  openExternal(`https://wa.me/${num}?text=${encodeURIComponent(text)}`);
   return 'whatsapp';
 }
 
@@ -50,7 +54,9 @@ export const smsLink = (phone, text) => `sms:${String(phone || '').replace(/[^\d
 
 // ---------------------------------------------------------------- viagem ao vivo (Supabase, opcional)
 
-export const liveEnabled = () => { const c = getConfig(); return !!(c.supabaseUrl && c.supabaseKey); };
+// no app Android o link precisa do endereço público do site (VITE_PUBLIC_URL)
+const siteUrl = () => getConfig().publicUrl || (isNative() ? '' : location.origin);
+export const liveEnabled = () => { const c = getConfig(); return !!(c.supabaseUrl && c.supabaseKey && siteUrl()); };
 const headers = (key = getConfig().supabaseKey) => ({ apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' });
 
 // quem recebe o link não tem o Supabase configurado no celular: o endereço e a chave pública vão no próprio link
@@ -74,7 +80,7 @@ export async function startLiveTrip({ dest, destCoord, eta }) {
     body: JSON.stringify({ p_codigo: codigo, p_chave: chave, p_destino: dest || null, p_dest_lat: destCoord?.[1] ?? null, p_dest_lon: destCoord?.[0] ?? null, p_chegada: eta ? new Date(eta).toISOString() : null }),
     timeout: 10000, retries: 1,
   });
-  return { codigo, chave, url: `${location.origin}/?acompanhar=${codigo}&sb=${b64(JSON.stringify([supabaseUrl, supabaseKey]))}` };
+  return { codigo, chave, url: `${siteUrl()}/?acompanhar=${codigo}&sb=${b64(JSON.stringify([supabaseUrl, supabaseKey]))}` };
 }
 
 export async function updateLiveTrip(live, { coord = null, speedKmh = null, eta = null, arrived = false }) {

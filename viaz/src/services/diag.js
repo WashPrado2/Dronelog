@@ -1,6 +1,7 @@
 // Diagnóstico para a fase de testes: guarda no aparelho os últimos erros e falhas de serviço
 // (sem localização exata) e monta o texto do "Relatar problema".
 import { load, save } from '../lib/storage.js';
+import { isNative } from '../lib/native.js';
 
 /* global __APP_VERSION__ */
 export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
@@ -65,6 +66,7 @@ function device() {
     : /Android/.test(ua) ? 'Android ' + ((ua.match(/Android ([\d.]+)/) || [])[1] || '') : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : 'outro';
   const browser = /CriOS|Chrome\//.test(ua) && !/Edg|SamsungBrowser/.test(ua) ? 'Chrome' : /SamsungBrowser/.test(ua) ? 'Samsung Internet'
     : /Edg/.test(ua) ? 'Edge' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Safari/.test(ua) ? 'Safari' : 'navegador';
+  if (isNative()) return `${os} · app Android${typeof window !== 'undefined' ? ` · tela ${window.innerWidth}×${window.innerHeight}` : ''}`;
   const installedApp = typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone);
   const tela = typeof window !== 'undefined' ? ` · tela ${window.innerWidth}×${window.innerHeight}` : '';
   return `${os} · ${browser}${installedApp ? ' · instalado' : ' · no navegador'}${tela}`;

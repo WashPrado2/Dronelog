@@ -1,9 +1,22 @@
 import { useEffect, useState } from 'react';
 import { canPromptInstall, onInstallChange, promptInstall, isStandalone, platform, iphoneNotSafari } from '../services/install.js';
+import { isNative, openExternal } from '../lib/native.js';
+import { getConfig } from '../config.js';
 
 /** Como liberar a localização, conforme o celular. */
-export function LocationHelp() {
+export function LocationHelp({ onOpenSettings }) {
   const p = platform();
+  if (isNative()) {
+    return (
+      <div className="loc-help">
+        <ol>
+          <li>Toque em <b>Abrir configurações</b> → <b>Permissões</b> → <b>Localização</b> → <b>Permitir durante o uso do app</b> e ligue <b>Usar local exato</b>.</li>
+          <li>Volte ao VIAZ e toque de novo em <b>Permitir localização</b>.</li>
+        </ol>
+        {onOpenSettings ? <button className="btn ghost small" onClick={onOpenSettings}>Abrir configurações</button> : null}
+      </div>
+    );
+  }
   return (
     <div className="loc-help">
       {p === 'iphone' ? (
@@ -28,6 +41,7 @@ export default function WelcomeSheet({ onClose, geo, onFeedback }) {
   const [, force] = useState(0);
   useEffect(() => onInstallChange(() => force((n) => n + 1)), []);
   const p = platform();
+  const app = isNative();
   const installed = isStandalone();
   const locOk = !!geo?.pos;
   return (
@@ -45,20 +59,24 @@ export default function WelcomeSheet({ onClose, geo, onFeedback }) {
           <span className="wnum">{locOk ? '✓' : '1'}</span>
           <div>
             <b>Permita a localização</b>
-            <p>É o GPS do app. Ele só usa enquanto o VIAZ está aberto.</p>
+            <p>{app ? 'É o GPS do app. Durante a navegação ele continua com a tela bloqueada (aparece “VIAZ navegando” nas notificações; permita as notificações também).' : 'É o GPS do app. Ele só usa enquanto o VIAZ está aberto.'}</p>
             {locOk ? <p className="ok">Localização ligada.</p> : (
               <button className="btn primary small" onClick={() => geo?.start()}>Permitir localização</button>
             )}
-            {geo?.denied ? <><p className="warn-t">O celular bloqueou a localização. Para liberar:</p><LocationHelp /></> : null}
+            {geo?.denied ? <><p className="warn-t">O celular bloqueou a localização. Para liberar:</p><LocationHelp onOpenSettings={geo.openSettings} /></> : null}
           </div>
         </div>
 
         <div className={'wstep' + (installed ? ' done' : '')}>
           <span className="wnum">{installed ? '✓' : '2'}</span>
           <div>
-            <b>Coloque o VIAZ na tela inicial</b>
-            <p>Fica com ícone, abre em tela cheia e funciona melhor na estrada.</p>
-            {installed ? <p className="ok">Já está instalado.</p>
+            <b>{app ? 'App instalado' : 'Coloque o VIAZ na tela inicial'}</b>
+            {app ? null : <p>Fica com ícone, abre em tela cheia e funciona melhor na estrada.</p>}
+            {p === 'android' && !app ? (
+              <p className="apk-tip">📲 <b>Melhor ainda:</b> instale o <b>app Android</b>, que continua guiando com a tela bloqueada.{' '}
+                <button className="btn primary small" onClick={() => openExternal(getConfig().apkUrl)}>Baixar o app Android</button></p>
+            ) : null}
+            {installed ? <p className="ok">{app ? 'Você está usando o app Android.' : 'Já está instalado.'}</p>
               : canPromptInstall() ? <button className="btn primary small" onClick={() => promptInstall()}>Instalar o VIAZ</button>
               : p === 'iphone' ? (
                 iphoneNotSafari()
@@ -84,7 +102,9 @@ export default function WelcomeSheet({ onClose, geo, onFeedback }) {
           <span className="wnum">4</span>
           <div>
             <b>Na estrada</b>
-            <p>Celular <b>preso no suporte</b>, no carregador e com o VIAZ aberto na tela (com a tela apagada o celular pode pausar o GPS). Repare se o radar foi avisado na hora certa e se o tempo de chegada bateu.</p>
+            <p>Celular <b>preso no suporte</b> e no carregador.{' '}
+              {app ? 'Pode bloquear a tela: a voz e os alertas continuam.' : 'Deixe o VIAZ aberto na tela (com a tela apagada o navegador pode pausar o GPS).'}
+              {' '}Repare se o radar foi avisado na hora certa e se o tempo de chegada bateu.</p>
           </div>
         </div>
 

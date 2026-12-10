@@ -17,6 +17,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false,
       includeAssets: ['favicon-64.png', 'apple-touch-icon.png', 'logo-mark.png'],
       manifest: {
         name: 'VIAZ — seu copiloto de estrada',

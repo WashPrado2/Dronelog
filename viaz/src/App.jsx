@@ -92,7 +92,8 @@ export default function App() {
   const [manualPrices, setManualPrices] = usePersist('manualPrices', {});
   const [recents, setRecents] = usePersist('recents', []);
   const [copilot, setCopilot] = usePersist('copilot', {});
-  const geo = useGeolocation(true);
+  const [mode, setMode] = useState('explore'); // explore | routes | nav
+  const geo = useGeolocation(true, { background: mode === 'nav' });
   const { db, anp, anpMissing } = useBaseData();
 
   const [origin, setOrigin] = useState(null); // null = minha localização
@@ -100,7 +101,6 @@ export default function App() {
   const [stops, setStops] = useState([]);
   const [routes, setRoutes] = useState([]);
   const [selId, setSelId] = useState(null);
-  const [mode, setMode] = useState('explore'); // explore | routes | nav
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [tab, setTab] = useState('viagem');
@@ -994,7 +994,7 @@ export default function App() {
           )}
           {busy ? <div className="busy"><span className="spinner small" /> {busy}</div> : null}
           {error ? <div className="note error">{error}</div> : null}
-          {geo.error && !origin ? <div className="note warn">{geo.error}{geo.denied ? <LocationHelp /> : null}</div> : null}
+          {geo.error && !origin ? <div className="note warn">{geo.error}{geo.denied ? <LocationHelp onOpenSettings={geo.openSettings} /> : null}</div> : null}
         </div>
       )}
 

@@ -23,6 +23,10 @@ export const DEFAULTS = {
   supabaseKey: env.VITE_SUPABASE_ANON_KEY || '',
   // fase de testes: WhatsApp que recebe os relatos dos testadores (só números, com DDI e DDD, ex.: 5567999999999)
   feedbackPhone: env.VITE_FEEDBACK_WHATSAPP || '',
+  // endereço público do site (links de acompanhar a viagem enviados de dentro do app Android)
+  publicUrl: (env.VITE_PUBLIC_URL || '').replace(/\/$/, ''),
+  // app Android da fase de testes (gerado pelo GitHub a cada atualização)
+  apkUrl: env.VITE_APK_URL || 'https://github.com/WashPrado2/Dronelog/releases/download/android-teste/VIAZ-teste.apk',
   dataBase: (env.BASE_URL || '/') + 'data/',
 };
 

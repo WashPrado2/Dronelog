@@ -52,6 +52,18 @@ Funciona no navegador do celular e pode ser **instalado como aplicativo** (PWA),
 - **Se o servidor de rotas cair**, o app tenta sozinho o segundo servidor (Valhalla).
 - O **detector automático de buracos** vem desligado (está em teste); quem quiser liga em Ajustes.
 
+## App Android (funciona com a tela bloqueada)
+
+Além do site, o VIAZ tem um **app Android** para a fase de testes. A diferença: com a tela bloqueada ele continua com o GPS,
+a voz e os alertas (aparece “VIAZ navegando” nas notificações), como o Waze e o Google Maps.
+
+- **Baixar:** <https://github.com/WashPrado2/Dronelog/releases/download/android-teste/VIAZ-teste.apk>
+  (abra no celular Android, toque no arquivo e permita instalar desta fonte). As novas versões instalam por cima.
+- O GitHub gera o app sozinho, de graça, a cada atualização na branch `main` (`.github/workflows/android.yml`).
+- Por dentro é o mesmo VIAZ do site (Capacitor), com o GPS em segundo plano, a voz do próprio celular e a tela sempre acesa durante a navegação.
+- A chave de assinatura `android/app/viaz-teste.keystore` é **só para os testes**. Para a Play Store, gere uma chave nova e guarde fora do GitHub.
+- iPhone: precisa da conta de desenvolvedor da Apple (US$ 99 por ano). Até lá, quem tem iPhone usa o site com a tela ligada.
+
 ## Como testar na rua
 
 1. Escolha o destino. A aba **Viagem** abre com o roteiro. Toque em **qui 05:00** (ou no horário que quiser) para ver as paradas mudarem.

@@ -1,4 +1,6 @@
 // Voz em português, bipes de alerta (estilo detector de radar) e vibração.
+// No app Android a voz é a do próprio celular (plugin), que continua falando com a tela bloqueada.
+import { isNative } from '../lib/native.js';
 
 // modo da voz: 'tudo' (instruções + alertas), 'alertas' (só radares, perigos, clima…) ou 'mudo'
 let mode = 'tudo';
@@ -16,6 +18,13 @@ if (typeof speechSynthesis !== 'undefined') {
   speechSynthesis.onvoiceschanged = () => { ptVoice = pickVoice(); };
   ptVoice = pickVoice();
 }
+
+let tts = null; // leitor de texto do Android (só no app)
+if (isNative()) {
+  import('@capacitor-community/text-to-speech').then((m) => { tts = m.TextToSpeech; }).catch(() => {});
+}
+const hasVoice = () => !!tts || typeof speechSynthesis !== 'undefined';
+let seq = 0;
 
 export const VOICE_MODES = ['tudo', 'alertas', 'mudo'];
 const PRIO = { info: 1, instr: 2, alert: 3 };
@@ -35,14 +44,14 @@ export const getVoiceMode = () => mode;
 export const setVoiceEnabled = (v) => setVoiceMode(v ? 'tudo' : 'mudo');
 export const isVoiceEnabled = () => mode !== 'mudo';
 
-const synthBusy = () => typeof speechSynthesis !== 'undefined' && (speechSynthesis.speaking || speechSynthesis.pending);
+const synthBusy = () => (tts ? !!current : typeof speechSynthesis !== 'undefined' && (speechSynthesis.speaking || speechSynthesis.pending));
 
 /**
  * Fala um texto. kind: 'instr' (curva a curva), 'alert' (radar, perigo, clima, jornada) ou 'info'.
  * Um alerta interrompe uma instrução; falas antigas que ficaram esperando são descartadas.
  */
 export function speak(text, { kind = 'info', interrupt = false } = {}) {
-  if (!text || typeof speechSynthesis === 'undefined' || !allowed(kind)) return;
+  if (!text || !hasVoice() || !allowed(kind)) return;
   const item = { text, kind, prio: PRIO[kind] || 1, t: Date.now() };
   if (current && !synthBusy()) current = null; // o navegador terminou sem avisar
   if (current) {
@@ -53,7 +62,21 @@ export function speak(text, { kind = 'info', interrupt = false } = {}) {
   play(item);
 }
 
+function next() {
+  const p = pending;
+  pending = null;
+  if (p && Date.now() - p.t < 8000 && allowed(p.kind)) play(p);
+}
+
 function play(item) {
+  if (tts) {
+    const id = ++seq;
+    current = { ...item, id };
+    tts.speak({ text: item.text, lang: 'pt-BR', rate: 1.0, category: 'playback', queueStrategy: 0 })
+      .catch(() => {})
+      .finally(() => { if (current?.id !== id) return; current = null; next(); });
+    return;
+  }
   try {
     if (speechSynthesis.paused) speechSynthesis.resume();
     const u = new SpeechSynthesisUtterance(item.text);
@@ -64,9 +87,7 @@ function play(item) {
     u.onend = u.onerror = () => {
       if (current?.u !== u) return;
       current = null;
-      const p = pending;
-      pending = null;
-      if (p && Date.now() - p.t < 8000 && allowed(p.kind)) play(p);
+      next();
     };
     current = { ...item, u };
     speechSynthesis.speak(u);
@@ -76,11 +97,12 @@ function play(item) {
 function hardStop() {
   pending = null;
   current = null;
+  if (tts) { tts.stop().catch(() => {}); return; }
   try { speechSynthesis.cancel(); } catch { /* */ }
 }
 
 export function stopSpeaking() {
-  if (typeof speechSynthesis !== 'undefined') hardStop();
+  if (hasVoice()) hardStop();
 }
 
 /** Deve ser chamada num toque do usuário (navegadores só liberam áudio assim). */
@@ -88,7 +110,7 @@ export function unlockAudio() {
   try {
     if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
     if (ctx.state === 'suspended') ctx.resume();
-    if (typeof speechSynthesis !== 'undefined') {
+    if (!tts && typeof speechSynthesis !== 'undefined') {
       const u = new SpeechSynthesisUtterance(' ');
       u.volume = 0;
       speechSynthesis.speak(u);

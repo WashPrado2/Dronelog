@@ -1,5 +1,6 @@
 // Instalar o VIAZ na tela inicial (PWA). No Android/Chrome o navegador avisa que dá para instalar
 // (evento beforeinstallprompt); no iPhone é pelo botão Compartilhar do Safari.
+import { isNative } from '../lib/native.js';
 
 let deferred = null;
 const listeners = new Set();
@@ -30,6 +31,7 @@ export async function promptInstall() {
 }
 
 export function isStandalone() {
+  if (isNative()) return true; // é o app Android
   if (typeof window === 'undefined') return false;
   return !!(window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone);
 }

@@ -1,0 +1,87 @@
+# Gera o app Android da fase de testes (APK) a cada atualização do VIAZ e publica para download em
+# https://github.com/WashPrado2/Dronelog/releases/download/android-teste/VIAZ-teste.apk
+# Grátis: o repositório é público, então o GitHub não cobra os minutos.
+name: App Android (teste)
+
+on:
+  push:
+    branches: [main]
+    paths: ['viaz/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-teste
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: viaz
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: viaz/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Instala as dependências
+        run: npm ci
+
+      - name: Gera o site que vai dentro do app
+        run: npm run build
+        env:
+          # opcionais (GitHub → Settings → Secrets and variables → Actions → Variables)
+          VITE_FEEDBACK_WHATSAPP: ${{ vars.VITE_FEEDBACK_WHATSAPP }}
+          VITE_PUBLIC_URL: ${{ vars.VITE_PUBLIC_URL }}
+
+      - name: Copia o site para o projeto Android
+        run: npx cap sync android
+
+      - name: Gera o APK
+        working-directory: viaz/android
+        env:
+          VIAZ_VERSION_CODE: ${{ github.run_number }}
+          VIAZ_VERSION_NAME: teste-${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace assembleRelease 2>&1 | tee build.log
+
+      - name: Mostra o motivo, se falhar
+        if: failure()
+        working-directory: viaz/android
+        run: |
+          [ -f build.log ] || exit 0
+          msg=$( (grep -n -A12 "What went wrong" build.log; grep -nE "^e: |error:|ERROR" build.log) | head -60 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::error title=Falha no APK::${msg}"
+          echo "::error title=Final do log::$(tail -40 build.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+
+      - name: Publica para download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk VIAZ-teste.apk
+          notes="App Android do VIAZ (fase de testes) — versão teste-${{ github.run_number }}, gerada em $(TZ=America/Sao_Paulo date '+%d/%m/%Y %H:%M').
+
+          Como instalar: abra este link no celular Android, baixe o VIAZ-teste.apk e toque nele. Se o celular avisar, permita instalar apps desta fonte.
+          As próximas versões instalam por cima, sem perder os ajustes."
+          if gh release view android-teste >/dev/null 2>&1; then
+            gh release edit android-teste --notes "$notes"
+          else
+            gh release create android-teste --target "${{ github.sha }}" --prerelease --title "VIAZ — app Android (teste)" --notes "$notes"
+          fi
+          gh release upload android-teste VIAZ-teste.apk --clobber

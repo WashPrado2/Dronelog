@@ -3,6 +3,7 @@ import { logDiag, buildReport, whatsappLink } from '../services/diag.js';
 import { getConfig } from '../config.js';
 import { load } from '../lib/storage.js';
 import { clearTrip } from '../services/offline.js';
+import { openExternal } from '../lib/native.js';
 
 // Se alguma tela quebrar, mostra isto no lugar da tela branca: recarregar e mandar o relato.
 export default class ErrorBoundary extends Component {
@@ -24,7 +25,7 @@ export default class ErrorBoundary extends Component {
     if (!this.state.error) return this.props.children;
     const report = () => {
       const text = buildReport({ kind: 'Travamento', text: `O app travou: ${this.state.error?.message || ''}`, settings: load('settings', {}) });
-      window.open(whatsappLink(text, getConfig().feedbackPhone), '_blank');
+      openExternal(whatsappLink(text, getConfig().feedbackPhone));
     };
     const freshStart = async () => {
       try { await clearTrip(); } catch { /* nada */ }

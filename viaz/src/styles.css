@@ -569,3 +569,6 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-dire
 .wstep p.warn-t { color: var(--warn); font-weight: 700; margin-bottom: 0; }
 .loc-help ol { margin: 6px 0 4px; padding-left: 20px; font-size: 13.5px; line-height: 1.45; color: var(--ink); }
 .loc-help li { margin: 2px 0; }
+
+.wstep p.apk-tip { color: var(--ink); background: var(--brand-soft); border-radius: 12px; padding: 10px 12px; }
+.wstep p.apk-tip .btn { display: block; margin-top: 8px; }

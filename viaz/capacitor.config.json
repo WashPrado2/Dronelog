@@ -1,0 +1,15 @@
+{
+  "appId": "app.viaz.teste",
+  "appName": "VIAZ",
+  "webDir": "dist",
+  "android": {
+    "useLegacyBridge": true,
+    "backgroundColor": "#00163f"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_viaz",
+      "iconColor": "#1a6bff"
+    }
+  }
+}

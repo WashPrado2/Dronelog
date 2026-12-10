@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">VIAZ</string>
+    <string name="title_activity_main">VIAZ</string>
+    <string name="package_name">app.viaz.teste</string>
+    <string name="custom_url_scheme">app.viaz.teste</string>
+    <!-- aviso que aparece enquanto o VIAZ guia com a tela bloqueada -->
+    <string name="capacitor_background_geolocation_notification_channel_name">Navegação</string>
+    <string name="capacitor_background_geolocation_notification_icon">drawable/ic_stat_viaz</string>
+    <string name="capacitor_background_geolocation_notification_color">#1a6bff</string>
+</resources>
