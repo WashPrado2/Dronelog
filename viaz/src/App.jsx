@@ -40,6 +40,7 @@ import { PotholeDetector, requestMotionPermission, storeDetection, pendingReview
 import { liveEnabled, startLiveTrip, updateLiveTrip } from './services/share.js';
 import FeedbackSheet from './components/FeedbackSheet.jsx';
 import WelcomeSheet, { LocationHelp } from './components/WelcomeSheet.jsx';
+import { onBackButton } from './lib/native.js';
 import { nearestCity } from './services/municipios.js';
 import { addReport, confirmReport, removeReport, sharingEnabled, REPORT_TYPES } from './services/reports.js';
 import { speak, beep, vibrate, unlockAudio, setVoiceMode } from './services/voice.js';
@@ -127,6 +128,21 @@ export default function App() {
   const [liveTrip, setLiveTrip] = useState(null);
   const [savedTrip, setSavedTrip] = useState(null);
   const [review, setReview] = useState(null); // { items, rough }
+  // app Android: "voltar" fecha a janela aberta; sem janela, deixa o VIAZ em segundo plano
+  const backState = useRef({});
+  backState.current = { modal, review, plannerOpen, welcome: !settings.welcomeSeen };
+  useEffect(() => {
+    let off = () => {};
+    onBackButton(() => {
+      const b = backState.current;
+      if (b.modal) { setModal(null); return true; }
+      if (b.review) { setReview(null); return true; }
+      if (b.welcome) { setSettings((st) => ({ ...st, welcomeSeen: true })); return true; }
+      return false;
+    }).then((f) => { off = f; });
+    return () => off();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [wxHere, setWxHere] = useState(null); // tempo agora onde você está
 
   const mapRef = useRef(null);

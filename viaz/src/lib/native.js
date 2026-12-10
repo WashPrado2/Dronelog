@@ -50,6 +50,19 @@ export async function askNotificationPermission() {
   } catch { /* sem notificação: o GPS continua, só não aparece o aviso */ }
 }
 
+/**
+ * Botão "voltar" do Android: quem decide é o app (fecha a janela aberta); se não houver nada para fechar,
+ * o VIAZ vai para segundo plano em vez de fechar, para não interromper a navegação.
+ */
+export async function onBackButton(handler) {
+  if (!isNative()) return () => {};
+  try {
+    const { App } = await import('@capacitor/app');
+    const sub = await App.addListener('backButton', () => { if (!handler()) App.minimizeApp().catch(() => {}); });
+    return () => sub.remove();
+  } catch { return () => {}; }
+}
+
 /** Mantém a tela acesa no app (no navegador é o Wake Lock). */
 export async function keepAwake(on) {
   try {
