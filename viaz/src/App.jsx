@@ -19,6 +19,7 @@ import Trajeto from './components/tabs/Trajeto.jsx';
 import Viagem from './components/tabs/Viagem.jsx';
 import Seguranca from './components/tabs/Seguranca.jsx';
 import SosSheet from './components/SosSheet.jsx';
+import TripQuestions from './components/TripQuestions.jsx';
 import ReviewSheet from './components/ReviewSheet.jsx';
 import SensorTest from './components/SensorTest.jsx';
 import { usePersist } from './lib/storage.js';
@@ -32,7 +33,7 @@ import { FUEL_TYPES, vehicleFromPreset, estimateTripFuel, adjustedDuration, plan
 import { referencePrice, isExactPrice } from './services/anp.js';
 import { SpeedLimitProvider, primeFeatureCache } from './services/overpass.js';
 import { NavigationEngine, RouteSimulator, buildAlertItems, buildTripAlertItems } from './services/navigation.js';
-import { planItinerary, defaultPrefs, buildStopCandidates, syntheticFuelStops, timeAtAlong, remainingStopTime, routeClock, STOP_TYPES } from './services/itinerary.js';
+import { planItinerary, defaultPrefs, mealsInTrip, buildStopCandidates, syntheticFuelStops, timeAtAlong, remainingStopTime, routeClock, STOP_TYPES } from './services/itinerary.js';
 import { vehicleKind, tollEstimate, DEFAULT_TOLL_FARE, restrictionConflicts, DriverLog, driverLogVoice } from './services/truck.js';
 import { routeWeather, weatherWarnings, weatherHere } from './services/weather.js';
 import { tilesForRoute, downloadTiles, vectorTemplate, saveTrip, loadTrip, clearTrip, likelyNoSignal, recordNoSignal, knownNoSignal } from './services/offline.js';
@@ -339,7 +340,7 @@ export default function App() {
   }, [sel, selIns.features, selIns.status, selIns.stations, selIns.anpCities, vehicle, fuel, summaries]);
 
   // ------------------------------------------------------------------ copiloto: roteiro com paradas
-  const makeItinerary = useCallback((r, depart) => {
+  const makeItinerary = useCallback((r, depart, override = null) => {
     const i = ins.get(r.id);
     const s = summaries[r.id];
     if (!s) return null;
@@ -359,7 +360,7 @@ export default function App() {
       stations: isSel ? i.stations || [] : [], features: isSel ? i.features : null, truck,
     });
     try {
-      return planItinerary({ route: r, factor, depart, kind, prefs, fuelStops, candidates, tollCost: s.tollCost || 0, fuelCost: s.cost });
+      return planItinerary({ route: r, factor, depart, kind, prefs: override ? { ...prefs, ...override } : prefs, fuelStops, candidates, tollCost: s.tollCost || 0, fuelCost: s.cost });
     } catch (e) {
       console.warn('copiloto', e);
       return null;
@@ -374,6 +375,28 @@ export default function App() {
     return out;
   }, [routes, makeItinerary, departAt, minute]);
   const selItin = sel ? itineraries[sel.id] : null;
+
+  // ------------------------------------------------------------------ perguntas antes de montar o roteiro
+  // Ao escolher o destino, pergunta se a pessoa quer dormir no caminho ou ir direto e o melhor horário
+  // do almoço e da janta. Só pergunta o que faz sentido na viagem (pernoite só em viagem longa etc.).
+  const tripKeyOf = (d, o) => (d?.coord ? `${d.coord.map((x) => x.toFixed(4)).join(',')}|${o?.coord ? o.coord.map((x) => x.toFixed(3)).join(',') : 'eu'}` : '');
+  const tripKey = tripKeyOf(dest, origin);
+  const askedTripRef = useRef('');
+  const tripDepart = departAt ? +departAt : minute * 60000 + 60000;
+  const tripAsk = useMemo(() => {
+    if (!sel || !summaries[sel.id]) return null;
+    const pro = kind === 'caminhao' || kind === 'onibus';
+    const direct = makeItinerary(sel, tripDepart, { sleep: false });
+    if (!direct) return null;
+    const night = pro ? null : makeItinerary(sel, tripDepart, { sleep: true });
+    const m = mealsInTrip(tripDepart, Math.max(direct.arrival, night?.arrival || 0));
+    return { sleep: !!night && night.nights > 0, lunch: m.lunch, dinner: m.dinner };
+  }, [sel, summaries, makeItinerary, tripDepart, kind]);
+  useEffect(() => {
+    if (mode !== 'routes' || !tripKey || askedTripRef.current === tripKey || !tripAsk || modal) return;
+    askedTripRef.current = tripKey;
+    if (tripAsk.sleep || tripAsk.lunch || tripAsk.dinner) setModal('trip');
+  }, [mode, tripKey, tripAsk, modal]);
   const cardSummaries = useMemo(() => {
     const out = {};
     for (const r of routes) out[r.id] = { ...summaries[r.id], arrival: itineraries[r.id]?.stops.length ? itineraries[r.id].arrival : undefined };
@@ -781,6 +804,7 @@ export default function App() {
     const t = savedTrip;
     if (!t) return;
     if (t.features) primeFeatureCache(t.route.id, t.features, !!t.truck);
+    askedTripRef.current = tripKeyOf(t.dest, t.origin); // viagem já planejada: não pergunta de novo
     setOrigin(t.origin || null);
     setDest(t.dest || null);
     setStops(t.stops || []);
@@ -947,7 +971,7 @@ export default function App() {
     setManualPrice: (f, v) => setManualPrices((m) => ({ ...m, [f]: v })),
     onFocus: focus, onPoi, onRetry: () => ins.retry(sel.id),
     // copiloto
-    itinerary: selItin, prefs, setPrefs, kind, truck,
+    itinerary: selItin, prefs, setPrefs, kind, truck, onTripQuestions: () => setModal('trip-all'),
     originName: origin?.title || 'Sua localização', destName: dest?.title || 'Destino',
     tolls: { count: summaries[sel.id]?.tolls || 0, mult: summaries[sel.id]?.tollMult ?? 1 },
     offline: offline[sel.id], noSignal, onDownload: downloadMap, onCancelDownload: () => downloadRef.current?.abort(), tileCount: routeTiles.length,
@@ -1139,6 +1163,13 @@ export default function App() {
           liveUrl={liveTrip?.url} onStartLive={startLive} liveAvailable={liveEnabled()} />
       )}
       {review && <ReviewSheet items={review.items} rough={review.rough} onAnswer={answerReview} onClose={() => setReview(null)} cityOf={cityOf} />}
+      {(modal === 'trip' || modal === 'trip-all') && sel && selItin ? (
+        <TripQuestions destName={dest?.title || 'o destino'} prefs={prefs} kind={kind}
+          ask={modal === 'trip-all' ? { sleep: kind !== 'caminhao' && kind !== 'onibus', lunch: true, dinner: true } : tripAsk || {}}
+          preview={(o) => makeItinerary(sel, tripDepart, o)}
+          onSave={(patch) => { setPrefs({ ...prefs, ...patch }); setModal(null); setTab('viagem'); setSheet('mid'); showToast('Roteiro montado do seu jeito.'); }}
+          onClose={() => setModal(null)} />
+      ) : null}
       {modal === 'layers' && <LayerSheet settings={settings} setSettings={setSettings} onClose={() => setModal(null)} hasTraffic={!!cfg.tomtomKey} />}
       {(modal === 'report' || modal?.report) && (
         <ReportSheet onPick={report} onClose={() => setModal(null)} shared={sharingEnabled()}

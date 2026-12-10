@@ -52,7 +52,20 @@ function Stepper({ value, set, min = 1, max = 9 }) {
 }
 
 function Seg({ value, options, set }) {
-  return <div className="seg">{options.map(([v, l]) => <button key={v} className={value === v ? 'on' : ''} onClick={() => set(v)}>{l}</button>)}</div>;
+  return <div className="seg">{options.map(([v, l]) => <button key={String(v)} className={value === v ? 'on' : ''} onClick={() => set(v)}>{l}</button>)}</div>;
+}
+
+const hourLabel = (h) => `${Math.floor(h)}h${h % 1 ? String(Math.round((h % 1) * 60)).padStart(2, '0') : ''}`;
+
+/** Resumo das escolhas de pernoite e refeições (ex.: "Ir direto · almoço 12h · janta 19h"). */
+export function tripChoices(prefs, kind, nights = null) {
+  const pro = kind === 'caminhao' || kind === 'onibus';
+  const parts = [pro ? 'Descanso da lei' : !prefs.sleep ? 'Ir direto, sem pernoite' : nights === 0 ? 'Sem pernoite nesta viagem' : `Dormir no caminho (${hourLabel(prefs.sleepAt)})`];
+  const lunch = prefs.meals !== false ? prefs.lunchAt : null;
+  const dinner = prefs.meals !== false ? prefs.dinnerAt : null;
+  parts.push(lunch != null ? `almoço ${hourLabel(lunch)}` : 'sem almoço');
+  parts.push(dinner != null ? `janta ${hourLabel(dinner)}` : 'sem janta');
+  return parts.join(' · ');
 }
 
 const money = (v, def) => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) && n >= 0 ? n : def; };
@@ -66,7 +79,15 @@ function Prefs({ prefs, setPrefs, kind }) {
       {!pro ? (
         <div className="pref-row col"><span>Pausa para descansar a cada</span><Seg value={prefs.restEvery} options={[[2, '2 h'], [3, '3 h'], [4, '4 h']]} set={(v) => set({ restEvery: v })} /></div>
       ) : null}
-      <label className="toggle"><input type="checkbox" checked={prefs.meals} onChange={(e) => set({ meals: e.target.checked })} /><span>Parar para almoçar e jantar</span></label>
+      <label className="toggle"><input type="checkbox" checked={prefs.meals} onChange={(e) => set({ meals: e.target.checked, ...(e.target.checked && prefs.lunchAt == null && prefs.dinnerAt == null ? { lunchAt: 12, dinnerAt: 19 } : {}) })} /><span>Parar para almoçar e jantar</span></label>
+      {prefs.meals ? (
+        <div className="pref-row col"><span>Almoço por volta das / janta por volta das</span>
+          <div className="row gap">
+            <Seg value={prefs.lunchAt ?? null} options={[[11, '11h'], [12, '12h'], [13, '13h'], [14, '14h'], [null, 'Não']]} set={(v) => set({ lunchAt: v })} />
+            <Seg value={prefs.dinnerAt ?? null} options={[[18, '18h'], [19, '19h'], [20, '20h'], [21, '21h'], [null, 'Não']]} set={(v) => set({ dinnerAt: v })} />
+          </div>
+        </div>
+      ) : null}
       <label className="toggle"><input type="checkbox" checked={prefs.sleep} onChange={(e) => set({ sleep: e.target.checked })} /><span>{pro ? 'Descanso diário à noite' : 'Dormir no caminho (não dirigir de madrugada)'}</span></label>
       {prefs.sleep ? (
         <div className="pref-row col"><span>Parar às / seguir às</span>
@@ -179,6 +200,14 @@ export default function Viagem({ ctx }) {
       </div>
 
       <DepartPicker departAt={departAt} setDepartAt={setDepartAt} />
+
+      {ctx.onTripQuestions ? (
+        <button className="cp-choices" onClick={ctx.onTripQuestions}>
+          <span className="cp-lbl">Pernoite e refeições</span>
+          <span className="cp-choices-txt">{tripChoices(prefs, kind, it.nights)}</span>
+          <span className="cp-choices-edit">Mudar</span>
+        </button>
+      ) : null}
 
       <Attention ctx={ctx} />
 

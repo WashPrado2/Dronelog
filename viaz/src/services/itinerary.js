@@ -41,7 +41,9 @@ export function defaultPrefs(kind = 'carro') {
     meals: true,
     mealMin: pro ? 60 : 40,
     mealCost: pro ? 35 : 45,
-    lunch: [11.5, 14],
+    lunchAt: 12, // horário preferido do almoço (null = não parar para almoçar)
+    dinnerAt: 19, // horário preferido da janta (null = não parar para jantar)
+    lunch: [11.5, 14], // janelas antigas (usadas só se lunchAt/dinnerAt não estiverem definidos)
     dinner: [18.5, 21],
     sleep: true,
     sleepAt: 22,
@@ -150,20 +152,51 @@ export function syntheticFuelStops({ total, kmPerL, tank, startLiters, reserveLi
 const dayStart = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const clockAt = (ms, hours) => dayStart(ms) + hours * H * 1000;
 
+/**
+ * Janela de uma refeição em horas do dia: { a, b, ideal, skipAfter }.
+ * Com o horário escolhido pela pessoa (lunchAt/dinnerAt), para perto dele: de 45 min antes a 1h15 depois.
+ * null = não parar para essa refeição.
+ */
+export function mealWindow(prefs, key) {
+  const at = key === 'almoço' ? prefs.lunchAt : prefs.dinnerAt;
+  if (at === null || at === false) return null;
+  if (typeof at === 'number' && isFinite(at)) return { a: at - 0.75, b: at + 1.25, ideal: at, skipAfter: at - 0.75 };
+  const [a, b] = (key === 'almoço' ? prefs.lunch : prefs.dinner) || (key === 'almoço' ? [11.5, 14] : [18.5, 21]);
+  return { a, b, ideal: a + 50 / 60, skipAfter: a - 1 };
+}
+
 /** Próxima refeição (almoço ou jantar) ainda não feita cuja janela termina depois de `t`. */
 function nextMeal(t, prefs, done, departMs) {
   for (let day = 0; day < 4; day++) {
-    for (const [key, [a, b]] of [['almoço', prefs.lunch], ['jantar', prefs.dinner]]) {
+    for (const key of ['almoço', 'jantar']) {
+      const w = mealWindow(prefs, key);
+      if (!w) continue;
       const base = dayStart(t) + day * 24 * H * 1000;
-      const start = base + a * H * 1000, end = base + b * H * 1000;
+      const start = base + w.a * H * 1000, end = base + w.b * H * 1000;
       const id = `${new Date(base).toDateString()}-${key}`;
       if (end <= t || done.has(id)) continue;
       // saiu já perto do horário: considera que comeu antes de sair
-      if (departMs > start - 60 * MIN * 1000 && departMs < end) { done.add(id); continue; }
-      return { id, key, start, end };
+      if (departMs > base + w.skipAfter * H * 1000 && departMs < end) { done.add(id); continue; }
+      return { id, key, start, end, ideal: base + w.ideal * H * 1000 };
     }
   }
   return null;
+}
+
+/**
+ * Quais refeições caem durante a viagem (para perguntar o horário só quando faz sentido).
+ * Considera almoço entre 11h e 14h e janta entre 18h e 21h, longe da saída e da chegada.
+ */
+export function mealsInTrip(depart, arrival) {
+  const out = { lunch: false, dinner: false };
+  if (!(arrival - depart >= 2.5 * H * 1000)) return out;
+  const from = depart + 45 * MIN * 1000, to = arrival - 30 * MIN * 1000;
+  for (let base = dayStart(depart); base < arrival; base += 24 * H * 1000) {
+    for (const [k, a, b] of [['lunch', 11, 14], ['dinner', 18, 21]]) {
+      if (base + a * H * 1000 < to && base + b * H * 1000 > from) out[k] = true;
+    }
+  }
+  return out;
 }
 
 /** Hora de acordar depois de dormir a partir de `s` (ms). */
@@ -224,7 +257,7 @@ export function planItinerary({ route, factor = 1, depart = Date.now(), kind = '
         const from = clock.after(pos, Math.max(0, (m.start - t) / 1000));
         const to = clock.after(pos, Math.max(0, (m.end - t) / 1000));
         const leftAfter = clock.at(total) - clock.at(from);
-        if (from < total && leftAfter > 50 * MIN) needs.push({ type: 'meal', from, to: Math.min(to, total - 1000), ideal: clock.after(pos, Math.max(0, (m.start + 50 * MIN * 1000 - t) / 1000)), w: 2, meal: m });
+        if (from < total && leftAfter > 50 * MIN) needs.push({ type: 'meal', from, to: Math.min(to, total - 1000), ideal: clock.after(pos, Math.max(0, (m.ideal - t) / 1000)), w: 2, meal: m });
         else if (from >= total || leftAfter <= 50 * MIN) mealsDone.add(m.id);
       }
     }
@@ -322,8 +355,9 @@ export function planItinerary({ route, factor = 1, depart = Date.now(), kind = '
     if (wake) for (const k of ['almoço', 'jantar']) {
       for (let d = 0; d < 2; d++) {
         const base = dayStart(t) + d * 24 * H * 1000;
-        const [a] = k === 'almoço' ? prefs.lunch : prefs.dinner;
-        const st = base + a * H * 1000;
+        const w = mealWindow(prefs, k);
+        if (!w) continue;
+        const st = base + w.a * H * 1000;
         if (st >= t && st < wake) mealsDone.add(`${new Date(base).toDateString()}-${k}`);
       }
     }
