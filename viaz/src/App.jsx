@@ -121,6 +121,8 @@ export default function App() {
   const [plannerOpen, setPlannerOpen] = useState(false);
   // com as rotas na tela, o planejador vira uma linha (sobra mapa no celular); "Editar" abre tudo de novo
   const [plannerFull, setPlannerFull] = useState(false);
+  // marcar um lugar arrastando o mapa (quando a busca não acha): { kind: 'dest' | 'origin' | 'stop', index }
+  const [pickMap, setPickMap] = useState(null);
   const [minute, setMinute] = useState(() => Math.floor(Date.now() / 60000));
   const [weather, setWeather] = useState({ key: '', status: 'idle', points: [] });
   const [offline, setOffline] = useState({}); // por rota: { status, done, total, bytes, error }
@@ -134,11 +136,12 @@ export default function App() {
   const [review, setReview] = useState(null); // { items, rough }
   // app Android: "voltar" fecha a janela aberta; sem janela, deixa o VIAZ em segundo plano
   const backState = useRef({});
-  backState.current = { modal, review, plannerOpen, plannerFull: plannerFull && mode === 'routes', welcome: !settings.welcomeSeen };
+  backState.current = { modal, review, plannerOpen, plannerFull: plannerFull && mode === 'routes', welcome: !settings.welcomeSeen, pickMap };
   useEffect(() => {
     let off = () => {};
     onBackButton(() => {
       const b = backState.current;
+      if (b.pickMap) { setPickMap(null); return true; }
       if (b.modal) { setModal(null); return true; }
       if (b.review) { setReview(null); return true; }
       if (b.welcome) { setSettings((st) => ({ ...st, welcomeSeen: true })); return true; }
@@ -878,6 +881,33 @@ export default function App() {
     const item = findPoi(id, kind);
     if (item) setModal({ poi: item, kind });
   };
+  // ------------------------------------------------------------------ marcar o lugar no mapa
+  const PICK_TEXT = {
+    dest: { where: 'o lugar aonde você quer ir', ok: 'Ir para cá' },
+    origin: { where: 'o ponto de partida', ok: 'Sair daqui' },
+    stop: { where: 'a parada', ok: 'Parar aqui' },
+  };
+  const startPick = (kind, index = 0) => {
+    setPickMap({ kind, index });
+    const m = mapRef.current?.map;
+    if (m && m.getZoom() < 12) m.easeTo({ center: myCoord || m.getCenter(), zoom: 15, duration: 600 });
+  };
+  const confirmPick = async () => {
+    const m = mapRef.current?.map;
+    const p = pickMap;
+    if (!m || !p) return;
+    const c = m.getCenter();
+    const coord = [+c.lng.toFixed(6), +c.lat.toFixed(6)];
+    setPickMap(null);
+    const r = await reverseGeocode(coord);
+    const place = r.source === 'coord'
+      ? { id: `pt-${coord.join(',')}`, title: 'Ponto marcado no mapa', subtitle: r.title, coord, icon: '📍', source: 'map' }
+      : { ...r, id: `pt-${coord.join(',')}`, coord, icon: '📍', subtitle: ['Marcado no mapa', r.subtitle].filter(Boolean).join(' · ') };
+    if (p.kind === 'origin') { setOrigin(place); replan(coord); }
+    else if (p.kind === 'stop') { const st = stops.map((x, j) => (j === p.index ? place : x)); setStops(st); replan(null, st); }
+    else chooseDest(place);
+  };
+
   const onLongPress = async (coord) => {
     if (mode === 'nav') return;
     setModal({ point: coord, place: null });
@@ -985,7 +1015,7 @@ export default function App() {
   const myLocOption = myCoord ? [{ id: 'me', title: 'Sua localização', subtitle: 'GPS', coord: myCoord, icon: '🎯', me: true }] : [];
 
   return (
-    <div className={`app mode-${mode}`}>
+    <div className={`app mode-${mode}${pickMap ? ' picking' : ''}`}>
       <MapView
         ref={mapRef}
         styleKey={styleKey}
@@ -1002,6 +1032,20 @@ export default function App() {
         userIcon={settings.userIcon || (truck ? 'caminhao' : 'seta')}
       />
 
+      {pickMap ? (
+        <div className="pick-ui">
+          <div className="pick-hint"><b>Arraste o mapa até {PICK_TEXT[pickMap.kind].where}.</b><small>O ponto fica embaixo do alfinete. Use dois dedos para aproximar.</small></div>
+          <div className="pick-pin" aria-hidden="true">
+            <svg width="44" height="56" viewBox="0 0 44 56"><path d="M22 54C22 54 4 33 4 21a18 18 0 1 1 36 0c0 12-18 33-18 33z" fill="#e11d48" stroke="#fff" strokeWidth="3" /><circle cx="22" cy="21" r="7" fill="#fff" /></svg>
+            <i className="pick-dot" />
+          </div>
+          <div className="pick-bar">
+            <button className="btn ghost" onClick={() => setPickMap(null)}>Cancelar</button>
+            <button className="btn primary" onClick={confirmPick}>{PICK_TEXT[pickMap.kind].ok}</button>
+          </div>
+        </div>
+      ) : null}
+
       {mode !== 'nav' && (
         <div className="top">
           {mode === 'explore' && frozenTo ? (
@@ -1013,7 +1057,7 @@ export default function App() {
           ) : null}
           {mode === 'explore' && !plannerOpen ? (
             <div className="search-card">
-              <PlaceInput placeholder="Para onde vamos?" icon={<LogoMark size={30} />} value={dest} near={myCoord} recents={recents} onSelect={chooseDest} />
+              <PlaceInput placeholder="Para onde vamos?" icon={<LogoMark size={30} />} value={dest} near={myCoord} recents={recents} onSelect={chooseDest} onPickMap={() => startPick('dest')} />
               <button className="icon-btn" onClick={() => setModal('settings')} title="Ajustes"><UiIcon name="gear" /></button>
             </div>
           ) : mode === 'routes' && dest && routes.length && !plannerFull ? (
@@ -1041,18 +1085,18 @@ export default function App() {
               <div className="pl-box">
                 <div className="pl-row">
                   <PlaceInput placeholder="De onde você sai?" icon={<i className="pl-dot from" />} value={origin || (myCoord ? { title: 'Sua localização' } : null)} near={myCoord}
-                    recents={recents} extraOptions={myLocOption}
+                    recents={recents} extraOptions={myLocOption} onPickMap={() => startPick('origin')}
                     onSelect={(p) => { const o = p.me ? null : p; setOrigin(o); replan(p.coord); }}
                     onClear={() => setOrigin(null)} />
                 </div>
                 {stops.map((s, i) => (
                   <div className="pl-row" key={i}>
-                    <PlaceInput placeholder={`Parada ${i + 1}`} icon={<i className="pl-dot stop">{i + 1}</i>} value={s} near={myCoord} onSelect={(p) => { const st = stops.map((x, j) => (j === i ? p : x)); setStops(st); replan(null, st); }} />
+                    <PlaceInput placeholder={`Parada ${i + 1}`} icon={<i className="pl-dot stop">{i + 1}</i>} value={s} near={myCoord} onPickMap={() => startPick('stop', i)} onSelect={(p) => { const st = stops.map((x, j) => (j === i ? p : x)); setStops(st); replan(null, st); }} />
                     <button className="pl-del" aria-label={`Tirar parada ${i + 1}`} onClick={() => { const st = stops.filter((_, j) => j !== i); setStops(st); replan(null, st); }}><UiIcon name="close" size={18} /></button>
                   </div>
                 ))}
                 <div className="pl-row">
-                  <PlaceInput placeholder="Para onde vamos?" icon={<i className="pl-dot to" />} value={dest} near={myCoord} recents={recents} onSelect={chooseDest} autoFocus={!dest} />
+                  <PlaceInput placeholder="Para onde vamos?" icon={<i className="pl-dot to" />} value={dest} near={myCoord} recents={recents} onSelect={chooseDest} autoFocus={!dest} onPickMap={() => startPick('dest')} />
                 </div>
               </div>
               <div className="pl-opts">

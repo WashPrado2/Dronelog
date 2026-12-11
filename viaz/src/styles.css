@@ -622,3 +622,20 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-dire
 .cp-choices .cp-lbl { flex-basis: 100%; }
 .cp-choices-txt { flex: 1; font-weight: 600; font-size: 14px; }
 .cp-choices-edit { color: var(--brand); font-weight: 700; font-size: 14px; }
+
+/* busca: opções quando o lugar não aparece */
+.pi-list li.pi-act { background: var(--bg2); margin-top: 4px; }
+.pi-list li.pi-act b { color: var(--brand); font-weight: 700; }
+.pi-list li.pi-info { cursor: default; background: color-mix(in srgb, var(--sun, #f59e0b) 14%, var(--bg)); }
+.pi-list li.pi-empty { cursor: default; font-size: 14px; }
+
+/* marcar o lugar arrastando o mapa */
+.app.picking .top, .app.picking .explore-bottom, .app.picking .sheet, .app.picking .fabs, .app.picking .route-side { display: none !important; }
+.pick-ui { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
+.pick-hint { pointer-events: auto; position: absolute; top: calc(10px + var(--safe-top, 0px)); left: 12px; right: 12px; background: var(--bg); color: var(--ink); border-radius: 16px; padding: 12px 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 2px; font-size: 15px; }
+.pick-hint small { color: var(--muted); font-size: 13px; }
+.pick-pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); filter: drop-shadow(0 4px 6px rgba(0,0,0,.35)); }
+.pick-pin svg { display: block; }
+.pick-dot { position: absolute; left: 50%; bottom: -4px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #111; box-shadow: 0 0 0 2px #fff; }
+.pick-bar { pointer-events: auto; position: absolute; left: 12px; right: 12px; bottom: calc(14px + var(--safe-bottom, 0px)); display: grid; grid-template-columns: 1fr 2fr; gap: 10px; background: var(--bg); padding: 10px; border-radius: 18px; box-shadow: var(--shadow); }
+.pi-list li.pi-act .pi-li-text b, .pi-list li.pi-act .pi-li-text small, .pi-list li.pi-info .pi-li-text b, .pi-list li.pi-info .pi-li-text small { white-space: normal; overflow: visible; text-overflow: clip; }
