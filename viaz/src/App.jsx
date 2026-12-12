@@ -23,6 +23,7 @@ import TripQuestions from './components/TripQuestions.jsx';
 import ReviewSheet from './components/ReviewSheet.jsx';
 import SensorTest from './components/SensorTest.jsx';
 import { usePersist } from './lib/storage.js';
+import { createNearResolver, rememberRegion } from './lib/searchArea.js';
 import { bboxOf, haversine } from './lib/geo.js';
 import { fmtDuration, fmtDist, titleCase } from './lib/format.js';
 import { useGeolocation, useWakeLock } from './hooks/useGeolocation.js';
@@ -230,13 +231,22 @@ export default function App() {
 
   const myCoord = geo.pos?.coord || null;
   const originCoord = origin?.coord || myCoord;
-  // a busca procura primeiro perto da pessoa (ou do pedaço de mapa que ela está vendo, sem GPS)
-  const searchNear = useCallback(() => {
-    if (myCoord) return myCoord;
-    const m = mapRef.current?.map;
-    if (m && m.getZoom() >= 9) { const c = m.getCenter(); return [c.lng, c.lat]; }
-    return null;
-  }, [myCoord]);
+  // a busca procura perto da pessoa: GPS, ou o pedaço de mapa que ela está vendo, ou liga o GPS e espera
+  // uns segundos, ou a última região guardada no aparelho (sem isso, "arena cachoeira" vira Cachoeira-BA)
+  const geoRef = useRef(geo);
+  geoRef.current = geo;
+  const searchNear = useMemo(() => createNearResolver({
+    getCoord: () => geoRef.current.pos?.coord || null,
+    getMapCenter: () => {
+      const m = mapRef.current?.map;
+      if (!m || m.getZoom() < 9) return null;
+      const c = m.getCenter();
+      return [c.lng, c.lat];
+    },
+    startGps: () => geoRef.current.start(),
+    gpsBlocked: () => !!(geoRef.current.denied || geoRef.current.error),
+  }), []);
+  useEffect(() => { if (myCoord) rememberRegion(myCoord); }, [myCoord]);
 
   // ------------------------------------------------------------------ cálculo das rotas
   // evitar pedágio, balsa e estrada de terra (opcionais)

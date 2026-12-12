@@ -4,6 +4,8 @@ import { warmLocalSearch } from '../services/localSearch.js';
 import { extractUrls } from '../lib/placeLinks.js';
 import { parseLatLon } from '../lib/geo.js';
 
+const HINT_CIDADE = { id: 'hint-cidade', info: true, icon: '💡', title: 'Não é esse? Escreva a cidade junto', subtitle: 'Ex.: arena cachoeira, campo grande — ou ligue a localização' };
+
 /**
  * Campo de endereço com sugestões (lugares, ruas com número, cidades, coordenadas, links de mapas colados).
  * Quando o lugar não aparece, oferece marcar o ponto no mapa.
@@ -19,7 +21,7 @@ export default function PlaceInput({ value, placeholder, onSelect, near, recents
   const inputRef = useRef(null);
 
   useEffect(() => { setText(value?.title || ''); }, [value]);
-  // near pode ser [lon, lat] ou uma função que devolve o ponto na hora da busca
+  // near pode ser [lon, lat] ou uma função que devolve o ponto (ou uma promessa dele) na hora da busca
   const nearNow = () => (typeof near === 'function' ? near() : near) || null;
 
   const search = (q) => {
@@ -31,8 +33,14 @@ export default function PlaceInput({ value, placeholder, onSelect, near, recents
       const c = new AbortController();
       ctrl.current = c;
       try {
-        const r = await searchPlaces(q, { near: nearNow(), signal: c.signal });
-        if (!c.signal.aborted) { setItems(r); setErr(r.length ? '' : 'Não achei esse lugar. Confira o nome ou escreva a rua e o número.'); }
+        const at = await nearNow();
+        if (c.signal.aborted) return;
+        const r = await searchPlaces(q, { near: at, signal: c.signal });
+        if (c.signal.aborted) return;
+        // sem saber onde a pessoa está, a busca não sabe em que cidade procurar
+        const semLocal = !at && !q.includes(',');
+        setItems(semLocal && r.length ? [...r, HINT_CIDADE] : r);
+        setErr(r.length ? '' : semLocal ? 'Não achei. Escreva a cidade junto (ex.: arena cachoeira, campo grande) ou ligue a localização.' : 'Não achei esse lugar. Confira o nome ou escreva a rua e o número.');
       } catch {
         if (!c.signal.aborted) setErr('Sem conexão com o serviço de busca');
       } finally {
@@ -67,7 +75,7 @@ export default function PlaceInput({ value, placeholder, onSelect, near, recents
         value={text}
         placeholder={placeholder}
         autoFocus={autoFocus}
-        onFocus={(e) => { setOpen(true); e.target.select(); warmLocalSearch(nearNow()); }}
+        onFocus={(e) => { setOpen(true); e.target.select(); Promise.resolve(nearNow()).then(warmLocalSearch).catch(() => {}); }}
         onBlur={() => setTimeout(() => setOpen(false), 180)}
         onChange={(e) => { setText(e.target.value); setOpen(true); search(e.target.value); }}
         onPaste={(e) => {
