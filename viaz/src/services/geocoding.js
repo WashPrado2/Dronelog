@@ -1,5 +1,6 @@
-// Busca de endereços: coordenadas digitadas, links de mapas colados (Google Maps, WhatsApp, Apple, Waze),
-// cidades (base local) e endereços/lugares (Photon/OpenStreetMap).
+// Busca de endereços: coordenadas digitadas, links de mapas colados (WhatsApp, Google Maps, Apple, Waze),
+// cidades (base local do IBGE), a base própria do VIAZ (lugares e endereços com número, ver localSearch.js)
+// e o mapa aberto (Photon/OpenStreetMap).
 
 import { getConfig, BRAZIL_BBOX } from '../config.js';
 import { fetchJson } from './http.js';
@@ -7,6 +8,7 @@ import { parseLatLon } from '../lib/geo.js';
 import { loadMunicipios, searchCities, ufFromStateName } from './municipios.js';
 import { extractUrls, isMapLink, isShortMapLink, parseMapLink, textWithoutUrls } from '../lib/placeLinks.js';
 import { isNative } from '../lib/native.js';
+import { searchLocal } from './localSearch.js';
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
@@ -113,7 +115,7 @@ export async function placesFromLink(text, url, { near, signal } = {}) {
       if (signal?.aborted) throw e;
     }
   }
-  return [{ id: 'link-fail', title: 'Não consegui ler o lugar desse link', subtitle: 'No Google Maps, toque no lugar e copie a coordenada que aparece (ex.: -16.68, -49.26), ou marque no mapa', icon: '⚠️', info: true }];
+  return [{ id: 'link-fail', title: 'Não consegui ler o lugar desse link', subtitle: 'Escreva o nome ou o endereço do lugar, ou marque no mapa', icon: '⚠️', info: true }];
 }
 
 /**
@@ -131,6 +133,16 @@ function rank(items, q) {
   return items.map((r, i) => ({ r, i, s: score(r) })).sort((a, b) => a.s - b.s || a.i - b.i).map((x) => x.r);
 }
 
+const comTempo = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('demorou')), ms))]);
+const perto = (a, b, km) => Math.abs(a[0] - b[0]) * 100 < km && Math.abs(a[1] - b[1]) * 111 < km;
+
+/** O mesmo lugar vindo de duas bases (mesmo nome, ou um nome dentro do outro, e bem perto). */
+function mesmoLugar(a, b) {
+  if (!a.coord || !b.coord || !perto(a.coord, b.coord, 0.35)) return false;
+  const ta = norm(a.title), tb = norm(b.title);
+  return ta === tb || (ta.length > 4 && tb.includes(ta)) || (tb.length > 4 && ta.includes(tb));
+}
+
 /**
  * Sugestões para o texto digitado.
  * near: [lon, lat] para priorizar resultados próximos.
@@ -145,8 +157,9 @@ export async function searchPlaces(q, { near, signal } = {}) {
   if (coord) return [{ id: 'coord', title: q, subtitle: 'Coordenadas', coord, icon: '📌', source: 'coord' }];
 
   const results = [];
+  let db = null;
   try {
-    const db = await loadMunicipios();
+    db = await loadMunicipios();
     for (const m of searchCities(db, q, 3)) {
       results.push({
         id: 'ibge-' + m.ibge, title: m.nome, subtitle: `${m.uf} · cidade${m.capital ? ' (capital)' : ''}`,
@@ -155,17 +168,21 @@ export async function searchPlaces(q, { near, signal } = {}) {
     }
   } catch { /* base local indisponível */ }
 
-  try {
-    const found = rank(await photon(q, { near, signal }), q);
-    for (const r of found) {
-      // evita repetir a mesma cidade vinda da base local
-      if (results.some((x) => x.title === r.title && Math.abs(x.coord[0] - r.coord[0]) + Math.abs(x.coord[1] - r.coord[1]) < 0.15)) continue;
-      results.push(r);
-    }
-  } catch (e) {
-    if (signal?.aborted) throw e;
-    if (!results.length) throw e;
+  // a base própria (lugares pequenos e endereços com número) e o mapa aberto, ao mesmo tempo
+  const [local, aberto] = await Promise.allSettled([
+    comTempo(searchLocal(q, { near, db, signal }), 9000),
+    photon(q, { near, signal }),
+  ]);
+  if (signal?.aborted) throw new DOMException('cancelada', 'AbortError');
+  for (const r of local.status === 'fulfilled' ? local.value : []) results.push(r);
+  const found = aberto.status === 'fulfilled' ? rank(aberto.value, q) : [];
+  for (const r of found) {
+    // evita repetir a mesma cidade vinda da base local
+    if (results.some((x) => x.source === 'ibge' && x.title === r.title && perto(x.coord, r.coord, 15))) continue;
+    if (results.some((x) => x.source === 'local' && mesmoLugar(x, r))) continue;
+    results.push(r);
   }
+  if (!results.length && aberto.status === 'rejected' && local.status === 'rejected') throw aberto.reason;
   return rank(results, q).slice(0, 8);
 }
 

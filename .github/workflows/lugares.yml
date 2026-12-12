@@ -1,0 +1,71 @@
+# Monta todo mês a base própria de busca do VIAZ: lugares (lojas, quadras, igrejas, restaurantes...)
+# e endereços com número do Brasil inteiro, com dados abertos da Overture Maps e do IBGE (CNEFE).
+# O resultado vai para a release "lugares-br" e a Vercel o coloca dentro do site a cada build.
+# Também pode ser rodado na mão: aba "Actions" → "Atualizar busca de lugares" → "Run workflow".
+name: Atualizar busca de lugares
+
+on:
+  schedule:
+    - cron: '17 7 22 * *' # dia 22 de cada mês, ~4h (Brasília); a Overture lança perto do dia 18
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'viaz/scripts/lugares/**'
+      - '!viaz/scripts/lugares/versao.txt'
+      - '.github/workflows/lugares.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lugares
+  cancel-in-progress: false
+
+jobs:
+  montar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Instala as bibliotecas
+        run: pip install "pyarrow==26.0.1" "duckdb==2.0.1" "numpy==2.5.3"
+
+      - name: Monta a base (baixa da Overture só o que é do Brasil)
+        env:
+          LUGARES_MEMORIA: 8GB
+        run: |
+          python3 viaz/scripts/lugares/montar_lugares.py --out "$RUNNER_TEMP/lugares" --cache "$RUNNER_TEMP/cache" 2>&1 | tee "$RUNNER_TEMP/montagem.log"
+          rm -rf "$RUNNER_TEMP/cache"
+          tar -cf "$RUNNER_TEMP/lugares-br.tar" -C "$RUNNER_TEMP/lugares" .
+          cp "$RUNNER_TEMP/lugares/relatorio.txt" "$RUNNER_TEMP/relatorio.txt"
+          ls -la "$RUNNER_TEMP/lugares-br.tar"
+
+      - name: Publica na release "lugares-br"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view lugares-br >/dev/null 2>&1 || \
+            gh release create lugares-br --title "Base de busca de lugares (VIAZ)" --latest=false \
+              --notes "Lugares e endereços do Brasil usados pela busca do VIAZ. Gerado automaticamente todo mês. Fontes: Overture Maps Foundation (CDLA-Permissive-2.0 e Apache-2.0) e IBGE/CNEFE."
+          gh release upload lugares-br "$RUNNER_TEMP/lugares-br.tar" "$RUNNER_TEMP/relatorio.txt" "$RUNNER_TEMP/montagem.log" --clobber
+
+      - name: Avisa o site que há base nova (a Vercel refaz o site e baixa a base)
+        run: |
+          VERSAO="$(python3 -c "import json;print(json.load(open('$RUNNER_TEMP/lugares/index.json'))['v'])")"
+          echo "$VERSAO" > viaz/scripts/lugares/versao.txt   # muda a cada montagem: a Vercel refaz o site com a base nova
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add viaz/scripts/lugares/versao.txt
+          if git diff --cached --quiet; then
+            echo "Base já estava nesta versão ($VERSAO)."
+          else
+            git commit -m "Base de busca de lugares: $VERSAO"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi

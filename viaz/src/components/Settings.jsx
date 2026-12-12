@@ -126,6 +126,7 @@ export default function Settings({ settings, setSettings, vehicle, setVehicle, o
         <h4>ℹ️ Fontes de dados</h4>
         <ul className="sources">
           <li>Mapas e vias: © colaboradores do OpenStreetMap; estilos OpenFreeMap e OpenTopoMap; satélite Esri.</li>
+          <li>Busca de lugares e endereços: base própria do VIAZ, montada com dados abertos — lugares da Overture Maps Foundation (CDLA-Permissive-2.0 e Apache-2.0) e endereços com número do IBGE (CNEFE); completada pelo OpenStreetMap (Photon).</li>
           <li>Rotas: OSRM (projeto aberto) ou TomTom, se configurado.</li>
           <li>Preços: ANP — Levantamento de Preços de Combustíveis {anp?.semana ? `(semana ${anp.semana.inicio} a ${anp.semana.fim})` : '(ainda não baixado)'}.</li>
           <li>Radares, pedágios, lombadas, trechos de terra: OpenStreetMap. Buracos e blitz: usuários.</li>

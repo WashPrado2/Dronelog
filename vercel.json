@@ -2,9 +2,17 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "cd viaz && npm ci",
-  "buildCommand": "cd viaz && npm run build",
+  "buildCommand": "cd viaz && npm run build && node scripts/lugares/baixar.mjs dist/lugares",
   "outputDirectory": "viaz/dist",
   "headers": [
-    { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+    { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+    {
+      "source": "/lugares/(.*)",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Cache-Control", "value": "public, max-age=2592000, immutable" }
+      ]
+    },
+    { "source": "/lugares/index.json", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
   ]
 }

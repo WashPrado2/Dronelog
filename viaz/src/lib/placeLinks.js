@@ -113,10 +113,3 @@ export function parseMapLink(url) {
 export function textWithoutUrls(text) {
   return String(text || '').replace(/(?:https?:\/\/[^\s<>"']+|\bgeo:[^\s<>"']+)/gi, ' ').replace(/\s+/g, ' ').trim();
 }
-
-/** Link para procurar o texto no Google Maps, perto de onde a pessoa está. */
-export function googleMapsSearchUrl(q, near) {
-  const query = encodeURIComponent(String(q || '').trim());
-  if (near && isFinite(near[0]) && isFinite(near[1])) return `https://www.google.com/maps/search/${query}/@${near[1].toFixed(4)},${near[0].toFixed(4)},13z`;
-  return `https://www.google.com/maps/search/?api=1&query=${query}`;
-}

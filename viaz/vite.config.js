@@ -45,8 +45,20 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
-        navigateFallbackDenylist: [/^\/data\//],
+        navigateFallbackDenylist: [/^\/data\//, /^\/lugares\//, /^\/api\//],
+        globIgnores: ['lugares/**'],
         runtimeCaching: [
+          {
+            // busca própria: a lista de pedaços é conferida a cada abertura; os pedaços (com a versão no endereço) ficam guardados
+            urlPattern: ({ url }) => url.pathname === '/lugares/index.json',
+            handler: 'NetworkFirst',
+            options: { cacheName: 'lugares-indice', networkTimeoutSeconds: 5, expiration: { maxEntries: 2 } },
+          },
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/lugares/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'lugares', expiration: { maxEntries: 600, maxAgeSeconds: 60 * 60 * 24 * 45 }, cacheableResponse: { statuses: [200] } },
+          },
           {
             // base de municípios e preços da ANP: usa a versão em cache se estiver sem internet
             urlPattern: ({ url }) => url.pathname.startsWith('/data/'),

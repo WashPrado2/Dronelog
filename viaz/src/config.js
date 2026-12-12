@@ -16,6 +16,8 @@ export const DEFAULTS = {
   // rotas que evitam pedágio, balsa ou estrada de terra (o OSRM público não aceita mais "exclude")
   valhallaUrl: env.VITE_VALHALLA_URL || 'https://valhalla1.openstreetmap.de',
   photonUrl: env.VITE_PHOTON_URL || 'https://photon.komoot.io',
+  // busca própria de lugares e endereços (pedaços gerados por scripts/lugares); vazio = /lugares/ do próprio site
+  lugaresUrl: env.VITE_LUGARES_URL || '',
   overpassUrls: list(env.VITE_OVERPASS_URLS, [
     'https://overpass-api.de/api/interpreter',
     'https://overpass.private.coffee/api/interpreter',

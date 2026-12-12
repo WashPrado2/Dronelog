@@ -230,6 +230,13 @@ export default function App() {
 
   const myCoord = geo.pos?.coord || null;
   const originCoord = origin?.coord || myCoord;
+  // a busca procura primeiro perto da pessoa (ou do pedaço de mapa que ela está vendo, sem GPS)
+  const searchNear = useCallback(() => {
+    if (myCoord) return myCoord;
+    const m = mapRef.current?.map;
+    if (m && m.getZoom() >= 9) { const c = m.getCenter(); return [c.lng, c.lat]; }
+    return null;
+  }, [myCoord]);
 
   // ------------------------------------------------------------------ cálculo das rotas
   // evitar pedágio, balsa e estrada de terra (opcionais)
@@ -1057,7 +1064,7 @@ export default function App() {
           ) : null}
           {mode === 'explore' && !plannerOpen ? (
             <div className="search-card">
-              <PlaceInput placeholder="Para onde vamos?" icon={<LogoMark size={30} />} value={dest} near={myCoord} recents={recents} onSelect={chooseDest} onPickMap={() => startPick('dest')} />
+              <PlaceInput placeholder="Para onde vamos?" icon={<LogoMark size={30} />} value={dest} near={searchNear} recents={recents} onSelect={chooseDest} onPickMap={() => startPick('dest')} />
               <button className="icon-btn" onClick={() => setModal('settings')} title="Ajustes"><UiIcon name="gear" /></button>
             </div>
           ) : mode === 'routes' && dest && routes.length && !plannerFull ? (
@@ -1084,19 +1091,19 @@ export default function App() {
               </div>
               <div className="pl-box">
                 <div className="pl-row">
-                  <PlaceInput placeholder="De onde você sai?" icon={<i className="pl-dot from" />} value={origin || (myCoord ? { title: 'Sua localização' } : null)} near={myCoord}
+                  <PlaceInput placeholder="De onde você sai?" icon={<i className="pl-dot from" />} value={origin || (myCoord ? { title: 'Sua localização' } : null)} near={searchNear}
                     recents={recents} extraOptions={myLocOption} onPickMap={() => startPick('origin')}
                     onSelect={(p) => { const o = p.me ? null : p; setOrigin(o); replan(p.coord); }}
                     onClear={() => setOrigin(null)} />
                 </div>
                 {stops.map((s, i) => (
                   <div className="pl-row" key={i}>
-                    <PlaceInput placeholder={`Parada ${i + 1}`} icon={<i className="pl-dot stop">{i + 1}</i>} value={s} near={myCoord} onPickMap={() => startPick('stop', i)} onSelect={(p) => { const st = stops.map((x, j) => (j === i ? p : x)); setStops(st); replan(null, st); }} />
+                    <PlaceInput placeholder={`Parada ${i + 1}`} icon={<i className="pl-dot stop">{i + 1}</i>} value={s} near={searchNear} onPickMap={() => startPick('stop', i)} onSelect={(p) => { const st = stops.map((x, j) => (j === i ? p : x)); setStops(st); replan(null, st); }} />
                     <button className="pl-del" aria-label={`Tirar parada ${i + 1}`} onClick={() => { const st = stops.filter((_, j) => j !== i); setStops(st); replan(null, st); }}><UiIcon name="close" size={18} /></button>
                   </div>
                 ))}
                 <div className="pl-row">
-                  <PlaceInput placeholder="Para onde vamos?" icon={<i className="pl-dot to" />} value={dest} near={myCoord} recents={recents} onSelect={chooseDest} autoFocus={!dest} onPickMap={() => startPick('dest')} />
+                  <PlaceInput placeholder="Para onde vamos?" icon={<i className="pl-dot to" />} value={dest} near={searchNear} recents={recents} onSelect={chooseDest} autoFocus={!dest} onPickMap={() => startPick('dest')} />
                 </div>
               </div>
               <div className="pl-opts">
@@ -1223,7 +1230,7 @@ export default function App() {
         <div className="sheet-modal" onClick={() => setModal(null)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="row between"><h3>Adicionar parada</h3><button className="x" onClick={() => setModal(null)}>✕</button></div>
-            <PlaceInput placeholder="Cidade, endereço ou lugar" icon="🟠" near={myCoord} autoFocus onSelect={(p) => { const st = [...stops, p]; setStops(st); setModal(null); replan(null, st); }} />
+            <PlaceInput placeholder="Cidade, endereço ou lugar" icon="🟠" near={searchNear} autoFocus onSelect={(p) => { const st = [...stops, p]; setStops(st); setModal(null); replan(null, st); }} />
           </div>
         </div>
       )}

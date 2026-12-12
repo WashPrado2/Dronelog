@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { searchPlaces } from '../services/geocoding.js';
-import { googleMapsSearchUrl, extractUrls } from '../lib/placeLinks.js';
+import { warmLocalSearch } from '../services/localSearch.js';
+import { extractUrls } from '../lib/placeLinks.js';
 import { parseLatLon } from '../lib/geo.js';
-import { openExternal } from '../lib/native.js';
 
 /**
- * Campo de endereço com sugestões (cidades, endereços, coordenadas, links de mapas colados).
- * Quando o lugar não aparece, oferece procurar no Google Maps (e colar o link aqui) ou marcar no mapa.
+ * Campo de endereço com sugestões (lugares, ruas com número, cidades, coordenadas, links de mapas colados).
+ * Quando o lugar não aparece, oferece marcar o ponto no mapa.
  */
 export default function PlaceInput({ value, placeholder, onSelect, near, recents = [], autoFocus, icon = '📍', extraOptions = [], onClear, onPickMap }) {
   const [text, setText] = useState(value?.title || '');
@@ -19,6 +19,8 @@ export default function PlaceInput({ value, placeholder, onSelect, near, recents
   const inputRef = useRef(null);
 
   useEffect(() => { setText(value?.title || ''); }, [value]);
+  // near pode ser [lon, lat] ou uma função que devolve o ponto na hora da busca
+  const nearNow = () => (typeof near === 'function' ? near() : near) || null;
 
   const search = (q) => {
     clearTimeout(timer.current);
@@ -29,8 +31,8 @@ export default function PlaceInput({ value, placeholder, onSelect, near, recents
       const c = new AbortController();
       ctrl.current = c;
       try {
-        const r = await searchPlaces(q, { near, signal: c.signal });
-        if (!c.signal.aborted) { setItems(r); setErr(r.length ? '' : 'Não achei esse lugar no mapa aberto (OpenStreetMap).'); }
+        const r = await searchPlaces(q, { near: nearNow(), signal: c.signal });
+        if (!c.signal.aborted) { setItems(r); setErr(r.length ? '' : 'Não achei esse lugar. Confira o nome ou escreva a rua e o número.'); }
       } catch {
         if (!c.signal.aborted) setErr('Sem conexão com o serviço de busca');
       } finally {
@@ -41,7 +43,6 @@ export default function PlaceInput({ value, placeholder, onSelect, near, recents
 
   const pick = (it) => {
     if (it.info) return;
-    if (it.action === 'google') { openExternal(googleMapsSearchUrl(text, near)); return; }
     if (it.action === 'map') { setOpen(false); inputRef.current?.blur(); onPickMap?.(); return; }
     setText(it.title);
     setOpen(false);
@@ -52,12 +53,10 @@ export default function PlaceInput({ value, placeholder, onSelect, near, recents
 
   const showRecents = open && text.trim().length < 2;
   const q = text.trim();
-  // não achou o lugar? procurar no Google Maps (e colar o link aqui) ou marcar no mapa
-  const helpers = !showRecents && q.length >= 3 && !loading && !extractUrls(q).length && !parseLatLon(q) ? [
-    { id: 'act-google', action: 'google', icon: '🌐', title: `Procurar “${q.length > 28 ? q.slice(0, 26) + '…' : q}” no Google Maps`, subtitle: 'Achou lá? Toque em Compartilhar › Copiar link e cole aqui' },
-    ...(onPickMap ? [{ id: 'act-map', action: 'map', icon: '📍', title: 'Marcar o lugar no mapa', subtitle: 'Arraste o mapa até o ponto certo' }] : []),
-  ] : [];
-  const pickMapRow = showRecents && onPickMap ? [{ id: 'act-map', action: 'map', icon: '📍', title: 'Marcar o lugar no mapa', subtitle: 'Ou cole aqui um link do Google Maps ou do WhatsApp' }] : [];
+  // não achou o lugar? marcar o ponto no mapa
+  const helpers = !showRecents && onPickMap && q.length >= 3 && !loading && !extractUrls(q).length && !parseLatLon(q)
+    ? [{ id: 'act-map', action: 'map', icon: '📍', title: 'Marcar o lugar no mapa', subtitle: 'Arraste o mapa até o ponto certo' }] : [];
+  const pickMapRow = showRecents && onPickMap ? [{ id: 'act-map', action: 'map', icon: '📍', title: 'Marcar o lugar no mapa', subtitle: 'Arraste o mapa até o ponto certo' }] : [];
   const list = showRecents ? [...extraOptions, ...pickMapRow, ...recents.slice(0, 6).map((r) => ({ ...r, icon: '🕘' }))] : [...items, ...helpers];
 
   return (
@@ -68,11 +67,11 @@ export default function PlaceInput({ value, placeholder, onSelect, near, recents
         value={text}
         placeholder={placeholder}
         autoFocus={autoFocus}
-        onFocus={(e) => { setOpen(true); e.target.select(); }}
+        onFocus={(e) => { setOpen(true); e.target.select(); warmLocalSearch(nearNow()); }}
         onBlur={() => setTimeout(() => setOpen(false), 180)}
         onChange={(e) => { setText(e.target.value); setOpen(true); search(e.target.value); }}
         onPaste={(e) => {
-          // o Google Maps manda "Nome\nEndereço\nlink": o campo de uma linha apagaria as quebras e grudaria o nome no link
+          // links compartilhados vêm como "Nome\nEndereço\nlink": o campo de uma linha apagaria as quebras e grudaria o nome no link
           const t = e.clipboardData?.getData('text') || '';
           if (!/\n/.test(t)) return;
           e.preventDefault();

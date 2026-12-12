@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { parseMapLink, extractUrls, isShortMapLink, isMapLink, googleMapsSearchUrl } from '../src/lib/placeLinks.js';
+import { parseMapLink, extractUrls, isShortMapLink, isMapLink } from '../src/lib/placeLinks.js';
 import { searchPlaces } from '../src/services/geocoding.js';
 
 const near = (c, lon, lat) => Math.abs(c[0] - lon) < 1e-6 && Math.abs(c[1] - lat) < 1e-6;
@@ -34,7 +34,6 @@ describe('links de mapas colados na busca', () => {
     expect(isShortMapLink('https://www.google.com/maps/place/X')).toBe(false);
     expect(extractUrls('Arena Cachoeira\nhttps://maps.app.goo.gl/AbCd?g_st=iw')).toEqual(['https://maps.app.goo.gl/AbCd?g_st=iw']);
     expect(isMapLink('https://exemplo.com/x')).toBe(false);
-    expect(googleMapsSearchUrl('arena cachoeira', [-49.26, -16.68])).toBe('https://www.google.com/maps/search/arena%20cachoeira/@-16.6800,-49.2600,13z');
   });
 });
 

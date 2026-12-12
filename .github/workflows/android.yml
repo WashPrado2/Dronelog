@@ -46,7 +46,8 @@ jobs:
         env:
           # opcionais (GitHub → Settings → Secrets and variables → Actions → Variables)
           VITE_FEEDBACK_WHATSAPP: ${{ vars.VITE_FEEDBACK_WHATSAPP }}
-          VITE_PUBLIC_URL: ${{ vars.VITE_PUBLIC_URL }}
+          # endereço do site: links de acompanhar a viagem e a busca própria de lugares
+          VITE_PUBLIC_URL: ${{ vars.VITE_PUBLIC_URL || 'https://dronelog-r6sb.vercel.app' }}
 
       - name: Copia o site para o projeto Android
         run: npx cap sync android

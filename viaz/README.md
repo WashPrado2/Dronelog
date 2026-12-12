@@ -158,6 +158,7 @@ No link ao vivo, quem tem o código **só vê** aquela viagem; só o celular do 
 | Tempo de direção do caminhoneiro | **Lei 13.103/2015** (art. 67-C do CTB) | O roteiro usa 11 h de descanso seguidas (a lei permite dividir em 8 h + 3 h). |
 | Sem sinal no caminho | Distância das sedes de município (IBGE) + lugares onde o seu sinal já caiu | É uma estimativa: há antenas em distritos e na beira das BRs. |
 | Cidades | **IBGE** (5.571 municípios) | |
+| Busca de lugares e endereços | Base própria do VIAZ: **Overture Maps** (5 milhões de lugares: lojas, quadras, igrejas, restaurantes...) + **IBGE/CNEFE** (50 milhões de endereços com número) + **Photon/OpenStreetMap** | Tudo dentro do app, sem mandar a pessoa para outro site. O app baixa só os pedaços perto de onde se procura (uns 30 KB cada) e guarda no celular. Número da casa: exato quando o IBGE tem aquele número; senão, calculado entre os vizinhos ("número aproximado"). Acha também por CEP. Atualizada todo mês. Lugares muito novos ou sem cadastro em nenhuma das bases podem faltar: dá para marcar o ponto no mapa. |
 
 **Importante:** os avisos de radar, limite de velocidade, trechos perigosos e jornada são uma **ajuda**. Siga sempre a sinalização e a lei.
 
@@ -198,11 +199,12 @@ Estrutura principal:
   - `atualizar-precos-anp.mjs`: preços da ANP.
   - `atualizar-seguranca.mjs`: acidentes da PRF, praças e radares da ANTT.
   - `gerar-municipios.mjs`: cidades do IBGE.
+  - `lugares/montar_lugares.py`: monta a base própria de busca (lugares e endereços do Brasil) em pedaços; roda todo mês no GitHub Actions e vai para a release `lugares-br`. `lugares/baixar.mjs` coloca a base dentro do site no build da Vercel.
 - `.github/workflows/` (na raiz do repositório): as automações.
 
 ## Créditos e licenças dos dados
 
 - Dados do mapa © colaboradores do **OpenStreetMap** (ODbL). Estilos **OpenFreeMap**, **OpenTopoMap** (CC-BY-SA); satélite **Esri, Maxar, Earthstar Geographics**.
-- Rotas: **OSRM**, **Valhalla** (servidor público da FOSSGIS) e **TomTom**. Busca: **Photon (komoot)**. Clima: **Open-Meteo** (CC-BY 4.0).
+- Rotas: **OSRM**, **Valhalla** (servidor público da FOSSGIS) e **TomTom**. Busca: base própria com lugares da **Overture Maps Foundation** (CDLA-Permissive-2.0 e Apache-2.0) e endereços do **IBGE — CNEFE**, mais **Photon (komoot)**. Clima: **Open-Meteo** (CC-BY 4.0).
 - Acidentes: **Polícia Rodoviária Federal** (dados abertos). Praças de pedágio e radares: **ANTT** (dados abertos).
 - Preços: **ANP** (dados abertos). Municípios: **IBGE**, via `kelvins/municipios-brasileiros` (MIT).
