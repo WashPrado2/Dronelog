@@ -7,10 +7,12 @@ import { gunzipSync, strFromU8 } from 'fflate';
 import { getConfig } from '../config.js';
 import { isNative } from '../lib/native.js';
 
-export const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+// apóstrofo some sem virar espaço: "McDonald's" -> "mcdonalds"
+export const norm = (s) => String(s || '').replace(/['’‘`´]/g, '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-// palavras que não precisam aparecer no nome
-const STOP = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'na', 'no', 'nas', 'nos', 'a', 'o', 'as', 'os']);
+// palavras que não precisam aparecer no nome (inclui "perto", "aberta"... de "farmácia aberta perto")
+const STOP = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'na', 'no', 'nas', 'nos', 'a', 'o', 'as', 'os',
+  'perto', 'proximo', 'proxima', 'proximos', 'proximas', 'aberto', 'aberta', 'abertos', 'abertas', 'agora', 'aqui', 'mim', 'mais', 'hoje']);
 // abreviações comuns
 const ALIAS = {
   r: 'rua', av: 'avenida', avd: 'avenida', al: 'alameda', tv: 'travessa', trav: 'travessa', rod: 'rodovia', est: 'estrada', estr: 'estrada',
@@ -23,6 +25,149 @@ const ALIAS = {
 };
 // tipos de rua (não contam como palavra que faltou)
 const TIPOS = new Set(['rua', 'avenida', 'alameda', 'travessa', 'rodovia', 'estrada', 'praca', 'largo', 'beco', 'viela', 'passagem', 'caminho', 'via', 'acesso', 'servidao', 'ramal', 'quadra', 'conjunto', 'ladeira', 'viaduto', 'vila']);
+
+// ---------- números por extenso: o IBGE escreve "Rua Quatorze de Julho", as pessoas "Rua 14 de Julho" ----------
+const UNID = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9 };
+const DEZ = { dez: 10, onze: 11, doze: 12, treze: 13, quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16, dezeseis: 16, dezasseis: 16,
+  dezessete: 17, dezesete: 17, dezoito: 18, dezenove: 19, dezanove: 19 };
+const DEZENAS = { vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, cincoenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90 };
+const MESES = new Set(['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']);
+const ROMANO = /^x{0,3}(ix|iv|v?i{0,3})$/;
+function romano(t) {
+  if (!t || !ROMANO.test(t)) return 0;
+  const v = { i: 1, v: 5, x: 10 };
+  let n = 0;
+  for (let i = 0; i < t.length; i++) { const a = v[t[i]], b = v[t[i + 1]] || 0; n += a < b ? -a : a; }
+  return n;
+}
+
+/**
+ * Troca números escritos por extenso (e "XV de Novembro", "1º de Maio") por algarismos, nos dois lados da comparação.
+ * Devolve { t, alt }: alt[i] guarda a palavra original quando ela virou número (para quem ainda está digitando "quator...").
+ */
+export function canonToks(toks) {
+  let out = null, alt = null;
+  for (let i = 0; i < toks.length; i++) {
+    const w = toks[i];
+    let n = 0, used = 1;
+    if (DEZENAS[w]) {
+      n = DEZENAS[w];
+      if (toks[i + 1] === 'e' && UNID[toks[i + 2]]) { n += UNID[toks[i + 2]]; used = 3; }
+    } else if (DEZ[w]) n = DEZ[w];
+    else if (UNID[w]) n = (w === 'um' || w === 'uma') ? (i > 0 && TIPOS.has(toks[i - 1]) ? 1 : 0) : UNID[w];
+    else if (w === 'primeiro' || w === 'primeira') n = 1;
+    else if (/^\d{1,3}[oa]$/.test(w)) n = parseInt(w, 10);
+    else if (toks[i + 1] === 'de' && MESES.has(toks[i + 2])) n = romano(w);
+    if (!n) { if (out) { out.push(w); alt.push(null); } continue; }
+    if (!out) { out = toks.slice(0, i); alt = new Array(i).fill(null); }
+    out.push(String(n));
+    alt.push(w);
+    i += used - 1;
+  }
+  return out ? { t: out, alt } : { t: toks, alt: null };
+}
+
+// ---------- erros de digitação ----------
+// plural e feminino: "rodoviária" = "rodoviário", "lojas" = "loja"
+export function stem(t) {
+  let n = t.length;
+  if (n > 4 && t[n - 1] === 's') n--;
+  const c = t[n - 1];
+  if (n > 4 && (c === 'a' || c === 'o' || c === 'e')) n--;
+  return n === t.length ? t : t.slice(0, n);
+}
+// como a palavra soa: "cachoeira" = "caxoeira", "shoping" = "shopping", "rezende" = "resende"
+const fonCache = new Map();
+export function fon(t) {
+  let f = fonCache.get(t);
+  if (f !== undefined) return f;
+  f = stem(t).replace(/ph/g, 'f').replace(/[cs]h/g, 'x').replace(/lh/g, 'li').replace(/nh/g, 'ni').replace(/h/g, '')
+    .replace(/y/g, 'i').replace(/w/g, 'v').replace(/k/g, 'c').replace(/c(?=[ei])/g, 's').replace(/z/g, 's').replace(/(.)\1+/g, '$1');
+  if (fonCache.size > 100000) fonCache.clear();
+  fonCache.set(t, f);
+  return f;
+}
+// diferença entre duas palavras (letra trocada, a mais, a menos ou invertida), parando em max+1
+export function editDist(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let p2 = null, p1 = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j++) {
+      let v = Math.min(p1[j] + 1, cur[j - 1] + 1, p1[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (p2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, p2[j - 2] + 1);
+      cur.push(v);
+      if (v < rowMin) rowMin = v;
+    }
+    if (rowMin > max) return max + 1;
+    p2 = p1;
+    p1 = cur;
+  }
+  return p1[b.length];
+}
+const ehNum = (t) => t.charCodeAt(0) >= 48 && t.charCodeAt(0) <= 57;
+function fuzzyScore(q, w) {
+  if (q.length < 4 || ehNum(q) || ehNum(w)) return 0;
+  const fq = fon(q), fw = fon(w);
+  if (fq === fw) return 2.6;
+  if (fq.length >= 4 && fw.startsWith(fq)) return 1.8;
+  if (fq[0] !== fw[0]) return 0;
+  const max = q.length >= 8 ? 2 : 1;
+  const d = editDist(fq, fw, max);
+  return d > max ? 0 : d === 1 ? 2 : 1.6;
+}
+
+// ---------- tipos de lugar: "farmácia" acha a Drogasil, "posto de gasolina" acha os postos ----------
+const TIPO_LUGAR = {
+  farmacia: ['Farmácia'], drogaria: ['Farmácia'], remedio: ['Farmácia'],
+  posto: ['Posto de combustível'], gasolina: ['Posto de combustível'], combustivel: ['Posto de combustível'], etanol: ['Posto de combustível'], diesel: ['Posto de combustível'],
+  hospital: ['Hospital', 'Pronto-socorro', 'Pronto atendimento'], upa: ['Pronto atendimento', 'Pronto-socorro'], 'pronto': ['Pronto-socorro', 'Pronto atendimento'], socorro: ['Pronto-socorro', 'Pronto atendimento'],
+  mercado: ['Mercado e alimentos', 'Mercado', 'Hipermercado', 'Atacadista', 'Atacado'], supermercado: ['Mercado e alimentos', 'Mercado', 'Hipermercado', 'Atacadista', 'Atacado'],
+  atacadista: ['Atacadista', 'Atacado', 'Hipermercado'], restaurante: ['Restaurante'], comida: ['Restaurante', 'Lanchonete', 'Fast food', 'Comida', 'Comida e bebida'],
+  lanchonete: ['Lanchonete', 'Fast food'], lanche: ['Lanchonete', 'Fast food', 'Food truck'], hamburguer: ['Lanchonete', 'Fast food'],
+  hotel: ['Hotel', 'Pousada', 'Hospedagem'], pousada: ['Pousada', 'Hotel', 'Hospedagem'], hospedagem: ['Hospedagem', 'Hotel', 'Pousada'],
+  banco: ['Banco', 'Caixa eletrônico'], caixa: ['Caixa eletrônico', 'Banco'], oficina: ['Oficina e serviços para carro', 'Serviços automotivos'],
+  mecanico: ['Oficina e serviços para carro', 'Serviços automotivos'], borracharia: ['Oficina e serviços para carro', 'Serviços automotivos'],
+  escola: ['Escola', 'Creche e pré-escola'], creche: ['Creche e pré-escola'], faculdade: ['Faculdade'], academia: ['Academia', 'Estúdio fitness'],
+  igreja: ['Igreja', 'Lugar religioso', 'Organização religiosa'], shopping: ['Shopping'], cafe: ['Café', 'Cafeteria'], cafeteria: ['Cafeteria', 'Café'],
+  bar: ['Bar'], estacionamento: ['Estacionamento'], aeroporto: ['Aeroporto'], dentista: ['Dentista'], clinica: ['Clínica', 'Clínica geral', 'Centro médico'],
+  petshop: ['Pet shop', 'Pet shop e veterinário'], veterinario: ['Pet shop e veterinário'], parque: ['Parque'], praca: ['Praça'],
+  policia: ['Polícia'], delegacia: ['Polícia'], bombeiro: ['Bombeiros'], cinema: ['Cinema'], conveniencia: ['Conveniência'],
+  pedagio: ['Pedágio'], carregador: ['Carregador elétrico'], eletroposto: ['Carregador elétrico'], acai: ['Sucos e açaí'],
+};
+// tipos que só valem com a palavra no nome (nem todo terminal de ônibus é "a rodoviária")
+const TIPO_COM_NOME = {
+  rodoviaria: ['Transporte público', 'Agência de viagem'], terminal: ['Transporte público'],
+  aeroporto: ['Aeroporto', 'Aviação'], estadio: ['Estádio e arena'], arena: ['Estádio e arena', 'Campo e quadra'],
+};
+let tipoCache = null;
+/**
+ * Tipos de lugar pedidos na busca: { cats: Set de categorias, comNome: precisa da palavra no nome },
+ * ou null se o texto não for só um tipo de lugar ("farmácia", "posto de gasolina", "rodoviária").
+ */
+function tiposPedidos(idx, qt) {
+  const ws = qt.filter((t) => !STOP.has(t));
+  if (!ws.length || ws.length > 2) return null;
+  if (tipoCache?.idx !== idx) {
+    const porNome = new Map();
+    idx.cats.forEach(([label], i) => { if (!porNome.has(label)) porNome.set(label, []); porNome.get(label).push(i); });
+    const porPalavra = new Map();
+    const add = (mapa, comNome) => { for (const [w, labels] of Object.entries(mapa)) porPalavra.set(stem(w), { cats: new Set(labels.flatMap((l) => porNome.get(l) || [])), comNome }); };
+    add(TIPO_COM_NOME, true);
+    add(TIPO_LUGAR, false);
+    tipoCache = { idx, porPalavra };
+  }
+  let cats = null, comNome = false;
+  for (const w of ws) {
+    const t = tipoCache.porPalavra.get(stem(w));
+    if (!t) return null;
+    comNome ||= t.comNome;
+    // "posto de gasolina": as duas palavras somam; "farmácia drogaria": idem
+    cats = cats ? new Set([...cats, ...t.cats]) : new Set(t.cats);
+  }
+  return cats.size ? { cats, comNome } : null;
+}
 
 let indexPromise = null;
 let indexFailAt = 0;
@@ -103,14 +248,16 @@ export function decodeTile(idx, j, key = '') {
   const u = idx.unid, [ox, oy] = j.o;
   const places = (j.p || []).map(([name, cat, x, y, li, conf, addr], i) => {
     const n = norm(name);
-    return { id: `${key}.${i}`, name, n, t: n.split(' '), cat, lon: ox + x / u, lat: oy + y / u, li, conf: conf || 0, addr: addr || '' };
+    const c = canonToks(n.split(' '));
+    return { id: `${key}.${i}`, name, n, t: c.t, alt: c.alt, f: c.alt ? n + ' ' + c.t.join(' ') : n, cat, lon: ox + x / u, lat: oy + y / u, li, conf: conf || 0, addr: addr || '' };
   });
   const streets = (j.s || []).map(([name, li, cep, flat]) => {
     const pts = [];
     let num = 0, x = 0, y = 0;
     for (let i = 0; i + 2 < flat.length; i += 3) { num += flat[i]; x += flat[i + 1]; y += flat[i + 2]; pts.push([num, ox + x / u, oy + y / u]); }
     const n = norm(name);
-    return { name, n, t: n.split(' '), li, cep, pts };
+    const c = canonToks(n.split(' '));
+    return { name, n, t: c.t, alt: c.alt, f: c.alt ? n + ' ' + c.t.join(' ') : n, li, cep, pts };
   });
   return { key, locs: j.l || [], places, streets };
 }
@@ -206,55 +353,97 @@ function tokScore(q, w) {
   if (a && w === a) return 3;
   if (w.startsWith(q)) return q.length >= 3 ? 2 : 1.2;
   if (a && w.startsWith(a)) return 2;
+  if (q.length >= 4 && w.length >= 4 && w[0] === q[0] && stem(q) === stem(w)) return 2.8;
   return 0;
 }
 
-/** Quanto o nome combina com as palavras digitadas (null = não combina). */
-export function matchName(qt, nameToks) {
-  let score = 0, used = 0, need = 0;
+/**
+ * Quanto o nome combina com as palavras digitadas (null = não combina).
+ * alt: palavras originais dos números por extenso; fuzzy: aceita erro de digitação (segunda tentativa).
+ */
+export function matchName(qt, nameToks, alt = null, fuzzy = false) {
+  let score = 0, used = 0, need = 0, multa = 0;
   const taken = new Array(nameToks.length).fill(false);
-  for (const q of qt) {
+  const pontua = (q, i, ultimo) => {
+    // número no meio do texto só vale inteiro: "1º de maio" não é "13 de maio"
+    if (!ultimo && ehNum(q)) return nameToks[i] === q ? 3 : 0;
+    let s = tokScore(q, nameToks[i]);
+    if (s < 3 && alt && alt[i]) s = Math.max(s, tokScore(q, alt[i]));
+    if (fuzzy && s === 0) s = fuzzyScore(q, nameToks[i]);
+    return s;
+  };
+  for (let j = 0; j < qt.length; j++) {
+    const q = qt[j];
     let best = 0, bi = -1;
-    for (let i = 0; i < nameToks.length; i++) {
-      if (taken[i]) continue;
-      const s = tokScore(q, nameToks[i]);
-      if (s > best) { best = s; bi = i; }
+    // "mc donalds" = "mcdonalds"
+    if (j + 1 < qt.length && q.length <= 4) {
+      const junto = q + qt[j + 1];
+      for (let i = 0; i < nameToks.length; i++) {
+        if (!taken[i] && (nameToks[i] === junto || (j + 2 === qt.length && junto.length >= 5 && nameToks[i].startsWith(junto)))) { bi = i; best = 3; j++; break; }
+      }
     }
-    if (bi < 0) { if (STOP.has(q)) continue; return null; }
+    if (bi < 0) {
+      for (let i = 0; i < nameToks.length; i++) {
+        if (taken[i]) continue;
+        const s = pontua(q, i, j === qt.length - 1);
+        if (s > best) { best = s; bi = i; }
+      }
+    }
+    // "mcdonalds" = "mc donalds"
+    if (bi < 0 && fuzzy && q.length >= 5) {
+      for (let i = 0; i + 1 < nameToks.length; i++) {
+        if (!taken[i] && !taken[i + 1] && nameToks[i] + nameToks[i + 1] === q) { taken[i + 1] = true; bi = i; best = 2.6; break; }
+      }
+    }
+    if (bi < 0) {
+      if (STOP.has(q)) continue;
+      // "av 25 de março" quando é "Rua 25 de Março": o tipo errado não impede, só pesa
+      if (TIPOS.has(ALIAS[q] || q)) { multa += 4; continue; }
+      return null;
+    }
     taken[bi] = true;
     used++;
     need++;
     score += best;
   }
+  // erro de digitação: só se o nome parecer bastante com o que foi digitado
+  if (fuzzy && need && (score / need) * 10 < 20) return null;
   if (!need) return null;
   let sobra = 0;
   for (let i = 0; i < nameToks.length; i++) if (!taken[i] && !STOP.has(nameToks[i]) && !TIPOS.has(nameToks[i])) sobra++;
-  return { score: (score / need) * 10, sobra, used };
+  return { score: (score / need) * 10 - multa, sobra, used };
 }
 
 // palavra mais "rara" do que foi digitado: filtro rápido antes de comparar nome por nome
-function filtroRapido(qt) {
+function filtroRapido(qt, fuzzy) {
+  if (fuzzy) return () => true;
   const ws = qt.filter((t) => !STOP.has(t)).map((t) => ALIAS[t] && t.length < 3 ? null : t).filter(Boolean);
   if (!ws.length) return () => true;
-  const w = ws.reduce((a, b) => (b.length > a.length ? b : a));
+  const w = stem(ws.reduce((a, b) => (b.length > a.length ? b : a)));
   return (n) => n.includes(w);
 }
 
 const fmtKm = (km) => (km < 1 ? `${Math.max(50, Math.round(km * 20) * 50)} m` : `${km < 10 ? km.toFixed(1).replace('.', ',') : Math.round(km)} km`);
 const fmtCep = (c) => { const s = String(c).padStart(8, '0'); return `${s.slice(0, 5)}-${s.slice(5)}`; };
 
-function placeResults(idx, tileList, qt, center, fullQuery) {
-  const ok = filtroRapido(qt);
+function placeResults(idx, tileList, qt, center, fullQuery, fuzzy = false) {
+  const ok = filtroRapido(qt, fuzzy);
+  const tipos = fuzzy ? null : tiposPedidos(idx, qt);
   const out = [];
   const qn = qt.join(' ');
   for (const T of tileList) {
     for (const p of T.places) {
-      if (!ok(p.n)) continue;
-      const m = matchName(qt, p.t);
+      let m = ok(p.f) ? matchName(qt, p.t, p.alt, fuzzy) : null;
+      if (tipos) {
+        // busca por tipo ("farmácia"): os lugares desse tipo valem igual, vence o mais perto
+        // (com ou sem a palavra no nome); quem só tem a palavra no nome ("Mercearia Rodoviária") fica atrás
+        if (tipos.cats.has(p.cat) && (m || !tipos.comNome)) m = { score: 32, sobra: 0 };
+        else if (m) m = { ...m, score: m.score - 8 };
+      }
       if (!m) continue;
       const km = distKm(center, [p.lon, p.lat]);
       let s = m.score - Math.min(8, m.sobra * 1.5) + p.conf * 0.6 - 6 * Math.log2(1 + km);
-      if (p.n === qn) s += 15;
+      if (p.n === qn || p.t.join(' ') === qn) s += 15;
       if (p.t[0] && tokScore(qt[0], p.t[0]) >= 2) s += 4;
       out.push({ s, p, T, km });
     }
@@ -316,17 +505,17 @@ function streetCenter(segs) {
   return m ? [m[1], m[2]] : null;
 }
 
-function streetResults(tileList, qt, num, center, near) {
+function streetResults(tileList, qt, num, center, near, fuzzy = false) {
   if (!qt.length) return [];
-  const ok = filtroRapido(qt);
+  const ok = filtroRapido(qt, fuzzy);
   const groups = new Map(); // nome + cidade -> trechos
   for (const T of tileList) {
     for (const st of T.streets) {
-      if (!ok(st.n)) continue;
-      const m = matchName(qt, st.t);
+      if (!ok(st.f)) continue;
+      const m = matchName(qt, st.t, st.alt, fuzzy);
       if (!m) continue;
       const loc = T.locs[st.li] || ['', ''];
-      const k = st.n + '|' + loc[0] + '|' + loc[1];
+      const k = st.t.join(' ') + '|' + loc[0] + '|' + loc[1];
       if (!groups.has(k)) groups.set(k, { name: st.name, loc, m, segs: [] });
       groups.get(k).segs.push(st);
     }
@@ -394,15 +583,16 @@ export async function searchLocal(q, { near, db, signal } = {}) {
   const pq = parseQuery(q);
   if (pq.cep) return searchCep(idx, pq.cep);
   if (!pq.toks.length) return [];
+  const qtoks = canonToks(pq.toks).t;
   // onde procurar: perto da pessoa; se depois da vírgula vier uma cidade ("..., campo grande"), nessa cidade;
   // se o texto terminar com o nome de uma cidade e perto da pessoa não houver nada parecido, também nessa cidade
   const cityExtra = pq.extra.length ? detectCity(pq.extra, db, near) : null;
   const cityToks = !cityExtra ? detectCity(pq.toks, db, near) : null;
   const variants = [];
-  if (near && !(cityExtra && distKm(near, cityExtra.city.coord) > 40)) variants.push({ center: near, toks: pq.toks });
-  if (cityExtra) variants.push({ center: cityExtra.city.coord, toks: pq.toks, maxKm: 30 });
+  if (near && !(cityExtra && distKm(near, cityExtra.city.coord) > 40)) variants.push({ center: near, toks: qtoks });
+  if (cityExtra) variants.push({ center: cityExtra.city.coord, toks: qtoks, maxKm: 30 });
   if (cityToks && cityToks.rest.length && !(near && distKm(near, cityToks.city.coord) < 25)) {
-    variants.push({ center: cityToks.city.coord, toks: cityToks.rest, maxKm: 12, seFraco: true });
+    variants.push({ center: cityToks.city.coord, toks: canonToks(cityToks.rest).t, maxKm: 12, seFraco: true });
   }
   if (!variants.length) return [];
 
@@ -414,14 +604,22 @@ export async function searchLocal(q, { near, db, signal } = {}) {
     const show = { near };
     // cidade só deduzida do fim do texto: vale o que fica nela mesma
     const naCidade = (r) => !v.seFraco || distKm(v.center, r.coord) <= 12;
-    // o texto inteiro como nome de lugar (com número de casa digitado, endereço vem antes)
-    all.push(...placeResults(idx, tileList, v.toks, v.center, show).filter(naCidade).map((r) => ({ ...r, score: r.score - (pq.num != null ? 20 : 0) })));
-    // como rua (com número, se tiver)
-    if (pq.num != null) all.push(...streetResults(tileList, v.toks, pq.num, v.center, near).filter(naCidade));
-    else {
-      all.push(...streetResults(tileList, v.toks, null, v.center, near).filter(naCidade));
-      if (pq.numAlt != null) all.push(...streetResults(tileList, v.toks.slice(0, -1), pq.numAlt, v.center, near).filter(naCidade).map((r) => ({ ...r, score: r.score + 2 })));
-    }
+    const procura = (fuzzy) => {
+      const r = [];
+      // o texto inteiro como nome de lugar (com número de casa digitado, endereço vem antes)
+      r.push(...placeResults(idx, tileList, v.toks, v.center, show, fuzzy).filter(naCidade).map((x) => ({ ...x, score: x.score - (pq.num != null ? 20 : 0) })));
+      // como rua (com número, se tiver)
+      if (pq.num != null) r.push(...streetResults(tileList, v.toks, pq.num, v.center, near, fuzzy).filter(naCidade));
+      else {
+        r.push(...streetResults(tileList, v.toks, null, v.center, near, fuzzy).filter(naCidade));
+        if (pq.numAlt != null) r.push(...streetResults(tileList, v.toks.slice(0, -1), pq.numAlt, v.center, near, fuzzy).filter(naCidade).map((x) => ({ ...x, score: x.score + 2 })));
+      }
+      return r;
+    };
+    // nada com as palavras certinhas? tenta de novo aceitando erro de digitação
+    let got = procura(false);
+    if (!got.length && !v.seFraco) got = procura(true);
+    all.push(...got);
   }
   all.sort((a, b) => b.score - a.score);
   const seen = new Set();

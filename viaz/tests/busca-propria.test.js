@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { gzipSync, strToU8 } from 'fflate';
 import {
   parseQuery, matchName, locateNumber, detectCity, buildIndex, pickLeaves, decodeTile, searchLocal, norm, _resetLocalSearch,
+  canonToks, fon, editDist,
 } from '../src/services/localSearch.js';
 import { buildMunicipios } from '../src/services/municipios.js';
 
@@ -42,6 +43,11 @@ const TILE = {
     ['Arena Beach Cachoeirinha', 1, ...rel(-54.70, -20.50), 0, 9, ''],
     ['Rua 10', 2, ...rel(-54.6100, -20.4500), 0, 6, ''],
     ['Padaria Pão Quente', 3, ...rel(-54.6190, -20.4430), 0, 7, 'Rua 14 de Julho, 100'],
+    ["McDonald's", 4, ...rel(-54.6150, -20.4600), 0, 9, 'Av. Afonso Pena, 2000'],
+    ['Drogasil', 5, ...rel(-54.6205, -20.4430), 0, 9, ''],
+    ['Farmácia Central', 5, ...rel(-54.6300, -20.4500), 0, 8, ''],
+    ['Mercearia Rodoviária', 3, ...rel(-54.6240, -20.4637), 0, 7, ''],
+    ['Rodoviária de Campo Grande', 6, ...rel(-54.6014, -20.5136), 0, 8, ''],
   ],
   s: [
     rua('Avenida Afonso Pena', 0, 79005000, [[1413, -54.6228, -20.4648], [1447, -54.6225, -20.4648], [1465, -54.6223, -20.4647]]),
@@ -52,12 +58,14 @@ const TILE = {
     rua('Rua 10', 0, 79100010, [[200, -54.6000, -20.4300], [260, -54.5995, -20.4300]]),
     rua('Rua 10', 0, 79200020, [[210, -54.6600, -20.4900], [290, -54.6592, -20.4900]]),
     rua('Rua Sem Número', 0, 79300000, [[0, -54.6400, -20.4400], [0, -54.6410, -20.4405]]),
+    // o IBGE escreve os números por extenso
+    rua('Rua Quatorze de Julho', 0, 79010470, [[100, -54.6190, -20.4500], [200, -54.6190, -20.4490]]),
   ],
 };
 const INDEX = {
   v: 'teste-1', raiz: RAIZ, unid: U,
-  cats: [['Lugar', '📍'], ['Estádio e arena', '🏟️'], ['Estacionamento', '🅿️'], ['Padaria', '🥖']],
-  t: { [T.k]: [4, 6, 3] },
+  cats: [['Lugar', '📍'], ['Estádio e arena', '🏟️'], ['Estacionamento', '🅿️'], ['Padaria', '🥖'], ['Fast food', '🍟'], ['Farmácia', '💊'], ['Transporte público', '🚌']],
+  t: { [T.k]: [9, 7, 3] },
 };
 const CEPS = { '79002': { '073': [Math.round(-54.6160 * U), Math.round(-20.4637 * U), 'Avenida Afonso Pena', 'Campo Grande', 'MS'] } };
 
@@ -85,6 +93,46 @@ describe('busca própria: texto digitado', () => {
     expect(matchName(['arena', 'cachoeira'], norm('Arena Fitness').split(' '))).toBeNull();
     expect(matchName(['dr', 'camillo'], norm('Rua Doutor Camillo Mendes').split(' '))).not.toBeNull();
     expect(matchName(['rua', 'de', 'flores'], norm('Rua Flores').split(' '))).not.toBeNull(); // "de" não precisa aparecer
+  });
+
+  it('números por extenso viram algarismos dos dois lados', () => {
+    const c = (t) => canonToks(norm(t).split(' ')).t.join(' ');
+    expect(c('Rua Quatorze de Julho')).toBe('rua 14 de julho');
+    expect(c('Rua Vinte e Cinco de Março')).toBe('rua 25 de marco');
+    expect(c('Rua XV de Novembro')).toBe('rua 15 de novembro');
+    expect(c('Avenida Primeiro de Maio')).toBe('avenida 1 de maio');
+    expect(c('1º de Maio')).toBe('1 de maio');
+    expect(c('1o de maio')).toBe('1 de maio');
+    expect(c('Rua Um')).toBe('rua 1');
+    expect(c('Um Lugar Bom')).toBe('um lugar bom');
+    expect(c('Dom Pedro II')).toBe('dom pedro ii');
+    expect(canonToks(['rua', 'quatorze']).alt).toEqual([null, 'quatorze']); // quem ainda digita "quator..." também acha
+    expect(matchName(['rua', 'quator'], ['rua', '14'], [null, 'quatorze'])).not.toBeNull();
+  });
+
+  it('aceita erro de digitação só na segunda tentativa, e com cuidado', () => {
+    expect(fon('cachoeira')).toBe(fon('caxoeira'));
+    expect(fon('shopping')).toBe(fon('shoping'));
+    expect(editDist('aren', 'arne', 1)).toBe(1); // letras invertidas
+    expect(editDist('caxoer', 'caxoeir', 1)).toBe(1);
+    const nome = norm('Arena Cachoeira').split(' ');
+    expect(matchName(['arena', 'cachoera'], nome)).toBeNull();
+    expect(matchName(['arena', 'cachoera'], nome, null, true)).not.toBeNull();
+    expect(matchName(['areana', 'caxoeira'], nome, null, true)).not.toBeNull();
+    expect(matchName(['arena', 'fitness'], nome, null, true)).toBeNull();
+    expect(matchName(['rodoviaria'], norm('Terminal Rodoviário').split(' '))).not.toBeNull(); // feminino/masculino
+  });
+
+  it('apóstrofo, palavras grudadas, tipo de rua errado e número no meio', () => {
+    expect(norm("McDonald's")).toBe('mcdonalds');
+    expect(matchName(['mc', 'donalds'], ['mcdonalds'])).not.toBeNull();
+    expect(matchName(['mcdonalds'], ['mc', 'donalds'], null, true)).not.toBeNull();
+    const rua25 = canonToks(norm('Rua Vinte e Cinco de Março').split(' ')).t;
+    const av = matchName(['av', '25', 'de', 'marco'], rua25);
+    expect(av).not.toBeNull();
+    expect(av.score).toBeLessThan(matchName(['rua', '25', 'de', 'marco'], rua25).score);
+    expect(matchName(['rua', '1', 'de', 'maio'], ['rua', '13', 'de', 'maio'])).toBeNull();
+    expect(matchName(['rua', '1'], ['rua', '13'])).not.toBeNull(); // ainda digitando
   });
 
   it('acha a cidade no fim do texto, a mais perto de quem procura', () => {
@@ -179,6 +227,25 @@ describe('busca própria: resultados', () => {
     const c = await searchLocal('79002-073', { near: CG, db });
     expect(c[0]).toMatchObject({ title: 'Avenida Afonso Pena', icon: '📮' });
     expect(c[0].subtitle).toContain('CEP 79002-073');
+  });
+
+  it('rua com número por extenso e erros de digitação', async () => {
+    const r = await searchLocal('rua 14 de julho, 150', { near: CG, db });
+    expect(r[0].title).toBe('Rua Quatorze de Julho, 150');
+    expect((await searchLocal('r 14 de julho 200', { near: CG, db }))[0].title).toBe('Rua Quatorze de Julho, 200');
+    expect((await searchLocal('arena cachoera', { near: CG, db }))[0].title).toBe('Arena Cachoeira');
+    expect((await searchLocal('arena caxoeira', { near: CG, db }))[0].title).toBe('Arena Cachoeira');
+    expect((await searchLocal('mc donalds', { near: CG, db }))[0].title).toBe("McDonald's");
+    expect((await searchLocal('mcdonalds', { near: CG, db }))[0].title).toBe("McDonald's");
+  });
+
+  it('busca por tipo de lugar: o mais perto primeiro, com ou sem a palavra no nome', async () => {
+    const r = await searchLocal('farmacia aberta perto', { near: CG, db });
+    expect(r.slice(0, 2).map((x) => x.title)).toEqual(['Drogasil', 'Farmácia Central']);
+    // rodoviária: a de verdade antes da mercearia com o mesmo nome, mesmo mais longe
+    const rod = await searchLocal('rodoviaria', { near: CG, db });
+    expect(rod[0].title).toBe('Rodoviária de Campo Grande');
+    expect(rod.some((x) => x.title === 'Mercearia Rodoviária')).toBe(true);
   });
 
   it('sem a base (ex.: rodando no computador) não quebra a busca', async () => {
