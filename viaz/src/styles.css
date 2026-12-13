@@ -639,3 +639,28 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-dire
 .pick-dot { position: absolute; left: 50%; bottom: -4px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #111; box-shadow: 0 0 0 2px #fff; }
 .pick-bar { pointer-events: auto; position: absolute; left: 12px; right: 12px; bottom: calc(14px + var(--safe-bottom, 0px)); display: grid; grid-template-columns: 1fr 2fr; gap: 10px; background: var(--bg); padding: 10px; border-radius: 18px; box-shadow: var(--shadow); }
 .pi-list li.pi-act .pi-li-text b, .pi-list li.pi-act .pi-li-text small, .pi-list li.pi-info .pi-li-text b, .pi-list li.pi-info .pi-li-text small { white-space: normal; overflow: visible; text-overflow: clip; }
+
+/* lugares salvos */
+.saved-row { margin-top: 12px; }
+.recents.saved-row + .recents { margin-top: 8px; }
+.recent.saved i { font-style: normal; font-size: 16px; line-height: 1; }
+.recent.saved.empty { background: transparent; border: 1.5px dashed var(--line); color: var(--muted); }
+.recent.saved.empty small { font-weight: 500; font-size: 12px; }
+.recent.saved.ghost { background: transparent; color: var(--brand-text); border: 1.5px solid var(--line); }
+.saved-list { list-style: none; padding: 0; margin: 8px 0 12px; }
+.saved-list li { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--line); }
+.saved-go { flex: 1; display: flex; align-items: center; gap: 12px; padding: 12px 4px; text-align: left; min-width: 0; }
+.saved-go i { font-style: normal; font-size: 22px; width: 30px; text-align: center; flex: none; }
+.saved-go span { display: flex; flex-direction: column; min-width: 0; }
+.saved-go b { font-size: 15.5px; }
+.saved-go small { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.saved-list li.empty .saved-go b { color: var(--brand-text); }
+.saved-btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); flex: none; font-size: 16px; }
+.saved-edit { flex: 1; display: flex; gap: 8px; padding: 8px 0; }
+.saved-edit .btn { flex: none; }
+.save-sheet .seg.wide { margin: 10px 0 6px; }
+.save-sheet .col.gap { margin-top: 12px; }
+.btn.ghost.remove { color: var(--err); }
+.tiny { font-size: 12px; margin-top: 12px; }
+.sheet-actions .btn.icon.star { font-size: 22px; }
+.sheet-actions .btn.icon.star.on { color: #f5b301; }

@@ -443,8 +443,11 @@ function placeResults(idx, tileList, qt, center, fullQuery, fuzzy = false) {
       if (!m) continue;
       const km = distKm(center, [p.lon, p.lat]);
       let s = m.score - Math.min(8, m.sobra * 1.5) + p.conf * 0.6 - 6 * Math.log2(1 + km);
-      if (p.n === qn || p.t.join(' ') === qn) s += 15;
-      if (p.t[0] && tokScore(qt[0], p.t[0]) >= 2) s += 4;
+      // busca por tipo: entre os lugares do tipo, vale a distância (a Drogasil a 100 m antes da "Farmácia X" a 500 m)
+      if (!(tipos && tipos.cats.has(p.cat))) {
+        if (p.n === qn || p.t.join(' ') === qn) s += 15;
+        if (p.t[0] && tokScore(qt[0], p.t[0]) >= 2) s += 4;
+      }
       out.push({ s, p, T, km });
     }
   }

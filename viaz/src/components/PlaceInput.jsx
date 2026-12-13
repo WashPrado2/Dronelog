@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { searchPlaces } from '../services/geocoding.js';
 import { warmLocalSearch } from '../services/localSearch.js';
 import { extractUrls } from '../lib/placeLinks.js';
+import { matchSaved, savedAsPlace, findSaved } from '../lib/savedPlaces.js';
 import { parseLatLon } from '../lib/geo.js';
 
 const HINT_CIDADE = { id: 'hint-cidade', info: true, icon: '💡', title: 'Não é esse? Escreva a cidade junto', subtitle: 'Ex.: arena cachoeira, campo grande — ou ligue a localização' };
@@ -10,7 +11,7 @@ const HINT_CIDADE = { id: 'hint-cidade', info: true, icon: '💡', title: 'Não 
  * Campo de endereço com sugestões (lugares, ruas com número, cidades, coordenadas, links de mapas colados).
  * Quando o lugar não aparece, oferece marcar o ponto no mapa.
  */
-export default function PlaceInput({ value, placeholder, onSelect, near, recents = [], autoFocus, icon = '📍', extraOptions = [], onClear, onPickMap }) {
+export default function PlaceInput({ value, placeholder, onSelect, near, recents = [], saved = [], autoFocus, icon = '📍', extraOptions = [], onClear, onPickMap }) {
   const [text, setText] = useState(value?.title || '');
   const [items, setItems] = useState([]);
   const [open, setOpen] = useState(false);
@@ -65,7 +66,12 @@ export default function PlaceInput({ value, placeholder, onSelect, near, recents
   const helpers = !showRecents && onPickMap && q.length >= 3 && !loading && !extractUrls(q).length && !parseLatLon(q)
     ? [{ id: 'act-map', action: 'map', icon: '📍', title: 'Marcar o lugar no mapa', subtitle: 'Arraste o mapa até o ponto certo' }] : [];
   const pickMapRow = showRecents && onPickMap ? [{ id: 'act-map', action: 'map', icon: '📍', title: 'Marcar o lugar no mapa', subtitle: 'Arraste o mapa até o ponto certo' }] : [];
-  const list = showRecents ? [...extraOptions, ...pickMapRow, ...recents.slice(0, 6).map((r) => ({ ...r, icon: '🕘' }))] : [...items, ...helpers];
+  const savedRows = (saved || []).map(savedAsPlace);
+  const savedHits = showRecents ? [] : matchSaved(saved, q);
+  const recentRows = recents.filter((r) => !r.saved && !findSaved(saved, r.coord)).slice(0, 6).map((r) => ({ ...r, icon: '🕘' }));
+  const list = showRecents
+    ? [...extraOptions, ...savedRows, ...pickMapRow, ...recentRows]
+    : [...savedHits, ...items.filter((it) => !savedHits.some((s) => s.coord && it.coord && Math.abs(s.coord[0] - it.coord[0]) + Math.abs(s.coord[1] - it.coord[1]) < 0.0004)), ...helpers];
 
   return (
     <div className="place-input">
@@ -87,7 +93,7 @@ export default function PlaceInput({ value, placeholder, onSelect, near, recents
           setOpen(true);
           search(t);
         }}
-        onKeyDown={(e) => { if (e.key === 'Enter' && items[0] && !items[0].info) pick(items[0]); }}
+        onKeyDown={(e) => { const first = savedHits[0] || items[0]; if (e.key === 'Enter' && first && !first.info) pick(first); }}
         enterKeyHint="search"
         autoComplete="off"
         spellCheck={false}
@@ -95,7 +101,7 @@ export default function PlaceInput({ value, placeholder, onSelect, near, recents
       {loading ? <span className="pi-spin" /> : text && onClear ? <button className="pi-clear" onMouseDown={(e) => e.preventDefault()} onClick={() => { setText(''); onClear(); inputRef.current?.focus(); }}>✕</button> : null}
       {open && (list.length > 0 || (err && !showRecents)) && (
         <ul className="pi-list">
-          {!items.length && err && !showRecents ? <li className="pi-empty">{err}</li> : null}
+          {!items.length && !savedHits.length && err && !showRecents ? <li className="pi-empty">{err}</li> : null}
           {list.map((it) => (
             <li key={it.id + (it.subtitle || '')} className={it.action ? 'pi-act' : it.info ? 'pi-info' : undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(it)}>
               <span className="pi-li-icon">{it.icon || '📍'}</span>

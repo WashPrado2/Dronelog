@@ -5,6 +5,8 @@ import { ethanolVerdict } from '../services/fuel.js';
 import { fmtPriceShort, fmtClock } from '../lib/format.js';
 import { AnpWeek } from './tabs/common.jsx';
 import { UiIcon } from './UiIcons.jsx';
+import { SavedChips } from './SavedPlaces.jsx';
+import { findSaved } from '../lib/savedPlaces.js';
 
 const SHOW = [['G', 'Gasolina'], ['E', 'Etanol'], ['D10', 'Diesel S10']];
 
@@ -14,7 +16,7 @@ function greeting() {
 }
 
 /** Painel da tela inicial: preço do combustível na cidade onde você está e destinos recentes. */
-export default function HomePanel({ db, anp, coord, fuel, recents, onPick, collapsed, onToggle, weather, onSos, onFeedback }) {
+export default function HomePanel({ db, anp, coord, fuel, recents, onPick, collapsed, onToggle, weather, onSos, onFeedback, saved, onSavedDefine, onSavedManage }) {
   const city = useMemo(() => (db && coord ? nearestCity(db, coord, 60) : null), [db, coord?.[0]?.toFixed(2), coord?.[1]?.toFixed(2)]);
   const prices = useMemo(() => {
     if (!anp) return null;
@@ -83,9 +85,11 @@ export default function HomePanel({ db, anp, coord, fuel, recents, onPick, colla
         <p className="home-sub">Preços da ANP indisponíveis agora.</p>
       )}
 
+      {saved ? <SavedChips saved={saved} onGo={onPick} onDefine={onSavedDefine} onManage={onSavedManage} /> : null}
+
       {recents?.length ? (
         <div className="recents">
-          {recents.slice(0, 6).map((r) => (
+          {recents.filter((r) => !r.saved && !findSaved(saved, r.coord)).slice(0, 6).map((r) => (
             <button key={r.title + (r.subtitle || '')} className="recent" onClick={() => onPick(r)}>
               <UiIcon name="clock" size={15} />
               <span>{r.title}</span>

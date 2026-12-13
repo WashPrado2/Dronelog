@@ -22,6 +22,8 @@ import SosSheet from './components/SosSheet.jsx';
 import TripQuestions from './components/TripQuestions.jsx';
 import ReviewSheet from './components/ReviewSheet.jsx';
 import SensorTest from './components/SensorTest.jsx';
+import { SaveSheet, SavedSheet } from './components/SavedPlaces.jsx';
+import { findSaved } from './lib/savedPlaces.js';
 import { usePersist } from './lib/storage.js';
 import { createNearResolver, rememberRegion } from './lib/searchArea.js';
 import { bboxOf, haversine } from './lib/geo.js';
@@ -95,6 +97,7 @@ export default function App() {
   const [vehicle, setVehicle] = usePersist('vehicle', () => vehicleFromPreset('popular'));
   const [manualPrices, setManualPrices] = usePersist('manualPrices', {});
   const [recents, setRecents] = usePersist('recents', []);
+  const [saved, setSaved] = usePersist('salvos', []); // Casa, Trabalho e outros (só no aparelho)
   const [copilot, setCopilot] = usePersist('copilot', {});
   const [mode, setMode] = useState('explore'); // explore | routes | nav
   const geo = useGeolocation(true, { background: mode === 'nav' });
@@ -285,7 +288,7 @@ export default function App() {
 
   const chooseDest = (place) => {
     setDest(place);
-    setRecents((r) => [place, ...r.filter((x) => x.title !== place.title)].slice(0, 12));
+    if (!place.saved) setRecents((r) => [place, ...r.filter((x) => x.title !== place.title)].slice(0, 12));
     if (!originCoord) { geo.start(); setPlannerOpen(true); }
     calc(originCoord, place, stops);
   };
@@ -1074,7 +1077,7 @@ export default function App() {
           ) : null}
           {mode === 'explore' && !plannerOpen ? (
             <div className="search-card">
-              <PlaceInput placeholder="Para onde vamos?" icon={<LogoMark size={30} />} value={dest} near={searchNear} recents={recents} onSelect={chooseDest} onPickMap={() => startPick('dest')} />
+              <PlaceInput placeholder="Para onde vamos?" icon={<LogoMark size={30} />} value={dest} near={searchNear} recents={recents} saved={saved} onSelect={chooseDest} onPickMap={() => startPick('dest')} />
               <button className="icon-btn" onClick={() => setModal('settings')} title="Ajustes"><UiIcon name="gear" /></button>
             </div>
           ) : mode === 'routes' && dest && routes.length && !plannerFull ? (
@@ -1102,18 +1105,18 @@ export default function App() {
               <div className="pl-box">
                 <div className="pl-row">
                   <PlaceInput placeholder="De onde você sai?" icon={<i className="pl-dot from" />} value={origin || (myCoord ? { title: 'Sua localização' } : null)} near={searchNear}
-                    recents={recents} extraOptions={myLocOption} onPickMap={() => startPick('origin')}
+                    recents={recents} saved={saved} extraOptions={myLocOption} onPickMap={() => startPick('origin')}
                     onSelect={(p) => { const o = p.me ? null : p; setOrigin(o); replan(p.coord); }}
                     onClear={() => setOrigin(null)} />
                 </div>
                 {stops.map((s, i) => (
                   <div className="pl-row" key={i}>
-                    <PlaceInput placeholder={`Parada ${i + 1}`} icon={<i className="pl-dot stop">{i + 1}</i>} value={s} near={searchNear} onPickMap={() => startPick('stop', i)} onSelect={(p) => { const st = stops.map((x, j) => (j === i ? p : x)); setStops(st); replan(null, st); }} />
+                    <PlaceInput placeholder={`Parada ${i + 1}`} icon={<i className="pl-dot stop">{i + 1}</i>} value={s} near={searchNear} saved={saved} onPickMap={() => startPick('stop', i)} onSelect={(p) => { const st = stops.map((x, j) => (j === i ? p : x)); setStops(st); replan(null, st); }} />
                     <button className="pl-del" aria-label={`Tirar parada ${i + 1}`} onClick={() => { const st = stops.filter((_, j) => j !== i); setStops(st); replan(null, st); }}><UiIcon name="close" size={18} /></button>
                   </div>
                 ))}
                 <div className="pl-row">
-                  <PlaceInput placeholder="Para onde vamos?" icon={<i className="pl-dot to" />} value={dest} near={searchNear} recents={recents} onSelect={chooseDest} autoFocus={!dest} onPickMap={() => startPick('dest')} />
+                  <PlaceInput placeholder="Para onde vamos?" icon={<i className="pl-dot to" />} value={dest} near={searchNear} recents={recents} saved={saved} onSelect={chooseDest} autoFocus={!dest} onPickMap={() => startPick('dest')} />
                 </div>
               </div>
               <div className="pl-opts">
@@ -1159,6 +1162,7 @@ export default function App() {
               </div>
             ) : null}
             <HomePanel db={db} anp={anp} coord={myCoord} fuel={fuel} recents={recents} onPick={chooseDest} weather={wxHere?.data}
+              saved={saved} onSavedDefine={(t) => setModal({ salvos: true, definir: t })} onSavedManage={() => setModal({ salvos: true })}
               collapsed={!!settings.homeCollapsed} onToggle={() => setSettings({ ...settings, homeCollapsed: !settings.homeCollapsed })}
               onFeedback={() => setModal('feedback')} />
           </div>
@@ -1184,6 +1188,10 @@ export default function App() {
           </div>
           <div className="sheet-actions">
             <button className="btn ghost sim" onClick={() => startNav(true)} title="Ver a viagem andando sozinha"><UiIcon name="play" size={16} /> Simular</button>
+            {dest ? (() => {
+              const s = findSaved(saved, dest.coord) || (dest.salvoId ? saved.find((x) => x.id === dest.salvoId) : null);
+              return <button className={'btn ghost icon star' + (s ? ' on' : '')} onClick={() => setModal({ salvar: dest })} title={s ? `Salvo como ${s.nome}` : 'Salvar este destino'} aria-label={s ? `Salvo como ${s.nome}` : 'Salvar este destino'}>{s ? '★' : '☆'}</button>;
+            })() : null}
             <button className="btn ghost icon" onClick={() => setModal('share')} title="Compartilhar viagem" aria-label="Compartilhar viagem"><UiIcon name="share" size={20} /></button>
             <button className="btn primary" onClick={() => startNav(false)}><UiIcon name="nav" size={18} /> Iniciar</button>
           </div>
@@ -1240,7 +1248,7 @@ export default function App() {
         <div className="sheet-modal" onClick={() => setModal(null)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="row between"><h3>Adicionar parada</h3><button className="x" onClick={() => setModal(null)}>✕</button></div>
-            <PlaceInput placeholder="Cidade, endereço ou lugar" icon="🟠" near={searchNear} autoFocus onSelect={(p) => { const st = [...stops, p]; setStops(st); setModal(null); replan(null, st); }} />
+            <PlaceInput placeholder="Cidade, endereço ou lugar" icon="🟠" near={searchNear} saved={saved} autoFocus onSelect={(p) => { const st = [...stops, p]; setStops(st); setModal(null); replan(null, st); }} />
           </div>
         </div>
       )}
@@ -1262,10 +1270,19 @@ export default function App() {
               <button className="btn primary" onClick={() => { const p = modal.place || { id: 'pt', title: 'Ponto no mapa', coord: modal.point }; setModal(null); chooseDest({ ...p, coord: modal.point }); }}>Ir para cá</button>
               <button className="btn" onClick={() => { const p = { ...(modal.place || { title: 'Ponto no mapa' }), coord: modal.point }; setOrigin(p); setModal(null); setPlannerOpen(true); replan(p.coord); }}>Sair daqui</button>
               {dest ? <button className="btn" onClick={() => { const st = [...stops, { ...(modal.place || { title: 'Parada' }), coord: modal.point }]; setStops(st); setModal(null); setPlannerOpen(true); replan(null, st); }}>Adicionar como parada</button> : null}
+              <button className="btn ghost" onClick={() => setModal({ salvar: { ...(modal.place || { title: 'Ponto no mapa' }), coord: modal.point } })}>☆ Salvar este lugar</button>
               <button className="btn ghost" onClick={() => setModal({ ...modal, report: true })}>⚠️ Informar alerta aqui</button>
             </div>
           </div>
         </div>
+      )}
+      {modal?.salvar && (
+        <SaveSheet place={modal.salvar} saved={saved} setSaved={setSaved} onClose={() => setModal(null)}
+          onDone={(nome) => { setModal(null); showToast(nome ? `Salvo como ${nome}` : 'Tirado dos lugares salvos'); }} />
+      )}
+      {modal?.salvos && (
+        <SavedSheet saved={saved} setSaved={setSaved} near={searchNear} startDefine={modal.definir || null}
+          onClose={() => setModal(null)} onGo={(p) => { setModal(null); chooseDest(p); }} />
       )}
       {toast ? <div className="toast">{toast}</div> : null}
     </div>
