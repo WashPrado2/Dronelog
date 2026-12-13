@@ -1,0 +1,27 @@
+{
+  "name": "dronelog",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "DroneLog — pulverização com drone: janela de aplicação (vento, Delta T, chuva, inversão), talhões no mapa, calculadora de calda e caderno de aplicações no formato da Portaria MAPA 298/2021.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "icones": "node scripts/gerar-icones.mjs"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.1",
+    "fflate": "^0.8.4",
+    "maplibre-gl": "^5.24.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.7.0",
+    "vite": "^6.4.1",
+    "vite-plugin-pwa": "^1.0.0",
+    "vitest": "^3.2.4"
+  }
+}
