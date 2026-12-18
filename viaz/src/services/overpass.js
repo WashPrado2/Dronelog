@@ -403,6 +403,15 @@ export async function fetchRouteFeatures(route, { signal, onProgress, truck = fa
   const result = processRouteElements(route, elements);
   result.partial = failed.length > 0;
   result.missingKm = Math.round(failed.reduce((a, f) => a + lineKm(f.coords), 0));
+  if (failed.length) {
+    // trechos (em metros ao longo da rota) que ficaram sem resposta
+    const li = new LineIndex(route.coords, route.cum);
+    const at = (c) => li.nearest(c, 3000)?.along;
+    result.gaps = failed.map((f) => {
+      const a = at(f.coords[0]), b = at(f.coords[f.coords.length - 1]);
+      return a == null || b == null ? [0, Infinity] : [Math.min(a, b), Math.max(a, b)];
+    });
+  }
   if (result.partial) {
     logDiag('overpass', `rota ${Math.round(route.distance / 1000)} km: faltou ~${result.missingKm} km (${[...new Set(errors)].slice(0, 3).join('; ')})`);
   } else {

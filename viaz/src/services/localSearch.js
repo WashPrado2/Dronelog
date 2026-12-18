@@ -640,6 +640,74 @@ export async function localSearchInfo() {
   }
 }
 
+/** Pedaços que a linha da rota atravessa (com folga de `bufKm`), na ordem do caminho. */
+export function leavesAlongLine(idx, coords, bufKm = 1.5) {
+  const buf = bufKm / KM_GRAU;
+  const grid = new Map(); // quadrado de 1 grau -> pedaços que encostam nele
+  for (const L of idx.leaves) {
+    for (let x = Math.floor(L.x0 - buf * 3); x <= Math.floor(L.x1 + buf * 3); x++) {
+      for (let y = Math.floor(L.y0 - buf); y <= Math.floor(L.y1 + buf); y++) {
+        const k = `${x},${y}`;
+        if (!grid.has(k)) grid.set(k, []);
+        grid.get(k).push(L);
+      }
+    }
+  }
+  const out = new Map();
+  for (const [x, y] of coords) {
+    const bx = buf / Math.max(0.2, Math.cos((y * Math.PI) / 180));
+    for (const L of grid.get(`${Math.floor(x)},${Math.floor(y)}`) || []) {
+      if (!out.has(L.k) && x >= L.x0 - bx && x <= L.x1 + bx && y >= L.y0 - buf && y <= L.y1 + buf) out.set(L.k, L);
+    }
+  }
+  return [...out.values()];
+}
+
+/**
+ * Lugares de certas categorias (nomes da lista `cats` do índice) nos pedaços por onde a rota passa.
+ * Serve de reserva quando o servidor do mapa (OpenStreetMap) não responde: postos, restaurantes, hotéis...
+ * Não guarda os pedaços abertos na memória da busca (são muitos numa viagem longa).
+ */
+export async function placesAlongRoute(coords, { cats, bufKm = 1.5, signal, conc = 6, maxKb = 15000 } = {}) {
+  const idx = await loadIndex();
+  const want = new Map();
+  idx.cats.forEach(([label], i) => { if (cats.includes(label)) want.set(i, label); });
+  let kb = 0;
+  const leaves = leavesAlongLine(idx, coords, bufKm).filter((L) => (kb += L.kb) <= maxKb);
+  const out = [];
+  let next = 0, ok = 0;
+  const work = async () => {
+    while (next < leaves.length) {
+      if (signal?.aborted) return;
+      const L = leaves[next++];
+      try {
+        const cached = tiles.get(L.k);
+        if (cached) {
+          const t = await cached;
+          for (const p of t.places) {
+            if (want.has(p.cat)) out.push({ id: p.id, name: p.name, cat: want.get(p.cat), coord: [p.lon, p.lat], city: t.locs[p.li]?.[0] || '', uf: t.locs[p.li]?.[1] || '', conf: p.conf, addr: p.addr });
+          }
+        } else {
+          const r = await fetch(`${idx.base}t/${L.k}.bin?v=${encodeURIComponent(idx.v || '')}`, { signal });
+          if (!r.ok) continue;
+          const j = JSON.parse(decodeText(await r.arrayBuffer()));
+          const u = idx.unid, [ox, oy] = j.o, locs = j.l || [];
+          (j.p || []).forEach(([name, cat, x, y, li, conf, addr], i) => {
+            if (want.has(cat)) out.push({ id: `${L.k}.${i}`, name, cat: want.get(cat), coord: [ox + x / u, oy + y / u], city: locs[li]?.[0] || '', uf: locs[li]?.[1] || '', conf: conf || 0, addr: addr || '' });
+          });
+        }
+        ok++;
+      } catch (e) {
+        if (signal?.aborted) return;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(conc, leaves.length) }, work));
+  if (signal?.aborted) throw Object.assign(new Error('cancelado'), { name: 'AbortError' });
+  if (leaves.length && !ok) throw new Error('base de lugares indisponível');
+  return out;
+}
+
 export function _resetLocalSearch() {
   indexPromise = null;
   indexFailAt = 0;

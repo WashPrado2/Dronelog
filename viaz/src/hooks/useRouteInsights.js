@@ -3,6 +3,7 @@ import { LineIndex, bboxOf } from '../lib/geo.js';
 import { loadMunicipios, citiesAlongRoute, nearestCity } from '../services/municipios.js';
 import { loadAnpSummary, anpCitiesAlongRoute, priceStations } from '../services/anp.js';
 import { fetchRouteFeatures } from '../services/overpass.js';
+import { localRouteFeatures, mergeLocalFeatures } from '../services/routePlaces.js';
 import { fetchReports, reportsAlongRoute } from '../services/reports.js';
 import { loadPrfSummary, loadPrfState, loadTollPlazas, loadRadars, routeSafety, routeUfs, tollsAlongRoute } from '../services/safety.js';
 import { radarsAlongRoute } from '../services/radars.js';
@@ -66,14 +67,39 @@ export function useRouteInsights(routes, selectedId, { db, anp, reportsVersion =
     if (s.truck !== truck) { s.status = 'idle'; s.truck = truck; }
     if (s.status === 'loading' || s.status === 'ok') return;
     const ctrl = new AbortController();
-    let timer = null;
-    const apply = (features) => {
+    let timer = null, slowTimer = null;
+    const show = (features) => {
       s.features = features;
       updateOfficial(route, s);
-      s.status = 'ok';
       s.pricedWith = anp ? 'anp' : 'none';
       bump();
       reprice(s);
+    };
+    const apply = (features) => {
+      s.fromMap = features;
+      s.status = 'ok';
+      s.error = '';
+      show(features.partial ? mergeLocalFeatures(features, s.local) : features);
+      if (features.partial) useLocal();
+    };
+    // reserva: postos, restaurantes e hotéis da base do VIAZ, se o mapa demora, falha ou vem pela metade
+    const useLocal = () => {
+      if (s.local) return;
+      if (!s.localP) {
+        s.localP = localRouteFeatures(route, { index: s.index, signal: ctrl.signal })
+          .catch(() => { s.localP = null; return null; });
+      }
+      s.localP.then((loc) => {
+        if (!loc || ctrl.signal.aborted) return;
+        s.local = loc;
+        if (s.fromMap) {
+          if (s.fromMap.partial) show(mergeLocalFeatures(s.fromMap, loc));
+        } else {
+          // ainda esperando o mapa (ou ele falhou): mostra já o que a base tem
+          if (s.status === 'error') { s.status = 'ok'; s.error = ''; }
+          show(loc);
+        }
+      });
     };
     const refill = (attempt) => {
       if (attempt >= 3) { s.refilling = false; bump(); return; }
@@ -82,7 +108,8 @@ export function useRouteInsights(routes, selectedId, { db, anp, reportsVersion =
         fetchRouteFeatures(route, { signal: ctrl.signal, truck })
           .then((features) => {
             if (ctrl.signal.aborted) return;
-            if (!features.partial || features.missingKm < (s.features?.missingKm ?? Infinity)) apply(features);
+            const before = s.fromMap ? s.fromMap.missingKm : Infinity;
+            if (!features.partial || features.missingKm < before) apply(features);
             if (features.partial) refill(attempt + 1);
             else { s.refilling = false; bump(); }
           })
@@ -91,21 +118,34 @@ export function useRouteInsights(routes, selectedId, { db, anp, reportsVersion =
     };
     Object.assign(s, { status: 'loading', progress: 0, error: '', refilling: false });
     bump();
+    // mapa demorando (rota longa, servidor cheio): começa a reserva sem esperar a falha
+    slowTimer = setTimeout(() => { if (s.status === 'loading') useLocal(); }, 20000);
     fetchRouteFeatures(route, { signal: ctrl.signal, truck, onProgress: (p) => { s.progress = p; bump(); } })
       .then((features) => {
+        clearTimeout(slowTimer);
         apply(features);
         if (features.partial) { refill(0); bump(); }
       })
       .catch((e) => {
+        clearTimeout(slowTimer);
         if (ctrl.signal.aborted) { s.status = 'idle'; return; }
-        s.status = 'error';
-        s.error = e.message || 'Falha ao carregar dados do caminho';
+        if (s.local && !s.fromMap) {
+          // a base do VIAZ já respondeu: fica com ela e tenta o mapa de novo sozinho
+          s.status = 'ok';
+          s.error = '';
+          show(s.local);
+        } else {
+          s.status = 'error';
+          s.error = e.message || 'Falha ao carregar dados do caminho';
+          useLocal();
+        }
         refill(0);
         bump();
       });
     return () => {
       ctrl.abort();
       clearTimeout(timer);
+      clearTimeout(slowTimer);
       // saiu no meio de uma nova tentativa: na volta, tenta de novo
       if (s.refilling) { s.refilling = false; s.status = 'idle'; }
     };

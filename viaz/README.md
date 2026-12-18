@@ -146,7 +146,7 @@ No link ao vivo, quem tem o código **só vê** aquela viagem; só o celular do 
 
 | Informação | Fonte | Observação |
 |---|---|---|
-| Mapa, ruas, postos, radares fixos, lombadas, pedágios, restaurantes, hotéis, hospitais, balanças, restrições de altura e peso | **OpenStreetMap** (Overpass) | Mapa colaborativo; pode faltar algum ponto. |
+| Mapa, ruas, postos, radares fixos, lombadas, pedágios, restaurantes, hotéis, hospitais, balanças, restrições de altura e peso | **OpenStreetMap** (Overpass) | Mapa colaborativo; pode faltar algum ponto. Se o servidor do mapa demorar mais de 20 s, falhar ou responder só parte do caminho, os postos, restaurantes, hotéis e hospitais desses trechos vêm da base própria do VIAZ (Overture), e o app avisa. Lombadas e trechos de terra só existem no OpenStreetMap. |
 | Rotas e instruções | **OSRM**, **Valhalla** (quando você pede para evitar pedágio, balsa ou terra) ou **TomTom** (com chave) | O OSRM é pessimista em rodovia (usa 50–70 km/h em trechos de 80–110). O VIAZ corrige os trechos longos de estrada; nos testes (Campo Grande → Cuiabá, Dourados, São Paulo, Palmas; SP → Rio; BH → Rio; Goiânia → Brasília; Curitiba → Florianópolis) a diferença média para o tempo de referência ficou em cerca de 3%. Trânsito, obras e serra podem mudar. O servidor público do OSRM deixou de aceitar “evitar pedágio”; por isso o VIAZ usa o Valhalla para desviar (tempo corrigido do mesmo jeito, erro médio de ~6%). Se ele não responder, o app escolhe, entre as rotas normais, as que não passam pelo que você quis evitar. |
 | Radares fixos e lombadas eletrônicas | **ANTT — dados abertos** (rodovias federais concedidas) + **OpenStreetMap** | A ANTT traz o sentido e o limite de cada radar; a posição fica a cerca de 6 m da pista. Fora das concessões federais (estradas estaduais, cidades) vale o que a comunidade do OpenStreetMap cadastrou, então pode faltar radar. Radar móvel só se alguém informar. |
 | Limite de velocidade | **OpenStreetMap** (placas cadastradas) + **CTB art. 61** | Sem placa cadastrada: 110 km/h em pista dupla, 100 em pista simples, 90 para pesados e 60 em estrada de terra, mostrado como “estimado”. A placa na estrada sempre vale mais. |
@@ -194,7 +194,7 @@ Estrutura principal:
   - `offline.js`: mapa offline, viagem salva e trechos sem sinal.
   - `potholes.js`: detector de buracos.
   - `share.js`: SOS e família acompanhando.
-  - Também: `routing.js`, `overpass.js`, `fuel.js`, `anp.js`, `traffic.js`, `reports.js`, `navigation.js` e `voice.js`.
+  - Também: `routing.js`, `overpass.js`, `routePlaces.js` (postos da base do VIAZ quando o mapa falha), `fuel.js`, `anp.js`, `traffic.js`, `reports.js`, `navigation.js` e `voice.js`.
 - `src/components/`: mapa, cartões de rota, abas (`tabs/Viagem.jsx` é o Copiloto, `tabs/Seguranca.jsx`), navegação, SOS, ajustes.
 - `scripts/`:
   - `atualizar-precos-anp.mjs`: preços da ANP.

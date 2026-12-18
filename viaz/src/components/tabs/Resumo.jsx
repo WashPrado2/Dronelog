@@ -14,7 +14,7 @@ export default function Resumo({ ctx }) {
   return (
     <div className="tab-body">
       <div className="stats">
-        <div className="stat big"><b>{fmtDuration(duration)}</b><span>chega {fmtDayClock(Date.now() + duration * 1000)}</span></div>
+        <div className="stat big"><b>{fmtDuration(duration)}</b><span>chega {fmtDayClock(Date.now() + duration * 1000)}{duration > 5 * 3600 ? ' sem paradas' : ''}</span></div>
         <div className="stat"><b>{fmtDist(route.distance)}</b><span>distância</span></div>
         <div className="stat"><b>{fmtBRL(trip.cost)}</b><span>combustível · {fmtLiters(trip.liters)}</span></div>
         <div className="stat"><b>{plan?.stops?.length ?? '—'}</b><span>paradas p/ abastecer</span></div>
@@ -28,8 +28,8 @@ export default function Resumo({ ctx }) {
       <div className="counts">
         <Count icon={<RadarIcon size={22} />} n={cams?.length} label="radares" onClick={() => ctx.setTab('alertas')} />
         <Count icon="💰" n={charged?.length} label="pedágios" extra={route.hasToll && charged && !charged.length ? '(sim)' : ''} onClick={() => ctx.setTab('alertas')} />
-        <Count icon="⛰️" n={f?.bumps.length} label="lombadas" onClick={() => ctx.setTab('alertas')} />
-        <Count icon="🪨" n={badKm != null ? Math.round(badKm) : undefined} label="km de terra/ruins" onClick={() => ctx.setTab('alertas')} />
+        <Count icon="⛰️" n={f?.local ? '—' : f?.bumps.length} label="lombadas" onClick={() => ctx.setTab('alertas')} />
+        <Count icon="🪨" n={f?.local ? '—' : badKm != null ? Math.round(badKm) : undefined} label="km de terra/ruins" onClick={() => ctx.setTab('alertas')} />
         <Count icon="🕳️" n={reports.length} label="alertas da comunidade" onClick={() => ctx.setTab('alertas')} />
         <Count icon="⛽" n={f?.stations.length} label="postos no caminho" onClick={() => ctx.setTab('postos')} />
       </div>
