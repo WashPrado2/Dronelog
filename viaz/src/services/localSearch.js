@@ -339,8 +339,13 @@ export function detectCity(toks, db, near) {
   for (let k = Math.min(5, t.length); k >= 1; k--) {
     const cands = (map.get(t.slice(-k).join(' ')) || []).filter((m) => !uf || m.uf === uf);
     if (!cands.length) continue;
-    const pick = near ? cands.slice().sort((a, b) => distKm(a.coord, near) - distKm(b.coord, near))[0] : (cands.find((m) => m.capital) || cands[0]);
-    return { city: pick, rest: t.slice(0, -k) };
+    // várias cidades com o mesmo nome (Palmas-TO e Palmas-PR): a mais perto, ou a capital se as duas estão longe;
+    // a outra também entra na busca (alt)
+    const sorted = near ? cands.slice().sort((a, b) => distKm(a.coord, near) - distKm(b.coord, near)) : cands;
+    const cap = cands.find((m) => m.capital);
+    const pick = !near ? (cap || cands[0]) : cap && distKm(sorted[0].coord, near) > 150 ? cap : sorted[0];
+    const alt = cands.length > 1 ? (cap && cap !== pick ? cap : sorted.find((m) => m !== pick)) : null;
+    return { city: pick, rest: t.slice(0, -k), alt };
   }
   return null;
 }
@@ -592,16 +597,23 @@ export async function searchLocal(q, { near, db, signal } = {}) {
   const cityExtra = pq.extra.length ? detectCity(pq.extra, db, near) : null;
   const cityToks = !cityExtra ? detectCity(pq.toks, db, near) : null;
   const variants = [];
-  if (near && !(cityExtra && distKm(near, cityExtra.city.coord) > 40)) variants.push({ center: near, toks: qtoks });
-  if (cityExtra) variants.push({ center: cityExtra.city.coord, toks: qtoks, maxKm: 30 });
+  const longe = (c) => !c || distKm(near, c.coord) > 40;
+  if (near && !(cityExtra && longe(cityExtra.city) && longe(cityExtra.alt))) variants.push({ center: near, toks: qtoks, perto: true });
+  if (cityExtra) {
+    variants.push({ center: cityExtra.city.coord, toks: qtoks, maxKm: 30 });
+    if (cityExtra.alt) variants.push({ center: cityExtra.alt.coord, toks: qtoks, maxKm: 30, outra: true });
+  }
   if (cityToks && cityToks.rest.length && !(near && distKm(near, cityToks.city.coord) < 25)) {
-    variants.push({ center: cityToks.city.coord, toks: canonToks(cityToks.rest).t, maxKm: 12, seFraco: true });
+    const rest = canonToks(cityToks.rest).t;
+    variants.push({ center: cityToks.city.coord, toks: rest, maxKm: 12, seFraco: true });
+    if (cityToks.alt && !(near && distKm(near, cityToks.alt.coord) < 25)) variants.push({ center: cityToks.alt.coord, toks: rest, maxKm: 12, seFraco: true, outra: true });
   }
   if (!variants.length) return [];
 
   const all = [];
   for (const v of variants) {
-    if (v.seFraco && all.some((r) => r.score >= 25)) continue;
+    // cidade só deduzida do fim do texto: só procura lá se perto da pessoa não achou nada bom
+    if (v.seFraco && all.some((r) => r.perto && r.score >= 25)) continue;
     const tileList = await loadAround(idx, v.center, v.maxKm ? { maxKm: v.maxKm, maxKb: 1200 } : undefined);
     if (signal?.aborted) return [];
     const show = { near };
@@ -622,7 +634,8 @@ export async function searchLocal(q, { near, db, signal } = {}) {
     // nada com as palavras certinhas? tenta de novo aceitando erro de digitação
     let got = procura(false);
     if (!got.length && !v.seFraco) got = procura(true);
-    all.push(...got);
+    // a outra cidade com o mesmo nome aparece, mas logo depois da principal
+    all.push(...(v.perto ? got.map((r) => ({ ...r, perto: true })) : v.outra ? got.map((r) => ({ ...r, score: r.score - 15 })) : got));
   }
   all.sort((a, b) => b.score - a.score);
   const seen = new Set();
