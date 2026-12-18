@@ -131,14 +131,15 @@ export class NavigationEngine {
       const plan = promptPlan(speedKmh ?? 50);
       let done = this.spoken.get(stepIdx + 1);
       if (!done) this.spoken.set(stepIdx + 1, (done = new Set()));
-      for (let k = 0; k < plan.length; k++) {
-        const th = plan[k];
-        if (distToManeuver <= th && !done.has(k)) {
-          for (let j = 0; j <= k; j++) done.add(j);
-          const last = k === plan.length - 1;
-          this.onEvent({ type: 'voice', text: last ? next.text : voiceFor(next, speakDist(distToManeuver)), maneuver: true });
-          break;
-        }
+      // o aviso mais próximo que já cabe (manobra logo depois da outra: fala uma vez só, não "250 m" duas vezes)
+      let k = -1;
+      for (let i = 0; i < plan.length; i++) if (distToManeuver <= plan[i]) k = i;
+      if (k >= 0 && !done.has(k)) {
+        for (let j = 0; j <= k; j++) done.add(j);
+        // bem em cima da manobra, sem "em 0 metros"
+        const last = k === plan.length - 1 || distToManeuver < 40;
+        if (last) for (let j = 0; j < plan.length; j++) done.add(j);
+        this.onEvent({ type: 'voice', text: last ? next.text : voiceFor(next, speakDist(distToManeuver)), maneuver: true });
       }
     }
 

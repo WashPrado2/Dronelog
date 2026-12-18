@@ -50,6 +50,21 @@ describe('navegação', () => {
     expect(last.remaining).toBeLessThan(50);
   });
 
+  it('não repete o mesmo aviso de manobra nem fala "Em 0 metros"', () => {
+    // manobras a cada 250 m (cidade, trevos em sequência)
+    const curta = straightRoute({ km: 3, stepKm: 0.25 });
+    for (const [speedKmh, every] of [[100, 37], [60, 23], [30, 11], [110, 150]]) {
+      const eng = new NavigationEngine(curta, {});
+      const { events } = drive(eng, curta, { speedKmh, every });
+      const voices = events.filter((e) => e.type === 'voice' && e.maneuver).map((e) => e.text);
+      expect(voices.some((t) => /Em 0 metros/.test(t))).toBe(false);
+      // mesma manobra não ganha dois "Em 200 metros" seguidos
+      for (let i = 1; i < voices.length; i++) if (/^Em /.test(voices[i])) expect(voices[i]).not.toBe(voices[i - 1]);
+      // no máximo um aviso por degrau (longe, perto, agora)
+      expect(voices.length).toBeLessThanOrEqual(3 * curta.steps.length);
+    }
+  });
+
   it('calcula tempo restante e detecta saída da rota', () => {
     const eng = new NavigationEngine(route, {});
     const p = pointAtDistance(route.coords, route.cum, 15000);
